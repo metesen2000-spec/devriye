@@ -9,7 +9,39 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-
+/* GELİŞMİŞ HARİTA KATMANLARI */
+.map-toolbar{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.map-toolbar button,.layer-tab{
+ background:#26394c;color:#eaf1f7;border:1px solid #40566b;
+ border-radius:9px;padding:10px 12px;font-size:12px
+}
+.layer-tab.active{border-color:#25b879;color:#75e0b0;background:#163b32}
+.layer-panel{background:#101e2c;border:1px solid #30465b;border-radius:12px;padding:12px;margin:10px 0}
+.layer-options{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.layer-option{background:#1b2d40;border:1px solid #40566b;border-radius:10px;padding:10px 5px;color:#edf3f8;font-size:11px}
+.layer-option.active{border:1px solid #25b879;background:#173c32;color:#8aebbd}
+.layer-option b{display:block;font-size:19px;margin-bottom:6px}
+.map-advanced{position:relative;height:330px;overflow:hidden;border-radius:15px;background:#101e2c;border:1px solid #3a526a;touch-action:pan-y}
+.map-advanced .map-world{position:absolute;inset:0;transform-origin:center;transition:transform .18s ease}
+.map-advanced svg{position:absolute;width:100%;height:100%;inset:0}
+.map-advanced .map-point{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:11px;border:2px solid #ff969b;background:#a82e39;color:white;font-weight:800;z-index:3}
+.map-advanced .map-point.done{background:#167d57;border-color:#6be0ad}
+.map-advanced .map-point.current{outline:3px solid #e0b45d;outline-offset:3px}
+.map-advanced .map-caption{position:absolute;transform:translate(-50%,0);font-size:10px;color:#e2ebf3;white-space:nowrap;z-index:2}
+.map-advanced.grid-mode{background-image:linear-gradient(#294054 1px,transparent 1px),linear-gradient(90deg,#294054 1px,transparent 1px);background-size:24px 24px}
+.map-advanced.simple-mode .map-caption{display:none}
+.map-advanced.simple-mode .map-point{width:45px;height:45px;border-radius:50%;font-size:15px}
+.map-advanced .map-point:disabled{opacity:1}
+.map-legend{display:flex;gap:13px;flex-wrap:wrap;font-size:11px;color:#b6c6d5;margin:12px 0}
+.map-legend span{display:flex;align-items:center;gap:5px}
+.legend-dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.map-status{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
+.map-status button{background:#1b2d40;color:#dce8f2;border:1px solid #40566b;border-radius:9px;padding:9px 4px;font-size:11px}
+.map-status button.active{border-color:#25b879;color:#85e8b9}
+.map-controls{display:flex;gap:7px;align-items:center;justify-content:space-between;margin-top:10px}
+.map-controls button{background:#26394c;color:white;border:1px solid #40566b;border-radius:9px;padding:9px 13px}
+.map-controls span{font-size:11px;color:#b6c6d5}
 <style>
 :root{--bg:#0b1420;--panel:#142232;--panel2:#1b2d40;--line:#2a4055;--text:#edf3f8;--muted:#9aafc1;--red:#e34d55;--green:#25b879;--gold:#e0b45d}
 *{box-sizing:border-box}
@@ -113,26 +145,70 @@ footer{text-align:center;color:#6f8497;font-size:10px;margin-top:30px}
     <div class="stat"><strong id="uPoints">0/6</strong><span>Kontrol noktası</span></div>
     <div class="stat"><strong id="uStatus">Hazır</strong><span>Durum</span></div>
   </div>
-  <div class="card">
-    <div class="topline"><h2>Şematik kontrol görünümü</h2><span class="pill">Saat yönü</span></div>
-    <p>Kontrol noktalarını sırasıyla işaretleyin.</p>
-    <div class="map" id="userMap">
-      <svg viewBox="0 0 300 240" preserveAspectRatio="none">
-        <path d="M60 60 L150 35 L240 60 L240 175 L150 200 L60 175 Z" fill="none" stroke="#58738c" stroke-width="2" stroke-dasharray="5 5"/>
-        <path d="M60 60 L150 35 L240 60 L240 175 L150 200 L60 175 Z" fill="none" stroke="#263c50" stroke-width="15" opacity=".35"/>
-      </svg>
-      <button class="point p1" data-point="0" onclick="checkPoint(0)">1</button><span class="point-label l1">Nokta 1</span>
-      <button class="point p2" data-point="1" onclick="checkPoint(1)">2</button><span class="point-label l2">Nokta 2</span>
-      <button class="point p3" data-point="2" onclick="checkPoint(2)">3</button><span class="point-label l3">Nokta 3</span>
-      <button class="point p4" data-point="3" onclick="checkPoint(3)">4</button><span class="point-label l4">Nokta 4</span>
-      <button class="point p5" data-point="4" onclick="checkPoint(4)">5</button><span class="point-label l5">Nokta 5</span>
-      <button class="point p6" data-point="5" onclick="checkPoint(5)">6</button><span class="point-label l6">Nokta 6</span>
-    </div>
-    <div class="point-list" id="pointList"></div>
-    <button class="btn primary" id="startBtn" onclick="startPatrol()">Devriyeyi başlat</button>
-    <button class="btn" id="finishBtn" onclick="finishPatrol()" disabled>Devriyeyi tamamla</button>
-    <p class="muted" id="patrolMessage">Devriye başlatıldığında kontrol noktaları aktif olur.</p>
+
+<div class="card">
+  <div class="topline">
+    <h2>Harita ve kontrol görünümü</h2>
+    <span class="pill">Katmanlı harita</span>
   </div>
+
+  <div class="layer-panel">
+    <strong>HARİTA KATMANLARI</strong>
+    <div class="layer-options" style="margin-top:10px">
+      <button class="layer-option active" id="layerModern" onclick="setMapLayer('modern')"><b>▦</b>Modern şematik</button>
+      <button class="layer-option" id="layerCommand" onclick="setMapLayer('command')"><b>⌖</b>Komuta kontrol</button>
+      <button class="layer-option" id="layerSimple" onclick="setMapLayer('simple')"><b>◇</b>Sade mobil</button>
+    </div>
+  </div>
+
+  <div class="map-advanced" id="advancedMap">
+    <div class="map-world" id="mapWorld">
+      <svg viewBox="0 0 300 240" preserveAspectRatio="none">
+        <path d="M60 60 L150 35 L240 60 L240 175 L150 200 L60 175 Z" fill="none" stroke="#63839e" stroke-width="2" stroke-dasharray="5 5"/>
+        <path d="M60 60 L150 35 L240 60 L240 175 L150 200 L60 175 Z" fill="none" stroke="#304a61" stroke-width="13" opacity=".35"/>
+      </svg>
+      <button class="map-point" style="left:20%;top:25%" data-point="0" onclick="checkPoint(0)">1</button>
+      <span class="map-caption" style="left:20%;top:34%">Nokta 1</span>
+      <button class="map-point" style="left:50%;top:15%" data-point="1" onclick="checkPoint(1)">2</button>
+      <span class="map-caption" style="left:50%;top:24%">Nokta 2</span>
+      <button class="map-point" style="left:80%;top:25%" data-point="2" onclick="checkPoint(2)">3</button>
+      <span class="map-caption" style="left:80%;top:34%">Nokta 3</span>
+      <button class="map-point" style="left:80%;top:72%" data-point="3" onclick="checkPoint(3)">4</button>
+      <span class="map-caption" style="left:80%;top:81%">Nokta 4</span>
+      <button class="map-point" style="left:50%;top:83%" data-point="4" onclick="checkPoint(4)">5</button>
+      <span class="map-caption" style="left:50%;top:92%">Nokta 5</span>
+      <button class="map-point" style="left:20%;top:72%" data-point="5" onclick="checkPoint(5)">6</button>
+      <span class="map-caption" style="left:20%;top:81%">Nokta 6</span>
+    </div>
+  </div>
+
+  <div class="map-controls">
+    <div>
+      <button onclick="zoomMap(-0.1)">−</button>
+      <button onclick="zoomMap(0.1)">+</button>
+    </div>
+    <span id="zoomLabel">%100</span>
+    <button onclick="resetMapZoom()">Sıfırla</button>
+  </div>
+
+  <div class="map-legend">
+    <span><i class="legend-dot" style="background:#e34d55"></i>Bekleyen</span>
+    <span><i class="legend-dot" style="background:#25b879"></i>Tamamlanan</span>
+    <span><i class="legend-dot" style="background:#e0b45d"></i>Aktif</span>
+  </div>
+
+  <div class="map-status">
+    <button class="active" onclick="filterMap('all',this)">Tümü</button>
+    <button onclick="filterMap('done',this)">Tamamlanan</button>
+    <button onclick="filterMap('pending',this)">Bekleyen</button>
+  </div>
+
+  <div id="pointList" class="point-list"></div>
+  <button class="btn primary" id="startBtn" onclick="startPatrol()">Devriyeyi başlat</button>
+  <button class="btn" id="finishBtn" onclick="finishPatrol()" disabled>Devriyeyi tamamla</button>
+  <p class="muted" id="patrolMessage">Devriye başlatıldığında kontrol noktaları aktif olur.</p>
+</div>
+
   <div class="card"><h2>Son kayıtlarım</h2><div id="myHistory"></div></div>
 </section>
 
@@ -260,11 +336,12 @@ function renderUser(){
   document.getElementById("uStatus").textContent=patrol?"Devam":"Hazır";
   document.getElementById("startBtn").disabled=!!patrol;
   document.getElementById("finishBtn").disabled=!patrol||patrol.points.length!==6;
-  document.querySelectorAll(".point").forEach((b,i)=>{
+  document.querySelectorAll(".map-point").forEach((b,i)=>{
     b.classList.toggle("done",!!patrol&&patrol.points.includes(i));
     b.disabled=!patrol||patrol.points.includes(i);
   });
   document.getElementById("pointList").innerHTML=POINTS.map((p,i)=>`<div class="point-row ${patrol&&patrol.points.includes(i)?"done":""}">${patrol&&patrol.points.includes(i)?"✓":"•"} ${p}</div>`).join("");
+  applyMapFilter();
   const mine=data.records.filter(x=>x.name===currentUser).slice(0,8);
   document.getElementById("myHistory").innerHTML=mine.length?mine.map(recordHTML).join(""):'<div class="empty">Henüz devriye kaydı bulunmuyor.</div>';
 }
@@ -310,6 +387,73 @@ function adminTab(tab,btn){
   document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
   btn.classList.add("active");
 }
+
+/* HARİTA KATMANLARI VE KONTROLLER */
+let mapZoom=1;
+let mapFilter="all";
+
+function setMapLayer(layer){
+  const map=document.getElementById("advancedMap");
+  if(!map)return;
+
+  map.classList.remove("grid-mode","simple-mode");
+  if(layer==="command")map.classList.add("grid-mode");
+  if(layer==="simple")map.classList.add("simple-mode");
+
+  ["Modern","Command","Simple"].forEach(x=>{
+    const btn=document.getElementById("layer"+x);
+    if(btn)btn.classList.toggle("active",x.toLowerCase()===layer);
+  });
+
+  try{localStorage.setItem("devriye_map_layer",layer)}catch(e){}
+}
+
+function zoomMap(change){
+  mapZoom=Math.max(0.7,Math.min(1.8,mapZoom+change));
+  updateMapZoom();
+}
+
+function resetMapZoom(){
+  mapZoom=1;
+  updateMapZoom();
+}
+
+function updateMapZoom(){
+  const world=document.getElementById("mapWorld");
+  const label=document.getElementById("zoomLabel");
+  if(world)world.style.transform="scale("+mapZoom+")";
+  if(label)label.textContent="%"+Math.round(mapZoom*100);
+}
+
+function filterMap(filter,button){
+  mapFilter=filter;
+  document.querySelectorAll(".map-status button").forEach(b=>b.classList.remove("active"));
+  if(button)button.classList.add("active");
+  applyMapFilter();
+}
+
+function applyMapFilter(){
+  const buttons=document.querySelectorAll(".map-point");
+  buttons.forEach((button,index)=>{
+    const done=!!patrol&&patrol.points.includes(index);
+    button.style.display=
+      mapFilter==="done"&&!done ||
+      mapFilter==="pending"&&done ? "none":"";
+  });
+
+  document.querySelectorAll("#pointList .point-row").forEach((row,index)=>{
+    const done=!!patrol&&patrol.points.includes(index);
+    row.style.display=
+      mapFilter==="done"&&!done ||
+      mapFilter==="pending"&&done ? "none":"";
+  });
+}
+
+try{
+  const savedLayer=localStorage.getItem("devriye_map_layer");
+  if(savedLayer)setMapLayer(savedLayer);
+}catch(e){}
+
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
 </script>
 </body>
