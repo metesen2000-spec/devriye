@@ -62,6 +62,11 @@ CREATE INDEX IF NOT EXISTS idx_verifications_site ON verifications(site_id, veri
 CREATE INDEX IF NOT EXISTS idx_verifications_user ON verifications(user_id, verified_at);
 `);
 
+const watchSiteColumns = db.prepare(`PRAGMA table_info(watch_sites)`).all();
+if (!watchSiteColumns.some(column => column.name === "type")) {
+  db.exec(`ALTER TABLE watch_sites ADD COLUMN type TEXT NOT NULL DEFAULT 'icer-kusak'`);
+}
+
 const adminId = "admin";
 db.prepare(`INSERT OR IGNORE INTO users(id,name,role,active,created_at) VALUES(?,?,?,?,?)`)
   .run(adminId, "Yonetici", "admin", 1, new Date().toISOString());
@@ -143,10 +148,9 @@ function siteForUser(userId, siteId) {
 function getUserSites(userId) {
   return db.prepare(`
     SELECT s.* FROM watch_sites s
-    JOIN watch_assignments a ON a.site_id=s.id
-    WHERE s.active=1 AND a.user_id=?
+    WHERE s.active=1
     ORDER BY s.name
-  `).all(userId);
+  `).all();
 }
 
 function safeFile(file) {
@@ -283,16 +287,55 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     const name = String(body.name || "").trim();
     if (!name) return json(res, 400, { error: "Nöbet yeri adı gereklidir." });
+    const type = body.type === "dis-kusak" ? "dis-kusak" : "icer-kusak";
+    const latitude = Number(body.latitude);
+    const longitude = Number(body.longitude);
+    if (!Number.isFinite(latitude) || latitude < -85 || latitude > 85 ||
+        !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      return json(res, 400, { error: "Geçerli nöbet yeri konumu gereklidir." });
+    }
     const id = body.id || "site-" + crypto.randomUUID();
     const token = crypto.randomBytes(18).toString("base64url");
     const now = new Date().toISOString();
     db.prepare(`
-      INSERT INTO watch_sites(id,name,area_id,latitude,longitude,qr_token,active,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,1,?,?)
+      INSERT INTO watch_sites(id,name,area_id,latitude,longitude,qr_token,type,active,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,1,?,?)
       ON CONFLICT(id) DO UPDATE SET name=excluded.name,area_id=excluded.area_id,latitude=excluded.latitude,
-        longitude=excluded.longitude,active=1,updated_at=excluded.updated_at
-    `).run(id, name, body.area_id || null, Number(body.latitude || 0), Number(body.longitude || 0), token, now, now);
+        longitude=excluded.longitude,type=excluded.type,active=1,updated_at=excluded.updated_at
+    `).run(id, name, body.area_id || null, latitude, longitude, token, type, now, now);
     return json(res, 201, db.prepare(`SELECT * FROM watch_sites WHERE id=?`).get(id));
+  }
+
+  const watchSiteMatch = url.pathname.match(/^\/api\/watch-sites\/([^/]+)$/);
+  if (watchSiteMatch && method === "PUT") {
+    const actor = requireAdmin(req, res);
+    if (!actor) return;
+    const body = await readBody(req);
+    const existing = db.prepare(`SELECT * FROM watch_sites WHERE id=? AND active=1`).get(watchSiteMatch[1]);
+    if (!existing) return json(res, 404, { error: "Nöbet yeri bulunamadı." });
+    const name = String(body.name || existing.name).trim();
+    if (!name) return json(res, 400, { error: "Nöbet yeri adı gereklidir." });
+    const type = body.type === "dis-kusak" ? "dis-kusak" : body.type === "icer-kusak" ? "icer-kusak" : existing.type;
+    const latitude = body.latitude === undefined ? existing.latitude : Number(body.latitude);
+    const longitude = body.longitude === undefined ? existing.longitude : Number(body.longitude);
+    if (!Number.isFinite(latitude) || latitude < -85 || latitude > 85 ||
+        !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      return json(res, 400, { error: "Geçerli nöbet yeri konumu gereklidir." });
+    }
+    db.prepare(`UPDATE watch_sites SET name=?,latitude=?,longitude=?,type=?,updated_at=? WHERE id=?`)
+      .run(name, latitude, longitude, type, new Date().toISOString(), watchSiteMatch[1]);
+    return json(res, 200, db.prepare(`SELECT * FROM watch_sites WHERE id=?`).get(watchSiteMatch[1]));
+  }
+
+  if (watchSiteMatch && method === "DELETE") {
+    const actor = requireAdmin(req, res);
+    if (!actor) return;
+    const existing = db.prepare(`SELECT * FROM watch_sites WHERE id=? AND active=1`).get(watchSiteMatch[1]);
+    if (!existing) return json(res, 404, { error: "Nöbet yeri bulunamadı." });
+    db.prepare(`UPDATE watch_sites SET active=0,updated_at=? WHERE id=?`)
+      .run(new Date().toISOString(), watchSiteMatch[1]);
+    db.prepare(`DELETE FROM watch_assignments WHERE site_id=?`).run(watchSiteMatch[1]);
+    return json(res, 200, { ok: true });
   }
 
   if (url.pathname === "/api/verifications" && method === "POST") {
@@ -304,7 +347,6 @@ async function handleApi(req, res, url) {
     if (!token || !idempotencyKey) return json(res, 400, { error: "QR tokeni ve işlem anahtarı gereklidir." });
     const site = db.prepare(`SELECT * FROM watch_sites WHERE qr_token=? AND active=1`).get(token);
     if (!site) return json(res, 404, { error: "Geçersiz veya pasif QR kodu." });
-    if (!siteForUser(actor.id, site.id)) return json(res, 403, { error: "Bu nöbet yeri kullanıcı yetkinize dahil değil." });
 
     const existingKey = db.prepare(`SELECT * FROM verifications WHERE idempotency_key=?`).get(idempotencyKey);
     if (existingKey) return json(res, 200, { ok: true, duplicate: true, verification: existingKey });

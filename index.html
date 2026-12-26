@@ -445,6 +445,22 @@ gap:7px
 .qr-actions{display:flex;gap:7px;flex-wrap:wrap}
 .qr-actions .btn{flex:1;margin:0}
 .verification-list{max-height:360px;overflow:auto}
+.watch-site-marker{
+width:44px!important;
+height:44px!important;
+padding:0!important;
+border:0!important;
+background:transparent!important;
+border-radius:0!important;
+object-fit:contain
+}
+.watch-site-marker img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.watch-site-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.watch-site-form .field{margin:6px 0}
+.watch-site-list{display:grid;gap:8px;margin-top:10px}
+.watch-site-row{display:grid;grid-template-columns:44px 1fr auto auto;align-items:center;gap:8px}
+.watch-site-row img{width:40px;height:40px;object-fit:contain}
+.watch-site-row strong{font-size:12px}
 @media(max-width:420px){
 .app{padding:12px 10px 32px}
 .card{padding:13px}
@@ -456,6 +472,9 @@ gap:7px
 .checkpoint-row>div,.checkpoint-row input{grid-column:1/-1}
 .checkpoint-row .btn{width:100%}
 .qr-grid{grid-template-columns:1fr}
+.watch-site-form{grid-template-columns:1fr}
+.watch-site-row{grid-template-columns:44px 1fr}
+.watch-site-row .btn{width:100%}
 .map-controls button{padding:9px 11px}
 }
 body:has(#login:not(.hidden)) {
@@ -727,6 +746,26 @@ body:has(#login:not(.hidden)) .app {
 </div>
 
 <div class="card">
+<h2>Nöbet yeri ekleme</h2>
+<p class="notice">Nöbet yerleri tüm kullanıcılar için ortaktır. Harita üzerinde bir noktaya dokunarak veya ilgili noktayı sürükleyerek konumu düzenleyebilirsiniz.</p>
+<div class="watch-site-form">
+<div class="field">
+<label>Nöbet yeri adı</label>
+<input id="watchSiteName" maxlength="100" placeholder="Örn. Ana giriş kontrolü">
+</div>
+<div class="field">
+<label>Nöbet yeri türü</label>
+<select id="watchSiteType">
+<option value="icer-kusak">İç Kuşak</option>
+<option value="dis-kusak">Dış Kuşak</option>
+</select>
+</div>
+</div>
+<button id="watchSiteAddMode" class="btn primary" onclick="toggleWatchSitePlacement()">Haritada nöbet yeri seç</button>
+<div id="watchSiteList" class="watch-site-list"></div>
+</div>
+
+<div class="card">
 <h2>Demo alanı kontrol noktaları</h2>
 <p id="editorAreaName" class="muted">Düzenlemek için önce bir demo alanı seçin.</p>
 <div id="pointEditor" class="hidden">
@@ -777,6 +816,9 @@ let mapFilter="all";
 let selectedAreaId="";
 let mapContextAreaId="";
 let dragState=null;
+let watchSites=[];
+let watchPlacementMode=false;
+let editingWatchSiteId="";
 
 function loadData(){
 try{
@@ -897,8 +939,9 @@ document.getElementById("adminPanel").classList.toggle("hidden",which!=="admin")
 if(which==="user"){
 document.getElementById("welcomeName").textContent="Merhaba, "+currentUser;
 renderUser();
+loadWatchSites();
 }
-if(which==="admin")renderAdmin();
+if(which==="admin"){renderAdmin();loadWatchSites();}
 }
 
 async function logout(){
@@ -1113,6 +1156,7 @@ document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active")
 btn.classList.add("active");
 if(tab==="areas"){
 if(selectedAreaId)renderAdminMap();
+loadWatchSites();
 }
 }
 
@@ -1322,6 +1366,115 @@ if(!select)return;
 if(select.value)data.assignments[norm(name)]=select.value;
 else delete data.assignments[norm(name)];
 saveData();
+}
+
+async function loadWatchSites(){
+try{
+const response=await fetch("/api/watch-sites",{cache:"no-store"});
+if(!response.ok)return;
+const result=await response.json();
+watchSites=Array.isArray(result.sites)?result.sites:[];
+renderWatchSiteList();
+renderVisibleMaps();
+}catch(e){}
+}
+
+function watchIcon(type){
+return type==="dis-kusak"?"./Dışkuşak.png":"./İçkuşak.png";
+}
+
+function watchIconLabel(type){
+return type==="dis-kusak"?"Dış Kuşak":"İç Kuşak";
+}
+
+function toggleWatchSitePlacement(){
+watchPlacementMode=!watchPlacementMode;
+const button=document.getElementById("watchSiteAddMode");
+button.textContent=watchPlacementMode?"Harita üzerinde noktayı seçin":"Haritada nöbet yeri seç";
+button.classList.toggle("danger",watchPlacementMode);
+if(watchPlacementMode){
+document.getElementById("pointEditor").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+}
+
+async function createWatchSiteAt(latitude,longitude){
+const name=document.getElementById("watchSiteName").value.trim();
+if(!name){
+document.getElementById("watchSiteName").setCustomValidity("Nöbet yeri adı gereklidir.");
+document.getElementById("watchSiteName").reportValidity();
+document.getElementById("watchSiteName").setCustomValidity("");
+return;
+}
+const type=document.getElementById("watchSiteType").value;
+try{
+const response=await fetch("/api/watch-sites",{
+method:"POST",
+headers:{ "Content-Type":"application/json"},
+body:JSON.stringify({name,type,latitude,longitude,area_id:selectedAreaId||null})
+});
+if(!response.ok){const result=await response.json();throw new Error(result.error||"Nöbet yeri eklenemedi.");}
+document.getElementById("watchSiteName").value="";
+watchPlacementMode=false;
+const button=document.getElementById("watchSiteAddMode");
+button.textContent="Haritada nöbet yeri seç";
+button.classList.remove("danger");
+await loadWatchSites();
+document.getElementById("globalMessage").textContent="Nöbet yeri kaydedildi.";
+}catch(error){
+document.getElementById("globalMessage").textContent=error.message;
+}
+}
+
+async function updateWatchSite(id,changes){
+try{
+const response=await fetch("/api/watch-sites/"+encodeURIComponent(id),{
+method:"PUT",
+headers:{ "Content-Type":"application/json"},
+body:JSON.stringify(changes)
+});
+if(!response.ok){const result=await response.json();throw new Error(result.error||"Nöbet yeri güncellenemedi.");}
+await loadWatchSites();
+document.getElementById("globalMessage").textContent="Nöbet yeri güncellendi.";
+}catch(error){
+document.getElementById("globalMessage").textContent=error.message;
+}
+}
+
+async function deleteWatchSite(id){
+if(!confirm("Bu nöbet yerini silmek istiyor musunuz?"))return;
+try{
+const response=await fetch("/api/watch-sites/"+encodeURIComponent(id),{method:"DELETE"});
+if(!response.ok){const result=await response.json();throw new Error(result.error||"Nöbet yeri silinemedi.");}
+await loadWatchSites();
+document.getElementById("globalMessage").textContent="Nöbet yeri silindi.";
+}catch(error){
+document.getElementById("globalMessage").textContent=error.message;
+}
+}
+
+function renderWatchSiteList(){
+const list=document.getElementById("watchSiteList");
+if(!list)return;
+list.innerHTML=watchSites.length?watchSites.map(site=>`
+<div class="watch-site-row">
+<img src="${watchIcon(site.type)}" alt="${watchIconLabel(site.type)}">
+<div><strong>${esc(site.name)}</strong><small class="muted">${watchIconLabel(site.type)}</small></div>
+<button class="btn small secondary" onclick="editWatchSite('${esc(site.id)}')">Düzenle</button>
+<button class="btn small danger" onclick="deleteWatchSite('${esc(site.id)}')">Sil</button>
+</div>`).join(""):'<div class="empty">Haritada gösterilecek nöbet yeri yok.</div>';
+}
+
+function editWatchSite(id){
+const site=watchSites.find(item=>item.id===id);
+if(!site)return;
+editingWatchSiteId=id;
+const name=prompt("Nöbet yeri adı:",site.name);
+if(name===null)return;
+const trimmed=name.trim();
+if(!trimmed)return;
+const type=confirm("“Tamam” İç Kuşak, “İptal” Dış Kuşak olarak değiştirilsin mi?")
+?"icer-kusak":"dis-kusak";
+updateWatchSite(id,{name:trimmed,type});
 }
 
 async function bootstrapServer(){
@@ -1545,6 +1698,29 @@ polygon.setAttribute("class","map-boundary");
 svg.appendChild(polygon);
 }
 world.appendChild(svg);
+
+watchSites.forEach(site=>{
+const pixel=lonLatToWorld(Number(site.longitude)||0,Number(site.latitude)||0,mapZoom);
+const x=width/2+(pixel.x-center.x);
+const y=height/2+(pixel.y-center.y);
+if(x < -60||x > width+60||y < -60||y > height+60)return;
+const marker=document.createElement("button");
+marker.type="button";
+marker.className="map-point watch-site-marker";
+marker.dataset.watchSiteId=site.id;
+marker.title=site.name+" · "+watchIconLabel(site.type);
+marker.setAttribute("aria-label",marker.title);
+marker.style.left=(x/width*100)+"%";
+marker.style.top=(y/height*100)+"%";
+const image=document.createElement("img");
+image.src=watchIcon(site.type);
+image.alt="";
+image.draggable=false;
+marker.appendChild(image);
+if(!isAdmin)marker.disabled=true;
+world.appendChild(marker);
+});
+
 positions.forEach(({point,x,y},index)=>{
 if(x < -50||x > width+50||y < -50||y > height+50)return;
 const done=!!patrol&&patrol.areaId===area.id&&patrol.points.includes(point.id);
@@ -1599,6 +1775,7 @@ map.addEventListener("pointerdown",event=>{
 if(event.button!==undefined&&event.button!==0)return;
 const marker=event.target.closest(".map-point");
 if(marker&&!isAdmin)return;
+const watchMarker=event.target.closest("[data-watch-site-id]");
 dragState={
 mapId,
 isAdmin,
@@ -1607,6 +1784,7 @@ startX:event.clientX,
 startY:event.clientY,
 center:lonLatToWorld(mapCenter.lng,mapCenter.lat,mapZoom),
 pointId:marker&&marker.dataset.point,
+watchSiteId:watchMarker&&watchMarker.dataset.watchSiteId,
 moved:false
 };
 map.setPointerCapture(event.pointerId);
@@ -1616,6 +1794,19 @@ if(!dragState||dragState.mapId!==mapId||dragState.pointerId!==event.pointerId)re
 const dx=event.clientX-dragState.startX;
 const dy=event.clientY-dragState.startY;
 if(Math.abs(dx)+Math.abs(dy)>4)dragState.moved=true;
+if(dragState.watchSiteId){
+const site=watchSites.find(item=>item.id===dragState.watchSiteId);
+const rect=map.getBoundingClientRect();
+if(!site)return;
+const coords=worldToLonLat(
+dragState.center.x+event.clientX-rect.left-rect.width/2,
+dragState.center.y+event.clientY-rect.top-rect.height/2,
+mapZoom
+);
+site.latitude=coords.lat;
+site.longitude=coords.lng;
+renderMapForTarget(mapId,isAdmin);
+}else
 if(dragState.pointId){
 const area=data.areas.find(item=>item.id===selectedAreaId);
 const point=area&&area.checkpoints.find(item=>item.id===dragState.pointId);
@@ -1639,6 +1830,10 @@ map.addEventListener("pointerup",event=>{
 if(!dragState||dragState.mapId!==mapId||dragState.pointerId!==event.pointerId)return;
 const moved=dragState.moved;
 if(dragState.pointId&&moved)saveData();
+if(dragState.watchSiteId&&moved){
+const site=watchSites.find(item=>item.id===dragState.watchSiteId);
+if(site)updateWatchSite(site.id,{latitude:site.latitude,longitude:site.longitude});
+}
 dragState=null;
 if(moved){
 map.dataset.suppressClick="1";
@@ -1648,6 +1843,17 @@ setTimeout(()=>{delete map.dataset.suppressClick;},0);
 map.addEventListener("pointercancel",()=>{dragState=null;});
 map.addEventListener("click",event=>{
 if(map.dataset.suppressClick||event.target.closest(".map-point"))return;
+if(isAdmin&&watchPlacementMode){
+const rect=map.getBoundingClientRect();
+const center=lonLatToWorld(mapCenter.lng,mapCenter.lat,mapZoom);
+const coordinate=worldToLonLat(
+center.x+event.clientX-rect.left-rect.width/2,
+center.y+event.clientY-rect.top-rect.height/2,
+mapZoom
+);
+createWatchSiteAt(coordinate.lat,coordinate.lng);
+return;
+}
 if(isAdmin)addCheckpointAt(event.clientX,event.clientY,map);
 });
 }
@@ -1668,6 +1874,7 @@ setupMapEvents("adminMap",true);
 window.addEventListener("resize",()=>renderVisibleMaps());
 window.addEventListener("online",()=>renderVisibleMaps());
 window.addEventListener("offline",()=>renderVisibleMaps());
+setInterval(loadWatchSites,10000);
 
 if("serviceWorker" in navigator){
 window.addEventListener("load",()=>{
