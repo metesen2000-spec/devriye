@@ -1,5 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="110" fill="#101c2b"/>
-<path d="M256 65L405 125V245C405 345 342 418 256 455C170 418 107 345 107 245V125Z" fill="#243d57" stroke="#6ba8e5" stroke-width="14"/>
-<path d="M177 256L231 310L340 198" fill="none" stroke="#75dfa8" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+<image href="./icon.png.PNG" width="512" height="512" preserveAspectRatio="xMidYMid slice"/>
 </svg>
