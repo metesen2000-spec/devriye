@@ -1,121 +1,316 @@
+
 <!DOCTYPE html>
 <html lang="tr">
-  <link rel="manifest" href="./manifest.webmanifest">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Devriye">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="./icon.svg">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101c2b">
-<title>Devriye Kontrol</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101a25">
+<title>Devriye Kontrol Sistemi</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
+:root{--bg:#0b1420;--panel:#142232;--panel2:#1b2d40;--line:#2a4055;--text:#edf3f8;--muted:#9aafc1;--red:#e34d55;--green:#25b879;--gold:#e0b45d}
 *{box-sizing:border-box}
-body{margin:0;background:#101c2b;color:#eef3f8;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
-header{padding:24px 18px;background:#17283b;border-bottom:1px solid #34465a}
-h1{font-size:23px;margin:0 0 6px}
-header p{margin:0;color:#aab9c9;font-size:13px}
-main{padding:18px;max-width:650px;margin:auto}
-.card{background:#1a2b3e;border:1px solid #34465a;border-radius:14px;padding:17px;margin-bottom:14px}
-h2{font-size:17px;margin:0 0 14px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.stat{background:#24384e;border-radius:10px;padding:13px}
-.stat strong{display:block;font-size:25px}
-.stat span{font-size:12px;color:#b6c4d2}
-button{border:0;border-radius:10px;padding:13px;font-size:15px;font-weight:600;width:100%;background:#2778c8;color:white;margin-top:9px}
-button.secondary{background:#344b62}
-input{width:100%;padding:13px;border-radius:9px;border:1px solid #52677e;background:#101c2b;color:white;margin:6px 0}
-.item{padding:12px 0;border-bottom:1px solid #34465a;display:flex;justify-content:space-between;gap:10px;font-size:14px}
-.muted{color:#aab9c9;font-size:12px}
-.green{color:#62d69b}
-.red{color:#ff7777}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:15px}
-nav button{font-size:12px;padding:12px 4px;margin:0}
-.hidden{display:none}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.app{max-width:760px;margin:auto;padding:18px 15px 45px}
+header{display:flex;justify-content:space-between;align-items:center;margin:8px 0 24px}
+.brand{font-size:19px;font-weight:800;letter-spacing:.4px}
+.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:2px;margin-top:4px}
+.tag{font-size:11px;color:var(--gold);border:1px solid #705c36;padding:6px 9px;border-radius:20px}
+h1{font-size:25px;margin:8px 0}
+h2{font-size:17px;margin:0 0 15px}
+p{color:var(--muted);line-height:1.5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px;margin:13px 0}
+.field{margin:13px 0}
+label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}
+input,select{width:100%;padding:13px;background:#0d1926;color:var(--text);border:1px solid var(--line);border-radius:10px;outline:none}
+input:focus,select:focus{border-color:#6689a8}
+.btn{border:0;border-radius:11px;padding:13px 16px;font-weight:700;background:#2d4862;color:white;width:100%;margin-top:9px}
+.btn.primary{background:var(--green);color:#071b14}
+.btn.danger{background:#71343a}
+.btn.secondary{background:#26394c}
+.btn.small{width:auto;padding:8px 11px;margin:0;font-size:12px}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.role{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:22px 10px;text-align:center;color:var(--text)}
+.role strong{display:block;font-size:16px;margin-top:10px}
+.role span{font-size:11px;color:var(--muted)}
+.role-icon{font-size:28px}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stat{background:var(--panel2);padding:13px 8px;border-radius:12px;text-align:center}
+.stat strong{display:block;font-size:23px}
+.stat span{font-size:10px;color:var(--muted)}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.map{position:relative;height:280px;background:#0d1a27;border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.point{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;border:2px solid #ff9a9f;background:#a82e39;color:white;font-weight:800;z-index:2}
+.point.done{background:#167d57;border-color:#6be0ad}
+.point:disabled{opacity:1}
+.point-label{position:absolute;transform:translate(-50%,0);font-size:10px;color:#d5e0e9;white-space:nowrap;z-index:3}
+.p1{left:20%;top:25%}.p2{left:50%;top:15%}.p3{left:80%;top:25%}.p4{left:80%;top:72%}.p5{left:50%;top:83%}.p6{left:20%;top:72%}
+.l1{left:20%;top:33%}.l2{left:50%;top:23%}.l3{left:80%;top:33%}.l4{left:80%;top:80%}.l5{left:50%;top:91%}.l6{left:20%;top:80%}
+.point-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.point-row{background:var(--panel2);padding:10px;border-radius:9px;font-size:12px}
+.point-row.done{color:#75e0b0}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.item strong{font-size:13px}
+.item small{display:block;color:var(--muted);margin-top:4px;font-size:11px}
+.pill{font-size:10px;padding:5px 8px;border-radius:20px;background:#293e52;color:#d7e6f2;white-space:nowrap}
+.pill.green{background:#164b39;color:#85e8b9}
+.pill.red{background:#552c33;color:#ffadb1}
+.notice{font-size:12px;background:#342d20;color:#f1d59c;border:1px solid #685637;border-radius:10px;padding:11px;line-height:1.5}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+.nav button{flex:1;min-width:90px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:10px 6px;font-size:12px}
+.nav button.active{border-color:var(--green);color:#75e0b0}
+hr{border:0;border-top:1px solid var(--line);margin:15px 0}
+.empty{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+footer{text-align:center;color:#6f8497;font-size:10px;margin-top:30px}
+@media(min-width:600px){.app{padding:25px}.map{height:340px}}
 </style>
 </head>
 <body>
+<div class="app">
 <header>
-<h1>DEVRİYE KONTROL</h1>
-<p>Personel ve devriye takip paneli · Demo sürüm</p>
+  <div class="brand">DEVRİYE KONTROL<small>PERSONEL TAKİP PANELİ</small></div>
+  <div class="tag">PROTOTİP</div>
 </header>
-<main>
-<nav>
-<button onclick="show('home')">Ana Sayfa</button>
-<button onclick="show('patrol')">Devriye</button>
-<button onclick="show('admin')">Yönetim</button>
-</nav>
 
-<section id="home">
-<div class="card">
-<h2>Günlük Durum</h2>
-<div class="stats">
-<div class="stat"><strong id="total">0</strong><span>Toplam devriye</span></div>
-<div class="stat"><strong id="done">0</strong><span>Tamamlanan</span></div>
-</div>
-</div>
-<div class="card">
-<h2>Son Devriye Kayıtları</h2>
-<div id="recent" class="muted">Henüz kayıt bulunmuyor.</div>
-</div>
+<section id="login">
+  <h1>Giriş ekranı</h1>
+  <p>Devam etmek için giriş türünü seçin.</p>
+  <div class="role-grid">
+    <button class="role" onclick="showLogin('user')">
+      <div class="role-icon">👤</div><strong>Kullanıcı</strong><span>Personel girişi</span>
+    </button>
+    <button class="role" onclick="showLogin('admin')">
+      <div class="role-icon">🛡️</div><strong>Yönetici</strong><span>Yönetim paneli</span>
+    </button>
+  </div>
+  <div id="loginForm" class="card hidden">
+    <h2 id="loginTitle">Kullanıcı girişi</h2>
+    <div id="userLoginFields">
+      <div class="field"><label>Ad soyad</label><input id="userName" placeholder="Adınızı ve soyadınızı yazın" autocomplete="name"></div>
+    </div>
+    <div id="adminLoginFields" class="hidden">
+      <div class="field"><label>Yönetici PIN</label><input id="adminPin" type="password" inputmode="numeric" placeholder="PIN girin"></div>
+    </div>
+    <button class="btn primary" onclick="login()">Giriş yap</button>
+    <button class="btn secondary" onclick="backToRoles()">Geri</button>
+    <p id="loginMessage" class="muted"></p>
+  </div>
 </section>
 
-<section id="patrol" class="hidden">
-<div class="card">
-<h2>Devriye Kaydı</h2>
-<input id="person" placeholder="Personel adı (örnek veri)">
-<button onclick="startPatrol()">Devriyeyi Başlat</button>
-<div id="active"></div>
-</div>
-<div class="card">
-<h2>Kontrol Noktaları</h2>
-<div id="points"></div>
-</div>
+<section id="userPanel" class="hidden">
+  <div class="topline"><div><div class="muted">KULLANICI PANELİ</div><h1 id="welcomeName">Merhaba</h1></div><button class="btn small secondary" onclick="logout()">Çıkış</button></div>
+  <div class="stats">
+    <div class="stat"><strong id="uToday">0</strong><span>Bugünkü kayıt</span></div>
+    <div class="stat"><strong id="uPoints">0/6</strong><span>Kontrol noktası</span></div>
+    <div class="stat"><strong id="uStatus">Hazır</strong><span>Durum</span></div>
+  </div>
+  <div class="card">
+    <div class="topline"><h2>Şematik kontrol görünümü</h2><span class="pill">Saat yönü</span></div>
+    <p>Kontrol noktalarını sırasıyla işaretleyin.</p>
+    <div class="map" id="userMap">
+      <svg viewBox="0 0 300 240" preserveAspectRatio="none">
+        <path d="M60 60 L150 35 L240 60 L240 175 L150 200 L60 175 Z" fill="none" stroke="#58738c" stroke-width="2" stroke-dasharray="5 5"/>
+        <path d="M60 60 L150 35 L240 60 L240 175 L150 200 L60 175 Z" fill="none" stroke="#263c50" stroke-width="15" opacity=".35"/>
+      </svg>
+      <button class="point p1" data-point="0" onclick="checkPoint(0)">1</button><span class="point-label l1">Nokta 1</span>
+      <button class="point p2" data-point="1" onclick="checkPoint(1)">2</button><span class="point-label l2">Nokta 2</span>
+      <button class="point p3" data-point="2" onclick="checkPoint(2)">3</button><span class="point-label l3">Nokta 3</span>
+      <button class="point p4" data-point="3" onclick="checkPoint(3)">4</button><span class="point-label l4">Nokta 4</span>
+      <button class="point p5" data-point="4" onclick="checkPoint(4)">5</button><span class="point-label l5">Nokta 5</span>
+      <button class="point p6" data-point="5" onclick="checkPoint(5)">6</button><span class="point-label l6">Nokta 6</span>
+    </div>
+    <div class="point-list" id="pointList"></div>
+    <button class="btn primary" id="startBtn" onclick="startPatrol()">Devriyeyi başlat</button>
+    <button class="btn" id="finishBtn" onclick="finishPatrol()" disabled>Devriyeyi tamamla</button>
+    <p class="muted" id="patrolMessage">Devriye başlatıldığında kontrol noktaları aktif olur.</p>
+  </div>
+  <div class="card"><h2>Son kayıtlarım</h2><div id="myHistory"></div></div>
 </section>
 
-<section id="admin" class="hidden">
-<div class="card">
-<h2>Aylık Görev Listesi</h2>
-<input id="rosterName" placeholder="Personel adı">
-<input id="rosterDate" type="date">
-<button onclick="addRoster()">Görev Listesine Ekle</button>
-<div id="roster"></div>
-</div>
-<div class="card">
-<h2>Yönetici Bilgisi</h2>
-<p class="muted">Bu sürümde gerçek kullanıcı doğrulaması bulunmaz. Yalnızca demo amaçlıdır.</p>
-</div>
+<section id="adminPanel" class="hidden">
+  <div class="topline"><div><div class="muted">YÖNETİM PANELİ</div><h1>Kontrol paneli</h1></div><button class="btn small secondary" onclick="logout()">Çıkış</button></div>
+  <div class="stats">
+    <div class="stat"><strong id="aRoster">0</strong><span>Aylık personel</span></div>
+    <div class="stat"><strong id="aDone">0</strong><span>Tamamlanan</span></div>
+    <div class="stat"><strong id="aActive">0</strong><span>Devam eden</span></div>
+  </div>
+  <div class="nav">
+    <button class="active" onclick="adminTab('overview',this)">Genel görünüm</button>
+    <button onclick="adminTab('roster',this)">Aylık liste</button>
+    <button onclick="adminTab('records',this)">Devriye kayıtları</button>
+  </div>
+  <div id="adminOverview">
+    <div class="card"><h2>Son devriye tamamlayan personel</h2><div id="latestPeople"></div></div>
+    <div class="card"><h2>Bugünkü görev listesi</h2><div id="todayRoster"></div></div>
+  </div>
+  <div id="adminRoster" class="hidden">
+    <div class="card">
+      <h2>Aylık nöbet listesine personel ekle</h2>
+      <div class="field"><label>Ad soyad</label><input id="rosterName" placeholder="Personelin adını ve soyadını yazın"></div>
+      <div class="field"><label>Görev tarihi</label><input id="rosterDate" type="date"></div>
+      <div class="field"><label>Vardiya</label><select id="rosterShift"><option value="Gündüz">Gündüz</option><option value="Gece">Gece</option><option value="Diğer">Diğer</option></select></div>
+      <div class="field"><label>Açıklama (isteğe bağlı)</label><input id="rosterNote" placeholder="Açıklama"></div>
+      <button class="btn primary" onclick="addRoster()">Personeli listeye ekle</button>
+      <p id="rosterMessage" class="muted"></p>
+    </div>
+    <div class="card"><h2>Bu ayın personel listesi</h2><div id="rosterList"></div></div>
+  </div>
+  <div id="adminRecords" class="hidden">
+    <div class="card"><h2>Tüm devriye kayıtları</h2><div id="allRecords"></div></div>
+  </div>
 </section>
-</main>
+
+<footer>Devriye Kontrol Sistemi · Yerel prototip</footer>
+</div>
+
 <script>
-const pointNames=["Kontrol Noktası 1","Kontrol Noktası 2","Kontrol Noktası 3","Kontrol Noktası 4","Kontrol Noktası 5","Kontrol Noktası 6"];
-let records=JSON.parse(localStorage.getItem("patrolRecords")||"[]");
-let roster=JSON.parse(localStorage.getItem("patrolRoster")||"[]");
-let current=null;
-function save(){localStorage.setItem("patrolRecords",JSON.stringify(records));localStorage.setItem("patrolRoster",JSON.stringify(roster));render()}
-function show(id){["home","patrol","admin"].forEach(x=>document.getElementById(x).classList.toggle("hidden",x!==id));render()}
-function startPatrol(){let name=document.getElementById("person").value.trim();if(!name)return alert("Örnek personel adı girin.");current={id:Date.now(),name,start:new Date().toLocaleString("tr-TR"),checks:[],status:"Devam ediyor"};records.unshift(current);save();document.getElementById("person").value=""}
-function checkPoint(i){if(!current)return alert("Önce devriyeyi başlatın.");if(current.checks.includes(i))return;current.checks.push(i);save()}
-function finishPatrol(){if(!current)return;current.status="Tamamlandı";current.end=new Date().toLocaleString("tr-TR");current=null;save()}
-function addRoster(){let name=document.getElementById("rosterName").value.trim(),date=document.getElementById("rosterDate").value;if(!name||!date)return alert("İsim ve tarih girin.");roster.push({name,date});save();document.getElementById("rosterName").value="";document.getElementById("rosterDate").value=""}
-function render(){
-document.getElementById("total").textContent=records.length;
-document.getElementById("done").textContent=records.filter(x=>x.status==="Tamamlandı").length;
-document.getElementById("recent").innerHTML=records.slice(0,8).map(x=>`<div class="item"><span>${x.name}</span><span class="${x.status==="Tamamlandı"?"green":"red"}">${x.status}</span></div>`).join("")||"Henüz kayıt bulunmuyor.";
-document.getElementById("points").innerHTML=pointNames.map((x,i)=>`<div class="item"><span>${x}</span><button class="secondary" style="width:auto;margin:0;padding:8px 12px" onclick="checkPoint(${i})">Kontrol</button></div>`).join("")+`<button onclick="finishPatrol()">Devriyeyi Tamamla</button>`;
-document.getElementById("active").textContent=current?"Aktif devriye: "+current.name:"Aktif devriye bulunmuyor.";
-document.getElementById("roster").innerHTML=roster.map(x=>`<div class="item"><span>${x.name}</span><span>${x.date}</span></div>`).join("")||"Görev listesi boş.";
+const STORE="devriye_demo_v2";
+const ADMIN_PIN="2468";
+const POINTS=["Kontrol noktası 1","Kontrol noktası 2","Kontrol noktası 3","Kontrol noktası 4","Kontrol noktası 5","Kontrol noktası 6"];
+let data=loadData();
+let role="";
+let currentUser="";
+let patrol=null;
+
+function loadData(){
+  try{return JSON.parse(localStorage.getItem(STORE))||{roster:[],records:[]}}
+  catch(e){return {roster:[],records:[]}}
 }
-render();
-</script>
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js")
-      .catch(error => console.error("SW:", error));
+function saveData(){localStorage.setItem(STORE,JSON.stringify(data))}
+function norm(s){return String(s||"").trim().replace(/\s+/g," ").toLocaleLowerCase("tr-TR")}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function dateKey(d=new Date()){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function monthKey(){return dateKey().slice(0,7)}
+function niceDate(s){if(!s)return "—";return new Date(s+"T12:00:00").toLocaleDateString("tr-TR")}
+function showLogin(r){
+  role=r;
+  document.getElementById("loginForm").classList.remove("hidden");
+  document.getElementById("userLoginFields").classList.toggle("hidden",r!=="user");
+  document.getElementById("adminLoginFields").classList.toggle("hidden",r!=="admin");
+  document.getElementById("loginTitle").textContent=r==="user"?"Kullanıcı girişi":"Yönetici girişi";
+  document.getElementById("loginMessage").textContent=r==="admin"?"Demo yönetici PIN'i: 2468":"";
+}
+function backToRoles(){document.getElementById("loginForm").classList.add("hidden")}
+function login(){
+  const msg=document.getElementById("loginMessage");
+  if(role==="user"){
+    const name=document.getElementById("userName").value.trim();
+    if(!name){msg.textContent="Lütfen adınızı ve soyadınızı yazın.";return}
+    const allowed=data.roster.some(x=>norm(x.name)===norm(name)&&x.month===monthKey());
+    if(!allowed){msg.textContent="Bu isim mevcut ayın personel listesinde bulunamadı. Giriş reddedildi.";return}
+    currentUser=data.roster.find(x=>norm(x.name)===norm(name)&&x.month===monthKey()).name;
+    openPanel("user");
+  }else{
+    if(document.getElementById("adminPin").value!==ADMIN_PIN){msg.textContent="PIN hatalı.";return}
+    openPanel("admin");
+  }
+}
+function openPanel(which){
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("userPanel").classList.toggle("hidden",which!=="user");
+  document.getElementById("adminPanel").classList.toggle("hidden",which!=="admin");
+  if(which==="user"){document.getElementById("welcomeName").textContent="Merhaba, "+currentUser;renderUser()}
+  if(which==="admin")renderAdmin();
+}
+function logout(){
+  patrol=null;currentUser="";
+  ["login","userPanel","adminPanel"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+  document.getElementById("login").classList.remove("hidden");
+  document.getElementById("loginForm").classList.add("hidden");
+  document.getElementById("userName").value="";
+  document.getElementById("adminPin").value="";
+}
+function startPatrol(){
+  if(patrol){return}
+  patrol={name:currentUser,started:new Date().toISOString(),points:[]};
+  document.getElementById("startBtn").disabled=true;
+  document.getElementById("patrolMessage").textContent="Devriye başladı. Kontrol noktalarını saat yönünde sırayla işaretleyin.";
+  renderUser();
+}
+function checkPoint(i){
+  if(!patrol)return;
+  if(i!==patrol.points.length){
+    document.getElementById("patrolMessage").textContent="Kontrol noktalarını sırasıyla işaretleyin.";
+    return;
+  }
+  if(patrol.points.includes(i))return;
+  patrol.points.push(i);
+  renderUser();
+  document.getElementById("patrolMessage").textContent=patrol.points.length===6?"Tüm noktalar tamamlandı. Devriyeyi bitirebilirsiniz.":"Kontrol noktası kaydedildi.";
+}
+function finishPatrol(){
+  if(!patrol||patrol.points.length!==6)return;
+  data.records.unshift({name:currentUser,started:patrol.started,finished:new Date().toISOString(),status:"Tamamlandı",date:dateKey()});
+  saveData();patrol=null;renderUser();
+  document.getElementById("patrolMessage").textContent="Devriye tamamlandı ve kayıt altına alındı.";
+}
+function renderUser(){
+  const today=data.records.filter(x=>x.name===currentUser&&x.date===dateKey()).length;
+  document.getElementById("uToday").textContent=today;
+  document.getElementById("uPoints").textContent=(patrol?patrol.points.length:0)+"/6";
+  document.getElementById("uStatus").textContent=patrol?"Devam":"Hazır";
+  document.getElementById("startBtn").disabled=!!patrol;
+  document.getElementById("finishBtn").disabled=!patrol||patrol.points.length!==6;
+  document.querySelectorAll(".point").forEach((b,i)=>{
+    b.classList.toggle("done",!!patrol&&patrol.points.includes(i));
+    b.disabled=!patrol||patrol.points.includes(i);
   });
+  document.getElementById("pointList").innerHTML=POINTS.map((p,i)=>`<div class="point-row ${patrol&&patrol.points.includes(i)?"done":""}">${patrol&&patrol.points.includes(i)?"✓":"•"} ${p}</div>`).join("");
+  const mine=data.records.filter(x=>x.name===currentUser).slice(0,8);
+  document.getElementById("myHistory").innerHTML=mine.length?mine.map(recordHTML).join(""):'<div class="empty">Henüz devriye kaydı bulunmuyor.</div>';
 }
+function addRoster(){
+  const name=document.getElementById("rosterName").value.trim();
+  const date=document.getElementById("rosterDate").value;
+  const shift=document.getElementById("rosterShift").value;
+  const note=document.getElementById("rosterNote").value.trim();
+  const msg=document.getElementById("rosterMessage");
+  if(!name){msg.textContent="Ad soyad alanını doldurun.";return}
+  if(!date){msg.textContent="Görev tarihini seçin.";return}
+  if(data.roster.some(x=>norm(x.name)===norm(name)&&x.date===date)){msg.textContent="Bu personel aynı tarihte zaten listede.";return}
+  data.roster.push({id:Date.now(),name,date,month:date.slice(0,7),shift,note});
+  saveData();
+  document.getElementById("rosterName").value="";
+  document.getElementById("rosterNote").value="";
+  msg.textContent="Personel listeye eklendi.";
+  renderAdmin();
+}
+function removeRoster(id){
+  if(!confirm("Bu personeli aylık listeden çıkarmak istiyor musunuz?"))return;
+  data.roster=data.roster.filter(x=>x.id!==id);saveData();renderAdmin();
+}
+function recordHTML(x){
+  const t=x.finished?new Date(x.finished).toLocaleString("tr-TR"):"Devam ediyor";
+  return `<div class="item"><div><strong>${esc(x.name)}</strong><small>${esc(t)}</small></div><span class="pill green">${esc(x.status)}</span></div>`;
+}
+function renderAdmin(){
+  const roster=data.roster.filter(x=>x.month===monthKey()).sort((a,b)=>a.date.localeCompare(b.date));
+  const today=data.roster.filter(x=>x.date===dateKey());
+  const done=data.records.filter(x=>x.status==="Tamamlandı");
+  document.getElementById("aRoster").textContent=roster.length;
+  document.getElementById("aDone").textContent=done.filter(x=>x.date===dateKey()).length;
+  document.getElementById("aActive").textContent=0;
+  document.getElementById("latestPeople").innerHTML=done.slice(0,8).length?done.slice(0,8).map(recordHTML).join(""):'<div class="empty">Henüz tamamlanmış devriye yok.</div>';
+  document.getElementById("todayRoster").innerHTML=today.length?today.map(x=>`<div class="item"><div><strong>${esc(x.name)}</strong><small>${esc(x.shift)} · ${esc(niceDate(x.date))}</small></div><span class="pill">Görevli</span></div>`).join(""):'<div class="empty">Bugün için görevli personel eklenmemiş.</div>';
+  document.getElementById("rosterList").innerHTML=roster.length?roster.map(x=>`<div class="item"><div><strong>${esc(x.name)}</strong><small>${esc(niceDate(x.date))} · ${esc(x.shift)}${x.note?" · "+esc(x.note):""}</small></div><button class="btn small danger" onclick="removeRoster(${x.id})">Sil</button></div>`).join(""):'<div class="empty">Bu ay için personel listesi boş.</div>';
+  document.getElementById("allRecords").innerHTML=data.records.length?data.records.slice(0,50).map(recordHTML).join(""):'<div class="empty">Henüz kayıt bulunmuyor.</div>';
+}
+function adminTab(tab,btn){
+  ["adminOverview","adminRoster","adminRecords"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+  document.getElementById("admin"+tab.charAt(0).toUpperCase()+tab.slice(1)).classList.remove("hidden");
+  document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+}
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
 </script>
 </body>
 </html>
