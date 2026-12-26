@@ -1085,10 +1085,9 @@ const btn=document.getElementById("layer"+x);
 if(btn)btn.classList.toggle("active",x.toLowerCase()===layer);
 });
 
-try{localStorage.setItem("devriye_map_layer",layer);}catch(e){}
-}
-
-try{localStorage.setItem("devriye_map_layer",layer);}catch(e){}
+try{
+localStorage.setItem("devriye_map_layer",layer);
+}catch(e){}
 }
 
 function zoomMap(change){
