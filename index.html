@@ -257,19 +257,42 @@ overflow:hidden;
 border-radius:15px;
 background:#101e2c;
 border:1px solid #3a526a;
-touch-action:pan-y
+touch-action:none;
+user-select:none;
+-webkit-user-select:none
 }
+.map-advanced .map-tiles,
 .map-advanced .map-world{
 position:absolute;
 inset:0;
-transform-origin:center;
-transition:transform .18s ease
+overflow:hidden
+}
+.map-advanced .map-tiles{
+z-index:0;
+pointer-events:none
+}
+.map-advanced .map-tiles img{
+position:absolute;
+width:256px;
+height:256px;
+max-width:none;
+pointer-events:none
+}
+.map-advanced .map-world{
+z-index:1;
+pointer-events:none
 }
 .map-advanced svg{
 position:absolute;
 width:100%;
 height:100%;
 inset:0
+}
+.map-advanced .map-boundary{
+fill:rgba(37,184,121,.08);
+stroke:#75e0b0;
+stroke-width:2;
+stroke-dasharray:6 5
 }
 .map-advanced .map-point{
 position:absolute;
@@ -281,7 +304,9 @@ border:2px solid #ff969b;
 background:#a82e39;
 color:white;
 font-weight:800;
-z-index:3
+z-index:3;
+pointer-events:auto;
+touch-action:manipulation
 }
 .map-advanced .map-point.done{
 background:#167d57;
@@ -297,13 +322,18 @@ transform:translate(-50%,0);
 font-size:10px;
 color:#e2ebf3;
 white-space:nowrap;
-z-index:2
+z-index:2;
+pointer-events:none
 }
-.map-advanced.grid-mode{
+.map-advanced.fallback-mode{
 background-image:
 linear-gradient(#294054 1px,transparent 1px),
 linear-gradient(90deg,#294054 1px,transparent 1px);
 background-size:24px 24px
+}
+.map-advanced.satellite-mode{
+background-color:#26382f;
+background-image:radial-gradient(ellipse at 30% 30%,#415744 0,transparent 45%),radial-gradient(ellipse at 72% 68%,#526346 0,transparent 40%),linear-gradient(135deg,#263a35,#47523a)
 }
 .map-advanced.simple-mode .map-caption{display:none}
 .map-advanced.simple-mode .map-point{
@@ -368,9 +398,89 @@ padding:9px 13px
 font-size:11px;
 color:#b6c6d5
 }
+.map-basemaps{
+display:flex;
+gap:7px;
+margin:12px 0
+}
+.map-basemaps button{
+flex:1;
+background:#1b2d40;
+color:#dce8f2;
+border:1px solid #40566b;
+border-radius:9px;
+padding:10px 5px;
+font-size:12px
+}
+.map-basemaps button.active{
+border-color:var(--green);
+color:#85e8b9
+}
+.map-notice{
+font-size:11px;
+line-height:1.45;
+color:#b6c6d5;
+margin:9px 0
+}
+.map-notice.error{color:#ffadb1}
+.map-attribution{font-size:10px;color:#9aafc1;margin-top:6px}
+.map-attribution a{color:#b6c6d5}
+.map-legend .legend-dot.area{background:#75e0b0}
+.admin-area-form .field{margin:10px 0}
+.admin-area-grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:9px
+}
+.admin-area-grid .field{margin:8px 0}
+.area-card{
+background:var(--panel2);
+border:1px solid var(--line);
+border-radius:12px;
+padding:12px;
+margin:10px 0
+}
+.area-actions{
+display:flex;
+gap:7px;
+flex-wrap:wrap;
+margin-top:10px
+}
+.area-actions .btn{flex:1}
+.assignment-row{
+display:grid;
+grid-template-columns:minmax(100px,1fr) minmax(130px,1.3fr) auto;
+align-items:center;
+gap:8px;
+padding:10px 0;
+border-bottom:1px solid var(--line)
+}
+.assignment-row:last-child{border-bottom:0}
+.assignment-row strong{font-size:12px}
+.assignment-row select{padding:9px;font-size:12px}
+.checkpoint-row{
+display:grid;
+grid-template-columns:1fr minmax(100px,1.4fr) auto auto;
+gap:7px
+}
+.checkpoint-row input{min-width:0;padding:9px;font-size:12px}
+.provider-settings input{margin-bottom:7px}
+.provider-settings .field small{display:block;color:var(--muted);line-height:1.4;margin-top:6px}
 @media(min-width:600px){
 .app{padding:25px}
 .map-advanced{height:380px}
+}
+@media(max-width:420px){
+.app{padding:12px 10px 32px}
+.card{padding:13px}
+.layer-options{grid-template-columns:1fr 1fr}
+.admin-area-grid{grid-template-columns:1fr}
+.assignment-row{grid-template-columns:1fr 1fr}
+.assignment-row .btn{grid-column:1/-1}
+.checkpoint-row{grid-template-columns:1fr 1fr}
+.checkpoint-row>div,.checkpoint-row input{grid-column:1/-1}
+.checkpoint-row .btn{width:100%}
+.map-controls button{padding:9px 11px}
 }
 </style>
 </head>
@@ -445,6 +555,7 @@ color:#b6c6d5
 <h2>Harita ve kontrol görünümü</h2>
 <span class="pill">Katmanlı harita</span>
 </div>
+<p id="userAreaDescription" class="muted"></p>
 
 <div class="layer-panel">
 <strong>HARİTA KATMANLARI</strong>
@@ -455,46 +566,33 @@ color:#b6c6d5
 </div>
 </div>
 
+<div class="map-basemaps" role="group" aria-label="Harita türü">
+<button id="baseStandard" class="active" onclick="setBasemap('standard')">Normal harita</button>
+<button id="baseSatellite" onclick="setBasemap('satellite')">Uydu haritası</button>
+</div>
+
 <div class="map-advanced" id="advancedMap">
+<div class="map-tiles" id="mapTiles" aria-hidden="true"></div>
 <div class="map-world" id="mapWorld">
-<svg viewBox="0 0 300 240" preserveAspectRatio="none">
-<path d="M60 60 L150 35 L240 60 L240 175 L150 200 L60 175 Z" fill="none" stroke="#63839e" stroke-width="2" stroke-dasharray="5 5"/>
-<path d="M60 60 L150 35 L240 60 L240 175 L150 200 L60 175 Z" fill="none" stroke="#304a61" stroke-width="13" opacity=".35"/>
-</svg>
-
-<button class="map-point" style="left:20%;top:25%" data-point="0" onclick="checkPoint(0)">1</button>
-<span class="map-caption" style="left:20%;top:34%">Nokta 1</span>
-
-<button class="map-point" style="left:50%;top:15%" data-point="1" onclick="checkPoint(1)">2</button>
-<span class="map-caption" style="left:50%;top:24%">Nokta 2</span>
-
-<button class="map-point" style="left:80%;top:25%" data-point="2" onclick="checkPoint(2)">3</button>
-<span class="map-caption" style="left:80%;top:34%">Nokta 3</span>
-
-<button class="map-point" style="left:80%;top:72%" data-point="3" onclick="checkPoint(3)">4</button>
-<span class="map-caption" style="left:80%;top:81%">Nokta 4</span>
-
-<button class="map-point" style="left:50%;top:83%" data-point="4" onclick="checkPoint(4)">5</button>
-<span class="map-caption" style="left:50%;top:92%">Nokta 5</span>
-
-<button class="map-point" style="left:20%;top:72%" data-point="5" onclick="checkPoint(5)">6</button>
-<span class="map-caption" style="left:20%;top:81%">Nokta 6</span>
 </div>
 </div>
+<div class="map-attribution"><a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener noreferrer">© MapTiler</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>
+<p id="mapMessage" class="map-notice" aria-live="polite"></p>
 
 <div class="map-controls">
 <div>
-<button onclick="zoomMap(-0.1)">−</button>
-<button onclick="zoomMap(0.1)">+</button>
+<button aria-label="Uzaklaştır" onclick="zoomMap(-1)">−</button>
+<button aria-label="Yakınlaştır" onclick="zoomMap(1)">+</button>
 </div>
-<span id="zoomLabel">%100</span>
-<button onclick="resetMapZoom()">Sıfırla</button>
+<span id="zoomLabel">Seviye 12</span>
+<button onclick="resetMapZoom()">Başlangıç konumu</button>
 </div>
 
 <div class="map-legend">
 <span><i class="legend-dot" style="background:#e34d55"></i>Bekleyen</span>
 <span><i class="legend-dot" style="background:#25b879"></i>Tamamlanan</span>
 <span><i class="legend-dot" style="background:#e0b45d"></i>Aktif</span>
+<span><i class="legend-dot area"></i>Demo alan sınırı</span>
 </div>
 
 <div class="map-status">
@@ -534,6 +632,7 @@ color:#b6c6d5
 <button class="active" onclick="adminTab('overview',this)">Genel görünüm</button>
 <button onclick="adminTab('roster',this)">Aylık liste</button>
 <button onclick="adminTab('records',this)">Devriye kayıtları</button>
+<button onclick="adminTab('areas',this)">Demo alanları</button>
 </div>
 
 <div id="adminOverview">
@@ -586,40 +685,141 @@ color:#b6c6d5
 <div id="allRecords"></div>
 </div>
 </div>
+
+<div id="adminAreas" class="hidden">
+<div class="card">
+<h2>Kurgusal demo alanı</h2>
+<p class="notice">Yalnızca kurgusal ad ve koordinatlar kullanın. Bu prototipteki veriler bu tarayıcıda saklanır; kullanıcılar arasında ortak kullanım için merkezi bir backend gerekir.</p>
+<div class="admin-area-form">
+<input id="areaId" type="hidden">
+<div class="field"><label>Alan adı</label><input id="areaName" required maxlength="80" placeholder="Örn. Demo Alanı A"></div>
+<div class="field"><label>Açıklama</label><input id="areaDescription" maxlength="180" placeholder="Kurgusal alan açıklaması"></div>
+<div class="admin-area-grid">
+<div class="field"><label>Merkez enlemi (kurgusal)</label><input id="areaLat" type="number" required min="-85" max="85" step="0.0001" value="0"></div>
+<div class="field"><label>Merkez boylamı (kurgusal)</label><input id="areaLng" type="number" required min="-180" max="180" step="0.0001" value="0"></div>
+</div>
+<button class="btn primary" onclick="saveArea()">Demo alanını kaydet</button>
+<button id="cancelAreaEdit" class="btn secondary hidden" onclick="clearAreaForm()">Düzenlemeyi iptal et</button>
+</div>
+<div id="areaList"></div>
+</div>
+
+<div class="card">
+<h2>Demo kullanıcılarına alan atama</h2>
+<p class="muted">Kullanıcılar yalnızca atanmış oldukları alanı görür. Burada bu ayın aylık listesinde bulunan demo kullanıcıları gösterilir.</p>
+<div id="areaAssignments"></div>
+</div>
+
+<div class="card">
+<h2>Harita sağlayıcısı ve çevrimdışı harita</h2>
+<div class="provider-settings">
+<div class="field">
+<label>MapTiler API anahtarı</label>
+<input id="mapTilerKey" type="password" autocomplete="off" placeholder="Yapılandırma anahtarını girin">
+<small>Anahtar kaynak koda eklenmez; yalnızca bu tarayıcının yerel yapılandırmasında tutulur. Tarayıcıda kullanılan anahtarın herkese açık istemci anahtarı olarak sınırlandırılması gerekir.</small>
+</div>
+<div class="field">
+<label>Yerel / çevrimdışı karo şablonu (isteğe bağlı)</label>
+<input id="offlineTileTemplate" autocomplete="url" placeholder="/tiles/{style}/{z}/{x}/{y}.png">
+<small>{style}, {z}, {x}, {y} belirteçlerini destekler. Lisanslı harita karolarını önceden indirip izin verilen bir yerel karo sunucusunda barındırın. Tarayıcı önbelleği çevrimdışı harita desteği değildir.</small>
+</div>
+<button class="btn secondary" onclick="saveMapConfig()">Harita yapılandırmasını kaydet</button>
+</div>
+</div>
+
+<div class="card">
+<h2>Demo alanı kontrol noktaları</h2>
+<p id="editorAreaName" class="muted">Düzenlemek için önce bir demo alanı seçin.</p>
+<div id="pointEditor" class="hidden">
+<p class="map-notice">Haritaya dokunarak veya tıklayarak kurgusal kontrol noktası ekleyin. Noktayı sürükleyerek taşıyabilir, nokta listesinde düzenleyebilir veya silebilirsiniz.</p>
+<div class="map-basemaps" role="group" aria-label="Yönetici harita türü">
+<button id="adminBaseStandard" class="active" onclick="setBasemap('standard')">Normal harita</button>
+<button id="adminBaseSatellite" onclick="setBasemap('satellite')">Uydu haritası</button>
+</div>
+<div class="map-advanced" id="adminMap">
+<div class="map-tiles" id="adminMapTiles" aria-hidden="true"></div>
+<div class="map-world" id="adminMapWorld"></div>
+</div>
+<div class="map-attribution"><a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener noreferrer">© MapTiler</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>
+<p id="adminMapMessage" class="map-notice" aria-live="polite"></p>
+<div class="map-controls">
+<div><button aria-label="Uzaklaştır" onclick="zoomMap(-1)">−</button><button aria-label="Yakınlaştır" onclick="zoomMap(1)">+</button></div>
+<span id="adminZoomLabel">Seviye 12</span>
+<button onclick="resetMapZoom()">Başlangıç konumu</button>
+</div>
+<div id="checkpointList"></div>
+</div>
+</div>
+</div>
 </section>
 
-<footer>Devriye Kontrol Sistemi · Yerel prototip</footer>
+<footer id="globalMessage" aria-live="polite">Devriye Kontrol Sistemi · Yerel prototip</footer>
 </div>
 
 <script>
 const STORE="devriye_demo_v2";
+const MAP_CONFIG_KEY="devriye_map_config_v1";
 const ADMIN_PIN="2468";
-const POINTS=[
-"Kontrol noktası 1",
-"Kontrol noktası 2",
-"Kontrol noktası 3",
-"Kontrol noktası 4",
-"Kontrol noktası 5",
-"Kontrol noktası 6"
-];
+const DEFAULT_AREA={
+id:"fictional-demo-area",
+name:"Kurgusal Demo Alanı",
+description:"Eğitim amaçlı, kurgusal alan. Koordinatlar 0,0 çevresinde demo değerlerdir.",
+center:{lat:0,lng:0},
+zoom:11,
+checkpoints:[
+{id:"demo-point-1",name:"Kontrol noktası 1",lat:0.035,lng:-0.035},
+{id:"demo-point-2",name:"Kontrol noktası 2",lat:0.07,lng:0},
+{id:"demo-point-3",name:"Kontrol noktası 3",lat:0.035,lng:0.035},
+{id:"demo-point-4",name:"Kontrol noktası 4",lat:-0.035,lng:0.035},
+{id:"demo-point-5",name:"Kontrol noktası 5",lat:-0.07,lng:0},
+{id:"demo-point-6",name:"Kontrol noktası 6",lat:-0.035,lng:-0.035}
+]
+};
 
 let data=loadData();
 let role="";
 let currentUser="";
 let patrol=null;
-let mapZoom=1;
+let mapZoom=12;
 let mapFilter="all";
+let selectedAreaId="";
+let mapContextAreaId="";
+let basemap="standard";
+let mapConfig=loadMapConfig();
+let dragState=null;
 
 function loadData(){
 try{
-return JSON.parse(localStorage.getItem(STORE))||{roster:[],records:[]};
+const saved=JSON.parse(localStorage.getItem(STORE))||{};
+return {
+roster:Array.isArray(saved.roster)?saved.roster:[],
+records:Array.isArray(saved.records)?saved.records:[],
+areas:Array.isArray(saved.areas)?saved.areas:[JSON.parse(JSON.stringify(DEFAULT_AREA))],
+assignments:saved.assignments&&typeof saved.assignments==="object"?saved.assignments:{}
+};
 }catch(e){
-return {roster:[],records:[]};
+return {roster:[],records:[],areas:[JSON.parse(JSON.stringify(DEFAULT_AREA))],assignments:{}};
 }
 }
 
 function saveData(){
+try{
 localStorage.setItem(STORE,JSON.stringify(data));
+document.getElementById("globalMessage").textContent="Değişiklikler bu tarayıcıda kaydedildi.";
+return true;
+}catch(e){
+document.getElementById("globalMessage").textContent="Kaydetme başarısız. Tarayıcı depolama alanı kullanılamıyor.";
+return false;
+}
+}
+
+function loadMapConfig(){
+try{
+const saved=JSON.parse(localStorage.getItem(MAP_CONFIG_KEY))||{};
+return {key:saved.key||"",offlineTileTemplate:saved.offlineTileTemplate||""};
+}catch(e){
+return {key:"",offlineTileTemplate:""};
+}
 }
 
 function norm(s){
@@ -707,6 +907,8 @@ if(which==="admin")renderAdmin();
 function logout(){
 patrol=null;
 currentUser="";
+selectedAreaId="";
+mapContextAreaId="";
 ["login","userPanel","adminPanel"].forEach(id=>document.getElementById(id).classList.add("hidden"));
 document.getElementById("login").classList.remove("hidden");
 document.getElementById("loginForm").classList.add("hidden");
@@ -716,9 +918,15 @@ document.getElementById("adminPin").value="";
 
 function startPatrol(){
 if(patrol)return;
+const area=getAssignedArea(currentUser);
+if(!area||area.checkpoints.length===0){
+document.getElementById("patrolMessage").textContent="Devriye için atanmış ve en az bir kontrol noktası olan demo alanı gerekir.";
+return;
+}
 
 patrol={
 name:currentUser,
+areaId:area.id,
 started:new Date().toISOString(),
 points:[]
 };
@@ -728,30 +936,35 @@ document.getElementById("patrolMessage").textContent="Devriye başladı. Kontrol
 renderUser();
 }
 
-function checkPoint(i){
+function checkPoint(id){
 if(!patrol)return;
+const area=data.areas.find(x=>x.id===patrol.areaId);
+if(!area)return;
+const expected=area.checkpoints[patrol.points.length];
 
-if(i!==patrol.points.length){
+if(!expected||id!==expected.id){
 document.getElementById("patrolMessage").textContent="Kontrol noktalarını sırasıyla işaretleyin.";
 return;
 }
 
-if(patrol.points.includes(i))return;
+if(patrol.points.includes(id))return;
 
-patrol.points.push(i);
+patrol.points.push(id);
 renderUser();
 
 document.getElementById("patrolMessage").textContent=
-patrol.points.length===6
+patrol.points.length===area.checkpoints.length
 ?"Tüm noktalar tamamlandı. Devriyeyi bitirebilirsiniz."
 :"Kontrol noktası kaydedildi.";
 }
 
 function finishPatrol(){
-if(!patrol||patrol.points.length!==6)return;
+const area=patrol&&data.areas.find(x=>x.id===patrol.areaId);
+if(!patrol||!area||patrol.points.length!==area.checkpoints.length)return;
 
 data.records.unshift({
 name:currentUser,
+areaId:patrol.areaId,
 started:patrol.started,
 finished:new Date().toISOString(),
 status:"Tamamlandı",
@@ -767,23 +980,32 @@ document.getElementById("patrolMessage").textContent="Devriye tamamlandı ve kay
 
 function renderUser(){
 const today=data.records.filter(x=>x.name===currentUser&&x.date===dateKey()).length;
+const area=getAssignedArea(currentUser);
+const activeArea=patrol?data.areas.find(x=>x.id===patrol.areaId):area;
+if(activeArea&&mapContextAreaId!==activeArea.id){
+mapContextAreaId=activeArea.id;
+mapCenter={lat:activeArea.center.lat,lng:activeArea.center.lng};
+mapZoom=Number(activeArea.zoom)||12;
+}
 
 document.getElementById("uToday").textContent=today;
-document.getElementById("uPoints").textContent=(patrol?patrol.points.length:0)+"/6";
+document.getElementById("uPoints").textContent=(patrol?patrol.points.length:0)+"/"+(activeArea?activeArea.checkpoints.length:0);
 document.getElementById("uStatus").textContent=patrol?"Devam":"Hazır";
 
-document.getElementById("startBtn").disabled=!!patrol;
-document.getElementById("finishBtn").disabled=!patrol||patrol.points.length!==6;
+document.getElementById("startBtn").disabled=!!patrol||!area||!area.checkpoints.length;
+document.getElementById("finishBtn").disabled=!patrol||!activeArea||patrol.points.length!==activeArea.checkpoints.length;
+document.getElementById("userAreaDescription").textContent=area
+?area.name+(area.description?" · "+area.description:"")
+:"Size atanmış bir demo alanı yok. Yöneticiye alan ataması yaptırın.";
 
-document.querySelectorAll(".map-point").forEach((b,i)=>{
-b.classList.toggle("done",!!patrol&&patrol.points.includes(i));
-b.disabled=!patrol||patrol.points.includes(i);
-});
+renderMap(activeArea,"advancedMap","mapTiles","mapWorld",false);
 
-document.getElementById("pointList").innerHTML=POINTS.map((p,i)=>
-`<div class="point-row ${patrol&&patrol.points.includes(i)?"done":""}">${patrol&&patrol.points.includes(i)?"✓":"•"} ${p}</div>`
-).join("");
-
+document.getElementById("pointList").innerHTML=activeArea&&activeArea.checkpoints.length
+?activeArea.checkpoints.map(point=>{
+const done=!!patrol&&patrol.points.includes(point.id);
+return `<div class="point-row ${done?"done":""}">${done?"✓":"•"} ${esc(point.name)}</div>`;
+}).join("")
+:'<div class="empty">Atanmış alanda kontrol noktası bulunmuyor.</div>';
 applyMapFilter();
 
 const mine=data.records.filter(x=>x.name===currentUser).slice(0,8);
@@ -791,6 +1013,11 @@ const mine=data.records.filter(x=>x.name===currentUser).slice(0,8);
 document.getElementById("myHistory").innerHTML=mine.length
 ?mine.map(recordHTML).join("")
 :'<div class="empty">Henüz devriye kaydı bulunmuyor.</div>';
+}
+
+function getAssignedArea(name){
+const id=data.assignments[norm(name)];
+return data.areas.find(area=>area.id===id)||null;
 }
 
 function addRoster(){
@@ -874,90 +1101,536 @@ document.getElementById("rosterList").innerHTML=roster.length
 document.getElementById("allRecords").innerHTML=data.records.length
 ?data.records.slice(0,50).map(recordHTML).join("")
 :'<div class="empty">Henüz kayıt bulunmuyor.</div>';
+renderAreaManagement();
 }
 
 function adminTab(tab,btn){
-["adminOverview","adminRoster","adminRecords"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+["adminOverview","adminRoster","adminRecords","adminAreas"].forEach(id=>document.getElementById(id).classList.add("hidden"));
 
 document.getElementById("admin"+tab.charAt(0).toUpperCase()+tab.slice(1)).classList.remove("hidden");
 
 document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
 btn.classList.add("active");
+if(tab==="areas"){
+populateMapConfigFields();
+if(selectedAreaId)renderAdminMap();
+}
 }
 
-/* HARİTA KATMANLARI VE KONTROLLER */
+/* Harita katmanları, MapTiler yapılandırması ve demo alanları */
 
 function setMapLayer(layer){
-const map=document.getElementById("advancedMap");
+["advancedMap","adminMap"].forEach(id=>{
+const map=document.getElementById(id);
 if(!map)return;
-
-map.classList.remove("grid-mode","simple-mode");
-
-if(layer==="command")map.classList.add("grid-mode");
+map.classList.remove("fallback-mode","simple-mode");
+if(layer==="command")map.classList.add("fallback-mode");
 if(layer==="simple")map.classList.add("simple-mode");
+});
 
 ["Modern","Command","Simple"].forEach(x=>{
 const btn=document.getElementById("layer"+x);
 if(btn)btn.classList.toggle("active",x.toLowerCase()===layer);
 });
 
-try{
-localStorage.setItem("devriye_map_layer",layer);
-}catch(e){}
+try{localStorage.setItem("devriye_map_layer",layer);}catch(e){}
+}
+
+function setBasemap(type){
+basemap=type==="satellite"?"satellite":"standard";
+["baseStandard","adminBaseStandard"].forEach(id=>{
+const button=document.getElementById(id);
+if(button)button.classList.toggle("active",basemap==="standard");
+});
+["baseSatellite","adminBaseSatellite"].forEach(id=>{
+const button=document.getElementById(id);
+if(button)button.classList.toggle("active",basemap==="satellite");
+});
+try{localStorage.setItem("devriye_map_basemap",basemap);}catch(e){}
+if(role==="user")renderUser();
+if(role==="admin"&&selectedAreaId)renderAdminMap();
 }
 
 function zoomMap(change){
-mapZoom=Math.max(0.7,Math.min(1.8,mapZoom+change));
-updateMapZoom();
+mapZoom=Math.max(2,Math.min(19,mapZoom+change));
+renderVisibleMaps();
 }
 
 function resetMapZoom(){
-mapZoom=1;
-updateMapZoom();
+const area=data.areas.find(item=>item.id===selectedAreaId)||
+getAssignedArea(currentUser);
+if(area){
+mapCenter={lat:area.center.lat,lng:area.center.lng};
+mapZoom=Math.max(2,Math.min(19,Number(area.zoom)||12));
+}
+renderVisibleMaps();
 }
 
-function updateMapZoom(){
-const world=document.getElementById("mapWorld");
-const label=document.getElementById("zoomLabel");
-
-if(world)world.style.transform="scale("+mapZoom+")";
-if(label)label.textContent="%"+Math.round(mapZoom*100);
+function renderVisibleMaps(){
+if(role==="user")renderUser();
+if(role==="admin"&&selectedAreaId)renderAdminMap();
 }
 
 function filterMap(filter,button){
 mapFilter=filter;
-
 document.querySelectorAll(".map-status button").forEach(b=>b.classList.remove("active"));
-
 if(button)button.classList.add("active");
-
 applyMapFilter();
 }
 
 function applyMapFilter(){
-document.querySelectorAll(".map-point").forEach((button,index)=>{
-const done=!!patrol&&patrol.points.includes(index);
-
-button.style.display=
-mapFilter==="done"&&!done ||
-mapFilter==="pending"&&done
-?"none":"";
+document.querySelectorAll("#advancedMap .map-point").forEach(button=>{
+const done=!!patrol&&patrol.points.includes(button.dataset.point);
+button.style.display=mapFilter==="done"&&!done||mapFilter==="pending"&&done?"none":"";
 });
-
 document.querySelectorAll("#pointList .point-row").forEach((row,index)=>{
-const done=!!patrol&&patrol.points.includes(index);
-
-row.style.display=
-mapFilter==="done"&&!done ||
-mapFilter==="pending"&&done
-?"none":"";
+const area=patrol?data.areas.find(item=>item.id===patrol.areaId):getAssignedArea(currentUser);
+const point=area&&area.checkpoints[index];
+const done=!!point&&!!patrol&&patrol.points.includes(point.id);
+row.style.display=mapFilter==="done"&&!done||mapFilter==="pending"&&done?"none":"";
 });
 }
 
+function uniqueId(prefix){
+return prefix+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+}
+
+function saveArea(){
+const id=document.getElementById("areaId").value;
+const name=document.getElementById("areaName").value.trim();
+const description=document.getElementById("areaDescription").value.trim();
+const nameInput=document.getElementById("areaName");
+const latInput=document.getElementById("areaLat");
+const lngInput=document.getElementById("areaLng");
+const lat=latInput.valueAsNumber;
+const lng=lngInput.valueAsNumber;
+if(!name){
+nameInput.setCustomValidity("Alan adı gereklidir.");
+nameInput.reportValidity();
+nameInput.setCustomValidity("");
+return;
+}
+if(!Number.isFinite(lat)||lat < -85||lat > 85){
+latInput.setCustomValidity("Enlem -85 ile 85 arasında olmalıdır.");
+latInput.reportValidity();
+latInput.setCustomValidity("");
+return;
+}
+if(!Number.isFinite(lng)||lng < -180||lng > 180){
+lngInput.setCustomValidity("Boylam -180 ile 180 arasında olmalıdır.");
+lngInput.reportValidity();
+lngInput.setCustomValidity("");
+return;
+}
+if(data.areas.some(area=>area.id!==id&&norm(area.name)===norm(name))){
+document.getElementById("areaName").setCustomValidity("Bu isimde bir demo alanı zaten var.");
+document.getElementById("areaName").reportValidity();
+document.getElementById("areaName").setCustomValidity("");
+return;
+}
+
+if(id){
+const area=data.areas.find(item=>item.id===id);
+if(!area)return;
+area.name=name;
+area.description=description;
+area.center={lat,lng};
+area.zoom=mapZoom;
+selectedAreaId=id;
+}else{
+const area={id:uniqueId("area"),name,description,center:{lat,lng},zoom:12,checkpoints:[]};
+data.areas.push(area);
+selectedAreaId=area.id;
+}
+mapCenter={lat,lng};
+if(!id)mapZoom=12;
+saveData();
+clearAreaForm();
+renderAreaManagement();
+renderAdminMap();
+}
+
+function editArea(id){
+const area=data.areas.find(item=>item.id===id);
+if(!area)return;
+selectedAreaId=id;
+mapContextAreaId=id;
+document.getElementById("areaId").value=area.id;
+document.getElementById("areaName").value=area.name;
+document.getElementById("areaDescription").value=area.description||"";
+document.getElementById("areaLat").value=area.center.lat;
+document.getElementById("areaLng").value=area.center.lng;
+document.getElementById("cancelAreaEdit").classList.remove("hidden");
+document.getElementById("editorAreaName").textContent="Düzenlenen alan: "+area.name;
+document.getElementById("pointEditor").classList.remove("hidden");
+mapCenter={lat:area.center.lat,lng:area.center.lng};
+mapZoom=Number(area.zoom)||12;
+renderAreaManagement();
+renderAdminMap();
+document.getElementById("pointEditor").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+function clearAreaForm(){
+document.getElementById("areaId").value="";
+document.getElementById("areaName").value="";
+document.getElementById("areaDescription").value="";
+document.getElementById("areaLat").value="0";
+document.getElementById("areaLng").value="0";
+document.getElementById("cancelAreaEdit").classList.add("hidden");
+}
+
+function deleteArea(id){
+const area=data.areas.find(item=>item.id===id);
+if(!area||!confirm("“"+area.name+"” demo alanını ve noktalarını silmek istiyor musunuz?"))return;
+data.areas=data.areas.filter(item=>item.id!==id);
+Object.keys(data.assignments).forEach(user=>{
+if(data.assignments[user]===id)delete data.assignments[user];
+});
+if(selectedAreaId===id){
+selectedAreaId="";
+document.getElementById("pointEditor").classList.add("hidden");
+document.getElementById("editorAreaName").textContent="Düzenlemek için önce bir demo alanı seçin.";
+clearAreaForm();
+}
+saveData();
+renderAreaManagement();
+}
+
+function renderAreaManagement(){
+const areaList=document.getElementById("areaList");
+if(!areaList)return;
+areaList.innerHTML=data.areas.length?data.areas.map(area=>`
+<div class="area-card">
+<strong>${esc(area.name)}</strong>
+<small class="muted">${esc(area.description||"Açıklama yok")} · ${area.checkpoints.length} kontrol noktası</small>
+<div class="area-actions">
+<button class="btn small secondary" onclick="editArea('${esc(area.id)}')">Düzenle / noktalar</button>
+<button class="btn small danger" onclick="deleteArea('${esc(area.id)}')">Sil</button>
+</div>
+</div>`).join(""):'<div class="empty">Henüz demo alanı yok.</div>';
+
+const people=[...new Map(data.roster.filter(item=>item.month===monthKey()).map(item=>[norm(item.name),item.name])).values()];
+const assignmentList=document.getElementById("areaAssignments");
+assignmentList.innerHTML=people.length?people.map(name=>{
+const assigned=data.assignments[norm(name)]||"";
+return `<div class="assignment-row">
+<strong>${esc(name)}</strong>
+<select data-demo-user="${esc(name)}" aria-label="${esc(name)} için demo alanı">
+<option value="">Atanmamış</option>
+${data.areas.map(area=>`<option value="${esc(area.id)}" ${area.id===assigned?"selected":""}>${esc(area.name)}</option>`).join("")}
+</select>
+<button class="btn small secondary" data-save-assignment="${esc(name)}">Ata</button>
+</div>`;
+}).join(""):'<div class="empty">Atama yapılabilecek demo kullanıcı yok. Önce aylık listeye kullanıcı ekleyin.</div>';
+assignmentList.querySelectorAll("[data-save-assignment]").forEach(button=>{
+button.addEventListener("click",()=>saveAssignment(button.dataset.saveAssignment));
+});
+}
+
+function saveAssignment(name){
+const select=[...document.querySelectorAll("[data-demo-user]")].find(item=>norm(item.dataset.demoUser)===norm(name));
+if(!select)return;
+if(select.value)data.assignments[norm(name)]=select.value;
+else delete data.assignments[norm(name)];
+saveData();
+}
+
+function populateMapConfigFields(){
+document.getElementById("mapTilerKey").value=mapConfig.key;
+document.getElementById("offlineTileTemplate").value=mapConfig.offlineTileTemplate;
+}
+
+function saveMapConfig(){
+const key=document.getElementById("mapTilerKey").value.trim();
+const offlineTileTemplate=document.getElementById("offlineTileTemplate").value.trim();
+if(offlineTileTemplate&&(!offlineTileTemplate.includes("{z}")||!offlineTileTemplate.includes("{x}")||!offlineTileTemplate.includes("{y}"))){
+document.getElementById("offlineTileTemplate").setCustomValidity("Şablon {z}, {x} ve {y} belirteçlerini içermelidir.");
+document.getElementById("offlineTileTemplate").reportValidity();
+document.getElementById("offlineTileTemplate").setCustomValidity("");
+return;
+}
+mapConfig={key,offlineTileTemplate};
+try{
+localStorage.setItem(MAP_CONFIG_KEY,JSON.stringify(mapConfig));
+document.getElementById("globalMessage").textContent="Harita yapılandırması bu tarayıcıya kaydedildi.";
+renderVisibleMaps();
+}catch(e){
+document.getElementById("globalMessage").textContent="Harita yapılandırması kaydedilemedi. Tarayıcı depolama alanını kontrol edin.";
+}
+}
+
+function renderAdminMap(){
+const area=data.areas.find(item=>item.id===selectedAreaId);
+if(!area)return;
+if(mapContextAreaId!==area.id){
+mapContextAreaId=area.id;
+mapCenter={lat:area.center.lat,lng:area.center.lng};
+mapZoom=Number(area.zoom)||12;
+}
+renderMap(area,"adminMap","adminMapTiles","adminMapWorld",true);
+renderCheckpointList(area);
+}
+
+function renderCheckpointList(area){
+const list=document.getElementById("checkpointList");
+list.innerHTML=area.checkpoints.length?area.checkpoints.map((point,index)=>`
+<div class="item checkpoint-row">
+<div><strong>${index+1}. nokta</strong><small>${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}</small></div>
+<input id="checkpoint-${esc(point.id)}" aria-label="Kontrol noktası adı" maxlength="80" value="${esc(point.name)}">
+<button class="btn small secondary" onclick="renameCheckpoint('${esc(area.id)}','${esc(point.id)}')">Kaydet</button>
+<button class="btn small danger" onclick="deleteCheckpoint('${esc(area.id)}','${esc(point.id)}')">Sil</button>
+</div>`).join(""):'<div class="empty">Haritaya dokunarak kurgusal kontrol noktası ekleyin.</div>';
+}
+
+function renameCheckpoint(areaId,pointId){
+const area=data.areas.find(item=>item.id===areaId);
+const point=area&&area.checkpoints.find(item=>item.id===pointId);
+const input=document.getElementById("checkpoint-"+pointId);
+if(!point||!input)return;
+const name=input.value.trim();
+if(!name){input.setCustomValidity("Kontrol noktası adı gereklidir.");input.reportValidity();input.setCustomValidity("");return;}
+point.name=name;
+saveData();
+renderAdminMap();
+}
+
+function deleteCheckpoint(areaId,pointId){
+const area=data.areas.find(item=>item.id===areaId);
+if(!area||!confirm("Bu demo kontrol noktasını silmek istiyor musunuz?"))return;
+area.checkpoints=area.checkpoints.filter(item=>item.id!==pointId);
+saveData();
+renderAdminMap();
+}
+
+function lonLatToWorld(lng,lat,zoom){
+const size=256*Math.pow(2,zoom);
+const limitedLat=Math.max(-85.05112878,Math.min(85.05112878,lat));
+return {
+x:(lng+180)/360*size,
+y:(1-Math.log(Math.tan(limitedLat*Math.PI/180)+1/Math.cos(limitedLat*Math.PI/180))/Math.PI)/2*size
+};
+}
+
+function worldToLonLat(x,y,zoom){
+const size=256*Math.pow(2,zoom);
+return {
+lng:x/size*360-180,
+lat:Math.atan(Math.sinh(Math.PI*(1-2*y/size)))*180/Math.PI
+};
+}
+
+function tileTemplate(style){
+if(mapConfig.offlineTileTemplate){
+return mapConfig.offlineTileTemplate
+.replaceAll("{style}",style==="satellite"?"satellite":"streets-v2")
+.replaceAll("{key}",encodeURIComponent(mapConfig.key));
+}
+if(!mapConfig.key)return "";
+return style==="satellite"
+?`https://api.maptiler.com/maps/satellite/{z}/{x}/{y}.jpg?key=${encodeURIComponent(mapConfig.key)}`
+:`https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${encodeURIComponent(mapConfig.key)}`;
+}
+
+function renderMap(area,mapId,tilesId,worldId,isAdmin){
+const map=document.getElementById(mapId);
+const tiles=document.getElementById(tilesId);
+const world=document.getElementById(worldId);
+if(!map||!tiles||!world)return;
+tiles.replaceChildren();
+world.replaceChildren();
+if(!area){
+const message=document.getElementById(isAdmin?"adminMapMessage":"mapMessage");
+if(message){message.textContent="Size atanmış demo alanı yok.";message.classList.remove("error");}
+if(!isAdmin){
+document.getElementById("pointList").innerHTML='<div class="empty">Atanmış alanda kontrol noktası bulunmuyor.</div>';
+document.getElementById("zoomLabel").textContent="Seviye —";
+}
+return;
+}
+const rect=map.getBoundingClientRect();
+const width=rect.width||320;
+const height=rect.height||330;
+const template=tileTemplate(basemap);
+map.classList.toggle("fallback-mode",!template);
+map.classList.toggle("satellite-mode",!template&&basemap==="satellite");
+const message=document.getElementById(isAdmin?"adminMapMessage":"mapMessage");
+if(message){
+message.classList.toggle("error",!navigator.onLine&&!mapConfig.offlineTileTemplate);
+message.textContent=mapConfig.offlineTileTemplate
+?"Yerel karo kaynağı yapılandırıldı. Çevrimdışı haritalar, lisanslı karoların sunucuda bulunmasına bağlıdır."
+:mapConfig.key
+?"MapTiler katmanları etkin. Çevrimdışı kullanım için lisanslı karoları yerel karo sunucusunda yapılandırın."
+:"MapTiler anahtarı girilmedi; kurgusal şematik demo haritası gösteriliyor. Tarayıcı önbelleği çevrimdışı harita değildir.";
+}
+const center=lonLatToWorld(mapCenter.lng,mapCenter.lat,mapZoom);
+if(template){
+const tileZoom=Math.round(mapZoom);
+const scale=Math.pow(2,mapZoom-tileZoom);
+const tileCenter=lonLatToWorld(mapCenter.lng,mapCenter.lat,tileZoom);
+const originX=tileCenter.x-width/(2*scale);
+const originY=tileCenter.y-height/(2*scale);
+const minX=Math.floor(originX/256);
+const maxX=Math.floor((originX+width/scale)/256);
+const minY=Math.floor(originY/256);
+const maxY=Math.floor((originY+height/scale)/256);
+const count=Math.pow(2,tileZoom);
+for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
+if(y<0||y>=count)continue;
+const image=document.createElement("img");
+image.alt="";
+image.draggable=false;
+image.src=template.replaceAll("{z}",String(tileZoom))
+.replaceAll("{x}",String((x%count+count)%count))
+.replaceAll("{y}",String(y));
+image.style.left=((x*256-originX)*scale)+"px";
+image.style.top=((y*256-originY)*scale)+"px";
+image.style.width=(256*scale)+"px";
+image.style.height=(256*scale)+"px";
+image.addEventListener("error",()=>{if(message){message.textContent="Harita katmanları yüklenemedi. API anahtarını, ağ bağlantısını veya yerel karo sunucusunu kontrol edin.";message.classList.add("error");}},{once:true});
+tiles.appendChild(image);
+}
+}
+
+const positions=area.checkpoints.map(point=>{
+const pixel=lonLatToWorld(point.lng,point.lat,mapZoom);
+return {point,x:width/2+(pixel.x-center.x),y:height/2+(pixel.y-center.y)};
+});
+const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+svg.setAttribute("viewBox",`0 0 ${width} ${height}`);
+svg.setAttribute("preserveAspectRatio","none");
+if(positions.length>2){
+const ordered=[...positions].sort((a,b)=>Math.atan2(a.y-height/2,a.x-width/2)-Math.atan2(b.y-height/2,b.x-width/2));
+const polygon=document.createElementNS("http://www.w3.org/2000/svg","polygon");
+polygon.setAttribute("points",ordered.map(item=>`${item.x},${item.y}`).join(" "));
+polygon.setAttribute("class","map-boundary");
+svg.appendChild(polygon);
+}
+world.appendChild(svg);
+positions.forEach(({point,x,y},index)=>{
+if(x < -50||x > width+50||y < -50||y > height+50)return;
+const done=!!patrol&&patrol.areaId===area.id&&patrol.points.includes(point.id);
+const marker=document.createElement("button");
+marker.type="button";
+marker.className="map-point"+(done?" done":"");
+if(patrol&&patrol.areaId===area.id&&area.checkpoints[patrol.points.length]?.id===point.id)marker.classList.add("current");
+marker.dataset.point=point.id;
+marker.textContent=String(index+1);
+marker.style.left=(x/width*100)+"%";
+marker.style.top=(y/height*100)+"%";
+marker.setAttribute("aria-label",point.name);
+marker.title=point.name;
+marker.disabled=!isAdmin&&(!patrol||done);
+if(!isAdmin)marker.addEventListener("click",()=>checkPoint(point.id));
+world.appendChild(marker);
+const caption=document.createElement("span");
+caption.className="map-caption";
+caption.textContent=point.name;
+caption.style.left=(x/width*100)+"%";
+caption.style.top=(y/height*100+4)+"%";
+world.appendChild(caption);
+});
+const label=document.getElementById(isAdmin?"adminZoomLabel":"zoomLabel");
+if(label)label.textContent="Seviye "+mapZoom;
+if(!isAdmin)applyMapFilter();
+}
+
+function addCheckpointAt(clientX,clientY,map){
+const area=data.areas.find(item=>item.id===selectedAreaId);
+if(!area)return;
+const rect=map.getBoundingClientRect();
+const center=lonLatToWorld(mapCenter.lng,mapCenter.lat,mapZoom);
+const coordinate=worldToLonLat(
+center.x+clientX-rect.left-rect.width/2,
+center.y+clientY-rect.top-rect.height/2,
+mapZoom
+);
+area.checkpoints.push({
+id:uniqueId("point"),
+name:"Kontrol noktası "+(area.checkpoints.length+1),
+lat:coordinate.lat,
+lng:coordinate.lng
+});
+saveData();
+renderAdminMap();
+}
+
+function setupMapEvents(mapId,isAdmin){
+const map=document.getElementById(mapId);
+map.addEventListener("pointerdown",event=>{
+if(event.button!==undefined&&event.button!==0)return;
+const marker=event.target.closest(".map-point");
+if(marker&&!isAdmin)return;
+dragState={
+mapId,
+isAdmin,
+pointerId:event.pointerId,
+startX:event.clientX,
+startY:event.clientY,
+center:lonLatToWorld(mapCenter.lng,mapCenter.lat,mapZoom),
+pointId:marker&&marker.dataset.point,
+moved:false
+};
+map.setPointerCapture(event.pointerId);
+});
+map.addEventListener("pointermove",event=>{
+if(!dragState||dragState.mapId!==mapId||dragState.pointerId!==event.pointerId)return;
+const dx=event.clientX-dragState.startX;
+const dy=event.clientY-dragState.startY;
+if(Math.abs(dx)+Math.abs(dy)>4)dragState.moved=true;
+if(dragState.pointId){
+const area=data.areas.find(item=>item.id===selectedAreaId);
+const point=area&&area.checkpoints.find(item=>item.id===dragState.pointId);
+const rect=map.getBoundingClientRect();
+if(!point)return;
+const coords=worldToLonLat(
+dragState.center.x+event.clientX-rect.left-rect.width/2,
+dragState.center.y+event.clientY-rect.top-rect.height/2,
+mapZoom
+);
+point.lat=coords.lat;
+point.lng=coords.lng;
+renderAdminMap();
+}else if(dragState.moved){
+const center=worldToLonLat(dragState.center.x-dx,dragState.center.y-dy,mapZoom);
+mapCenter=center;
+renderMapForTarget(mapId,isAdmin);
+}
+});
+map.addEventListener("pointerup",event=>{
+if(!dragState||dragState.mapId!==mapId||dragState.pointerId!==event.pointerId)return;
+const moved=dragState.moved;
+if(dragState.pointId&&moved)saveData();
+dragState=null;
+if(moved){
+map.dataset.suppressClick="1";
+setTimeout(()=>{delete map.dataset.suppressClick;},0);
+}
+});
+map.addEventListener("pointercancel",()=>{dragState=null;});
+map.addEventListener("click",event=>{
+if(map.dataset.suppressClick||event.target.closest(".map-point"))return;
+if(isAdmin)addCheckpointAt(event.clientX,event.clientY,map);
+});
+}
+
+function renderMapForTarget(mapId,isAdmin){
+const area=isAdmin?data.areas.find(item=>item.id===selectedAreaId):patrol?data.areas.find(item=>item.id===patrol.areaId):getAssignedArea(currentUser);
+if(!area)return;
+renderMap(area,mapId,isAdmin?"adminMapTiles":"mapTiles",isAdmin?"adminMapWorld":"mapWorld",isAdmin);
+}
+
+let mapCenter={lat:DEFAULT_AREA.center.lat,lng:DEFAULT_AREA.center.lng};
 try{
 const savedLayer=localStorage.getItem("devriye_map_layer");
 if(savedLayer)setMapLayer(savedLayer);
+const savedBasemap=localStorage.getItem("devriye_map_basemap");
+if(savedBasemap)setBasemap(savedBasemap);
 }catch(e){}
+setupMapEvents("advancedMap",false);
+setupMapEvents("adminMap",true);
+window.addEventListener("resize",()=>renderVisibleMaps());
+window.addEventListener("online",()=>renderVisibleMaps());
+window.addEventListener("offline",()=>renderVisibleMaps());
 
 if("serviceWorker" in navigator){
 window.addEventListener("load",()=>{
