@@ -3,7 +3,8 @@ const FILES = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./icon.png.PNG"
+  "./icon.png.PNG",
+  "./harita.png"
 ];
 const APP_URLS = new Set(FILES.map(file => new URL(file, self.location.href).href));
 
