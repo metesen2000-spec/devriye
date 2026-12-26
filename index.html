@@ -1072,15 +1072,21 @@ function setMapLayer(layer){
 ["advancedMap","adminMap"].forEach(id=>{
 const map=document.getElementById(id);
 if(!map)return;
-map.classList.remove("fallback-mode","simple-mode");
+
+map.classList.remove("fallback-mode","simple-mode","barracks-mode");
+
 if(layer==="command")map.classList.add("fallback-mode");
 if(layer==="simple")map.classList.add("simple-mode");
+if(layer==="barracks")map.classList.add("barracks-mode");
 });
 
-["Modern","Command","Simple"].forEach(x=>{
+["Modern","Command","Simple","Barracks"].forEach(x=>{
 const btn=document.getElementById("layer"+x);
 if(btn)btn.classList.toggle("active",x.toLowerCase()===layer);
 });
+
+try{localStorage.setItem("devriye_map_layer",layer);}catch(e){}
+}
 
 try{localStorage.setItem("devriye_map_layer",layer);}catch(e){}
 }
