@@ -58,6 +58,44 @@ CREATE TABLE IF NOT EXISTS verifications (
   FOREIGN KEY(site_id) REFERENCES watch_sites(id),
   FOREIGN KEY(user_id) REFERENCES users(id)
 );
+CREATE TABLE IF NOT EXISTS patrol_runs (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'started',
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS patrol_progress (
+  id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL,
+  site_id TEXT NOT NULL,
+  sequence_number INTEGER NOT NULL,
+  checked_at TEXT NOT NULL,
+  FOREIGN KEY(run_id) REFERENCES patrol_runs(id),
+  FOREIGN KEY(site_id) REFERENCES watch_sites(id),
+  UNIQUE(run_id, site_id)
+);
+CREATE TABLE IF NOT EXISTS incidents (
+  id TEXT PRIMARY KEY,
+  record_number TEXT NOT NULL UNIQUE,
+  user_id TEXT NOT NULL,
+  type TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  location TEXT,
+  site_id TEXT,
+  photo_name TEXT,
+  photo_type TEXT,
+  photo_data TEXT,
+  status TEXT NOT NULL DEFAULT 'Yeni',
+  review_note TEXT,
+  reported_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(user_id) REFERENCES users(id),
+  FOREIGN KEY(site_id) REFERENCES watch_sites(id)
+);
 CREATE INDEX IF NOT EXISTS idx_verifications_site ON verifications(site_id, verified_at);
 CREATE INDEX IF NOT EXISTS idx_verifications_user ON verifications(user_id, verified_at);
 `);
@@ -84,7 +122,7 @@ function readBody(req) {
     let body = "";
     req.on("data", chunk => {
       body += chunk;
-      if (body.length > 1_000_000) {
+      if (body.length > 7_000_000) {
         req.destroy();
         reject(new Error("Request too large"));
       }
@@ -336,6 +374,128 @@ async function handleApi(req, res, url) {
       .run(new Date().toISOString(), watchSiteMatch[1]);
     db.prepare(`DELETE FROM watch_assignments WHERE site_id=?`).run(watchSiteMatch[1]);
     return json(res, 200, { ok: true });
+  }
+
+  if (url.pathname === "/api/patrols" && method === "GET") {
+    const actor = requireAuth(req, res);
+    if (!actor) return;
+    if (actor.role === "admin") {
+      const runs = db.prepare(`
+        SELECT r.*,u.name AS user_name,
+        (SELECT COUNT(*) FROM patrol_progress p WHERE p.run_id=r.id) AS checked_count
+        FROM patrol_runs r JOIN users u ON u.id=r.user_id
+        ORDER BY r.started_at DESC
+      `).all();
+      return json(res, 200, { runs });
+    }
+    const runs = db.prepare(`
+      SELECT r.*,(SELECT COUNT(*) FROM patrol_progress p WHERE p.run_id=r.id) AS checked_count
+      FROM patrol_runs r WHERE r.user_id=? ORDER BY r.started_at DESC
+    `).all(actor.id);
+    return json(res, 200, { runs });
+  }
+
+  if (url.pathname === "/api/patrols" && method === "POST") {
+    const actor = requireAuth(req, res);
+    if (!actor || actor.role !== "user") return json(res, actor ? 403 : 401, { error: actor ? "Normal kullanıcı oturumu gereklidir." : "Oturum bulunamadı." });
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    db.prepare(`INSERT INTO patrol_runs(id,user_id,status,started_at,finished_at) VALUES(?,?,?,?,NULL)`)
+      .run(id, actor.id, "started", now);
+    return json(res, 201, { run: db.prepare(`SELECT * FROM patrol_runs WHERE id=?`).get(id) });
+  }
+
+  const patrolMatch = url.pathname.match(/^\/api\/patrols\/([^/]+)$/);
+  if (patrolMatch && method === "POST") {
+    const actor = requireAuth(req, res);
+    if (!actor || actor.role !== "user") return json(res, actor ? 403 : 401, { error: actor ? "Normal kullanıcı oturumu gereklidir." : "Oturum bulunamadı." });
+    const run = db.prepare(`SELECT * FROM patrol_runs WHERE id=? AND user_id=?`).get(patrolMatch[1], actor.id);
+    if (!run) return json(res, 404, { error: "Tur bulunamadı." });
+    if (run.status === "finished") return json(res, 409, { error: "Bu tur zaten tamamlanmış." });
+    const body = await readBody(req);
+    if (body.action === "check") {
+      const siteId = String(body.site_id || "");
+      const site = db.prepare(`SELECT * FROM watch_sites WHERE id=? AND active=1`).get(siteId);
+      if (!site) return json(res, 404, { error: "Nöbet yeri bulunamadı." });
+      const existing = db.prepare(`SELECT * FROM patrol_progress WHERE run_id=? AND site_id=?`).get(run.id, siteId);
+      if (existing) return json(res, 200, { duplicate: true, progress: existing });
+      const count = db.prepare(`SELECT COUNT(*) AS count FROM patrol_progress WHERE run_id=?`).get(run.id).count;
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+      db.prepare(`INSERT INTO patrol_progress(id,run_id,site_id,sequence_number,checked_at) VALUES(?,?,?,?,?)`)
+        .run(id, run.id, siteId, count + 1, now);
+      const progress = db.prepare(`SELECT * FROM patrol_progress WHERE run_id=? ORDER BY sequence_number`).all(run.id);
+      return json(res, 201, { duplicate: false, progress });
+    }
+    if (body.action === "finish") {
+      const now = new Date().toISOString();
+      db.prepare(`UPDATE patrol_runs SET status='finished',finished_at=? WHERE id=?`).run(now, run.id);
+      return json(res, 200, { run: db.prepare(`SELECT * FROM patrol_runs WHERE id=?`).get(run.id) });
+    }
+    return json(res, 400, { error: "Geçersiz tur işlemi." });
+  }
+
+  if (url.pathname === "/api/incidents" && method === "POST") {
+    const actor = requireAuth(req, res);
+    if (!actor || actor.role !== "user") return json(res, actor ? 403 : 401, { error: actor ? "Normal kullanıcı oturumu gereklidir." : "Oturum bulunamadı." });
+    const body = await readBody(req);
+    const type = String(body.type || "").trim();
+    const severity = String(body.severity || "").trim();
+    const title = String(body.title || "").trim();
+    const description = String(body.description || "").trim();
+    if (!type || !severity || !title || !description) {
+      return json(res, 400, { error: "Olay türü, önem derecesi, başlık ve açıklama gereklidir." });
+    }
+    if (body.photo_data && String(body.photo_data).length > 6_000_000) {
+      return json(res, 413, { error: "Fotoğraf boyutu çok büyük." });
+    }
+    const id = crypto.randomUUID();
+    const recordNumber = "OLY-" + new Date().toISOString().slice(0,10).replace(/-/g,"") + "-" + crypto.randomBytes(3).toString("hex").toUpperCase();
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO incidents(id,record_number,user_id,type,severity,title,description,location,site_id,photo_name,photo_type,photo_data,status,review_note,reported_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).run(id, recordNumber, actor.id, type, severity, title, description,
+      body.location || null, body.site_id || null, body.photo_name || null,
+      body.photo_type || null, body.photo_data || null, "Yeni", null, now, now);
+    return json(res, 201, { incident: db.prepare(`
+      SELECT i.*,u.name AS user_name,s.name AS site_name
+      FROM incidents i JOIN users u ON u.id=i.user_id LEFT JOIN watch_sites s ON s.id=i.site_id
+      WHERE i.id=?
+    `).get(id) });
+  }
+
+  if (url.pathname === "/api/incidents" && method === "GET") {
+    const actor = requireAuth(req, res);
+    if (!actor) return;
+    if (actor.role === "admin") {
+      const rows = db.prepare(`
+        SELECT i.*,u.name AS user_name,s.name AS site_name
+        FROM incidents i JOIN users u ON u.id=i.user_id LEFT JOIN watch_sites s ON s.id=i.site_id
+        ORDER BY i.reported_at DESC
+      `).all();
+      return json(res, 200, { incidents: rows });
+    }
+    const rows = db.prepare(`
+      SELECT i.*,u.name AS user_name,s.name AS site_name
+      FROM incidents i JOIN users u ON u.id=i.user_id LEFT JOIN watch_sites s ON s.id=i.site_id
+      WHERE i.user_id=? ORDER BY i.reported_at DESC
+    `).all(actor.id);
+    return json(res, 200, { incidents: rows });
+  }
+
+  const incidentMatch = url.pathname.match(/^\/api\/incidents\/([^/]+)$/);
+  if (incidentMatch && method === "PUT") {
+    const actor = requireAdmin(req, res);
+    if (!actor) return;
+    const body = await readBody(req);
+    const existing = db.prepare(`SELECT * FROM incidents WHERE id=?`).get(incidentMatch[1]);
+    if (!existing) return json(res, 404, { error: "Bildirim bulunamadı." });
+    const allowedStatus = ["Yeni","İnceleniyor","Sonuçlandırıldı"].includes(body.status);
+    if (!allowedStatus) return json(res, 400, { error: "Geçersiz bildirim durumu." });
+    db.prepare(`UPDATE incidents SET status=?,review_note=?,updated_at=? WHERE id=?`)
+      .run(body.status, body.review_note || null, new Date().toISOString(), incidentMatch[1]);
+    return json(res, 200, { incident: db.prepare(`SELECT * FROM incidents WHERE id=?`).get(incidentMatch[1]) });
   }
 
   if (url.pathname === "/api/verifications" && method === "POST") {

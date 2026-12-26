@@ -147,6 +147,7 @@ border-radius:9px;
 font-size:12px
 }
 .point-row.done{color:#75e0b0}
+.point-row.current{border:1px solid var(--gold);color:#f1d59c}
 .item{
 display:flex;
 justify-content:space-between;
@@ -477,6 +478,97 @@ object-fit:contain
 .watch-site-row .btn{width:100%}
 .map-controls button{padding:9px 11px}
 }
+.admin-watch-map{
+height:min(58vh,520px)!important;
+background:#101e2c url("./harita.PNG") center / cover no-repeat
+}
+.watch-add-panel{position:relative;margin:12px 0}
+.watch-add-actions{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:8px;
+max-height:0;
+overflow:hidden;
+transition:max-height .2s ease
+}
+.watch-add-actions.open{max-height:130px}
+.watch-add-actions button{
+min-height:54px;
+background:var(--panel2);
+border:1px solid var(--line);
+border-radius:11px;
+color:var(--text)
+}
+.watch-add-actions button img{width:28px;height:28px;object-fit:contain;vertical-align:middle;margin-right:6px}
+.draft-watch-marker{
+position:absolute;
+width:48px;
+height:48px;
+transform:translate(-50%,-50%);
+pointer-events:auto;
+touch-action:none;
+z-index:5
+}
+.draft-watch-marker img{width:100%;height:100%;object-fit:contain}
+.tour-panel{
+border:1px solid var(--line);
+border-radius:13px;
+padding:12px;
+background:var(--panel2);
+margin-top:12px
+}
+.tour-status{font-size:14px;font-weight:800;margin:5px 0 10px}
+.tour-progress{height:8px;background:#0d1926;border-radius:20px;overflow:hidden}
+.tour-progress i{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
+.nav-symbol{
+display:inline-grid;
+place-items:center;
+width:34px;
+height:34px;
+border-radius:50%;
+background:#26394c;
+border:1px solid #557087
+}
+.nav-symbol.user{background:#2d4862;border-color:#75a7d1}
+.nav-symbol.target{background:#71343a;border-color:#ff969b}
+.nav-symbol.done{background:#167d57;border-color:#6be0ad}
+.incident-modal{
+position:fixed;
+inset:0;
+z-index:20;
+background:rgba(4,10,16,.78);
+display:none;
+align-items:flex-end;
+padding:0
+}
+.incident-modal.open{display:flex}
+.incident-sheet{
+width:min(760px,100%);
+max-height:92vh;
+overflow:auto;
+margin:auto auto 0;
+background:var(--panel);
+border:1px solid var(--line);
+border-radius:18px 18px 0 0;
+padding:16px
+}
+.incident-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.incident-grid textarea{min-height:110px;resize:vertical}
+.incident-grid textarea,.incident-grid select,.incident-grid input{font:inherit}
+.incident-grid .full{grid-column:1/-1}
+textarea{width:100%;padding:12px;background:#0d1926;color:var(--text);border:1px solid var(--line);border-radius:10px}
+.filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.incident-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.incident-card.new{border-left:4px solid var(--gold)}
+.incident-card.urgent{border-left-color:var(--red)}
+.photo-preview{max-width:100%;max-height:180px;border-radius:10px;object-fit:contain}
+@media(max-width:420px){
+.admin-watch-map{height:48vh!important}
+.watch-add-actions{grid-template-columns:1fr 1fr}
+.incident-grid{grid-template-columns:1fr}
+.incident-grid .full{grid-column:auto}
+.filter-row{grid-template-columns:1fr 1fr}
+}
 body:has(#login:not(.hidden)) {
     background:
         linear-gradient(
@@ -560,6 +652,7 @@ body:has(#login:not(.hidden)) .app {
 </div>
 <button class="btn small secondary" onclick="logout()">Çıkış</button>
 </div>
+<button class="btn danger" onclick="openIncidentModal()">Olay Bildir</button>
 
 <div class="stats">
 <div class="stat"><strong id="uToday">0</strong><span>Bugünkü kayıt</span></div>
@@ -613,6 +706,7 @@ body:has(#login:not(.hidden)) .app {
 </div>
 
 <div id="pointList" class="point-list"></div>
+<div id="patrolTourStatus" class="tour-panel"></div>
 <button class="btn primary" id="startBtn" onclick="startPatrol()">Devriyeyi başlat</button>
 <button class="btn" id="finishBtn" onclick="finishPatrol()" disabled>Devriyeyi tamamla</button>
 <p class="muted" id="patrolMessage">Devriye başlatıldığında kontrol noktaları aktif olur.</p>
@@ -621,6 +715,11 @@ body:has(#login:not(.hidden)) .app {
 <div class="card">
 <h2>Son kayıtlarım</h2>
 <div id="myHistory"></div>
+</div>
+
+<div class="card">
+<h2>Gönderilen olay bildirimleri</h2>
+<div id="myIncidents"></div>
 </div>
 
 <div class="card">
@@ -656,6 +755,8 @@ body:has(#login:not(.hidden)) .app {
 <button onclick="adminTab('records',this)">Devriye kayıtları</button>
 <button onclick="adminTab('areas',this)">Demo alanları</button>
 <button onclick="adminTab('verification',this)">Nöbet kontrolü</button>
+<button onclick="adminTab('watchSites',this)">Nöbet Yeri Ekle</button>
+<button onclick="adminTab('incidents',this)">Olay Kontrol</button>
 </div>
 
 <div id="adminOverview">
@@ -709,6 +810,44 @@ body:has(#login:not(.hidden)) .app {
 </div>
 </div>
 
+<div id="adminWatchSites" class="hidden">
+<div class="card">
+<div class="topline"><h2>Nöbet yeri ekle</h2><span id="watchSiteDraftStatus" class="pill">Harita hazır</span></div>
+<div class="map-advanced admin-watch-map" id="watchSiteSetupMap">
+<div class="map-world" id="watchSiteSetupWorld"></div>
+</div>
+<div class="watch-add-panel">
+<button id="watchAddToggle" class="btn primary" onclick="toggleWatchAddOptions()">+ Ekle</button>
+<div id="watchAddOptions" class="watch-add-actions">
+<button onclick="prepareWatchDraft('icer-kusak')"><img src="./İçkuşak.png" alt="">İç Kuşak</button>
+<button onclick="prepareWatchDraft('dis-kusak')"><img src="./Dışkuşak.png" alt="">Dış Kuşak</button>
+</div>
+</div>
+<div class="area-actions">
+<button id="watchDraftSave" class="btn primary" onclick="saveWatchDraft()" disabled>Kaydet</button>
+<button class="btn secondary" onclick="cancelWatchDraft()">İptal</button>
+</div>
+<div id="watchSiteSimpleList" class="watch-site-list"></div>
+</div>
+</div>
+
+<div id="adminIncidents" class="hidden">
+<div class="card">
+<h2>Olay bildirimleri</h2>
+<div class="filter-row">
+<select id="incidentSeverityFilter" onchange="renderAdminIncidents()">
+<option value="">Tüm önem dereceleri</option>
+<option>Düşük</option><option>Orta</option><option>Yüksek</option><option>Acil</option>
+</select>
+<select id="incidentStatusFilter" onchange="renderAdminIncidents()">
+<option value="">Tüm durumlar</option>
+<option>Yeni</option><option>İnceleniyor</option><option>Sonuçlandırıldı</option>
+</select>
+</div>
+<div id="incidentAdminList"></div>
+</div>
+</div>
+
 <div id="adminVerification" class="hidden">
 <div class="card">
 <h2>Nöbet yerleri ve QR kodları</h2>
@@ -746,26 +885,6 @@ body:has(#login:not(.hidden)) .app {
 </div>
 
 <div class="card">
-<h2>Nöbet yeri ekleme</h2>
-<p class="notice">Nöbet yerleri tüm kullanıcılar için ortaktır. Harita üzerinde bir noktaya dokunarak veya ilgili noktayı sürükleyerek konumu düzenleyebilirsiniz.</p>
-<div class="watch-site-form">
-<div class="field">
-<label>Nöbet yeri adı</label>
-<input id="watchSiteName" maxlength="100" placeholder="Örn. Ana giriş kontrolü">
-</div>
-<div class="field">
-<label>Nöbet yeri türü</label>
-<select id="watchSiteType">
-<option value="icer-kusak">İç Kuşak</option>
-<option value="dis-kusak">Dış Kuşak</option>
-</select>
-</div>
-</div>
-<button id="watchSiteAddMode" class="btn primary" onclick="toggleWatchSitePlacement()">Haritada nöbet yeri seç</button>
-<div id="watchSiteList" class="watch-site-list"></div>
-</div>
-
-<div class="card">
 <h2>Demo alanı kontrol noktaları</h2>
 <p id="editorAreaName" class="muted">Düzenlemek için önce bir demo alanı seçin.</p>
 <div id="pointEditor" class="hidden">
@@ -784,6 +903,35 @@ body:has(#login:not(.hidden)) .app {
 </div>
 </div>
 </section>
+
+<div id="incidentModal" class="incident-modal" role="dialog" aria-modal="true" aria-labelledby="incidentTitle">
+<div class="incident-sheet">
+<div class="topline"><h2 id="incidentTitle">Olay bildirimi</h2><button class="btn small secondary" onclick="closeIncidentModal()">Kapat</button></div>
+<div class="incident-grid">
+<div class="field">
+<label>Olay türü</label>
+<select id="incidentType">
+<option>Şüpheli durum</option><option>Güvenlik ihlali</option><option>Teknik arıza</option><option>Yangın</option><option>Sağlık olayı</option><option>Malzeme / tesis sorunu</option><option>Diğer</option>
+</select>
+</div>
+<div class="field">
+<label>Önem derecesi</label>
+<select id="incidentSeverity"><option>Düşük</option><option>Orta</option><option>Yüksek</option><option>Acil</option></select>
+</div>
+<div class="field full"><label>Olayın başlığı</label><input id="incidentTitleInput" maxlength="100" placeholder="Kısa başlık"></div>
+<div class="field full"><label>Ayrıntılı açıklama</label><textarea id="incidentDescription" maxlength="2000" placeholder="Neler olduğunu ayrıntılı yazın"></textarea></div>
+<div class="field">
+<label>Olay yeri</label>
+<select id="incidentLocation"><option value="">Demo harita üzerinde genel</option></select>
+</div>
+<div class="field">
+<label>Fotoğraf (isteğe bağlı)</label>
+<input id="incidentPhoto" type="file" accept="image/*">
+</div>
+</div>
+<button class="btn primary" onclick="submitIncident()">Gönder</button>
+</div>
+</div>
 
 <footer id="globalMessage" aria-live="polite">Devriye Kontrol Sistemi · Yerel prototip</footer>
 </div>
@@ -819,6 +967,7 @@ let dragState=null;
 let watchSites=[];
 let watchPlacementMode=false;
 let editingWatchSiteId="";
+let watchDraft=null;
 
 function loadData(){
 try{
@@ -957,23 +1106,30 @@ document.getElementById("userName").value="";
 document.getElementById("adminPin").value="";
 }
 
-function startPatrol(){
+async function startPatrol(){
 if(patrol)return;
-const area=getAssignedArea(currentUser);
-if(!area||area.checkpoints.length===0){
-document.getElementById("patrolMessage").textContent="Devriye için atanmış ve en az bir kontrol noktası olan demo alanı gerekir.";
+await loadWatchSites();
+if(!watchSites.length){
+document.getElementById("patrolMessage").textContent="Tura başlanabilmesi için en az bir nöbet yeri gereklidir.";
 return;
 }
 
+let runId="";
+try{
+const response=await fetch("/api/patrols",{method:"POST",headers:{ "Content-Type":"application/json"}});
+if(response.ok){const result=await response.json();runId=result.run.id;}
+}catch(e){}
+
 patrol={
 name:currentUser,
-areaId:area.id,
+runId,
 started:new Date().toISOString(),
 points:[]
 };
 
 document.getElementById("startBtn").disabled=true;
-document.getElementById("patrolMessage").textContent="Devriye başladı. Kontrol noktalarını saat yönünde sırayla işaretleyin.";
+document.getElementById("patrolMessage").textContent="Tur başladı. İlk nöbet yerine yönlendiriliyorsunuz.";
+renderTourPanel();
 renderUser();
 }
 
@@ -999,13 +1155,14 @@ patrol.points.length===area.checkpoints.length
 :"Kontrol noktası kaydedildi.";
 }
 
-function finishPatrol(){
-const area=patrol&&data.areas.find(x=>x.id===patrol.areaId);
-if(!patrol||!area||patrol.points.length!==area.checkpoints.length)return;
+async function finishPatrol(){
+if(!patrol||patrol.points.length!==watchSites.length)return;
+if(patrol.runId){
+try{await fetch("/api/patrols/"+encodeURIComponent(patrol.runId),{method:"POST",headers:{ "Content-Type":"application/json"},body:JSON.stringify({action:"finish"})});}catch(e){}
+}
 
 data.records.unshift({
 name:currentUser,
-areaId:patrol.areaId,
 started:patrol.started,
 finished:new Date().toISOString(),
 status:"Tamamlandı",
@@ -1019,6 +1176,50 @@ renderUser();
 document.getElementById("patrolMessage").textContent="Devriye tamamlandı ve kayıt altına alındı.";
 }
 
+async function completeCurrentWatchSite(){
+if(!patrol)return;
+const site=watchSites[patrol.points.length];
+if(!site)return;
+patrol.points.push(site.id);
+if(patrol.runId){
+try{
+await fetch("/api/patrols/"+encodeURIComponent(patrol.runId),{
+method:"POST",
+headers:{ "Content-Type":"application/json"},
+body:JSON.stringify({action:"check",site_id:site.id})
+});
+}catch(e){}
+}
+renderTourPanel();
+renderUser();
+document.getElementById("patrolMessage").textContent=
+patrol.points.length===watchSites.length
+?"Bütün nöbet yerleri tamamlandı. Turu bitirebilirsiniz."
+:esc(site.name)+" kontrol edildi.";
+}
+
+function renderTourPanel(){
+const target=document.getElementById("patrolTourStatus");
+if(!target)return;
+if(!patrol){
+target.innerHTML='<div class="muted">Tur başlatıldığında navigasyon burada gösterilir.</div>';
+return;
+}
+const index=patrol.points.length;
+const next=watchSites[index];
+const percent=watchSites.length?Math.round(patrol.points.length/watchSites.length*100):0;
+const distance=next?80+((index*47+watchSites.length*13)%180):0;
+const direction=next?["Kuzey","Doğu","Güney","Batı"][index%4]:"—";
+target.innerHTML=next
+?`<div class="tour-status">Sıradaki nokta: ${esc(next.name)} · ${direction}</div>
+<div>Temsili mesafe: ${distance} m</div>
+<div class="tour-progress"><i style="width:${percent}%"></i></div>
+<div class="muted">Kurgusal konum: Harita üzerinde temsili rota</div>
+<button class="btn primary" onclick="completeCurrentWatchSite()">Nöbet Yerini Kontrol Et</button>`
+:`<div class="tour-status">Tüm nöbet yerleri tamamlandı</div>
+<div class="tour-progress"><i style="width:100%"></i></div>`;
+}
+
 function renderUser(){
 const today=data.records.filter(x=>x.name===currentUser&&x.date===dateKey()).length;
 const area=getAssignedArea(currentUser);
@@ -1030,24 +1231,26 @@ mapZoom=Number(activeArea.zoom)||12;
 }
 
 document.getElementById("uToday").textContent=today;
-document.getElementById("uPoints").textContent=(patrol?patrol.points.length:0)+"/"+(activeArea?activeArea.checkpoints.length:0);
+document.getElementById("uPoints").textContent=(patrol?patrol.points.length:0)+"/"+watchSites.length;
 document.getElementById("uStatus").textContent=patrol?"Devam":"Hazır";
 
-document.getElementById("startBtn").disabled=!!patrol||!area||!area.checkpoints.length;
-document.getElementById("finishBtn").disabled=!patrol||!activeArea||patrol.points.length!==activeArea.checkpoints.length;
+document.getElementById("startBtn").disabled=!!patrol||!watchSites.length;
+document.getElementById("finishBtn").disabled=!patrol||patrol.points.length!==watchSites.length;
 document.getElementById("userAreaDescription").textContent=area
 ?area.name+(area.description?" · "+area.description:"")
 :"Size atanmış bir demo alanı yok. Yöneticiye alan ataması yaptırın.";
 
-renderMap(activeArea,"advancedMap","mapWorld",false);
+renderMap(activeArea||{checkpoints:[],center:{lat:0,lng:0},zoom:12},"advancedMap","mapWorld",false);
 
-document.getElementById("pointList").innerHTML=activeArea&&activeArea.checkpoints.length
-?activeArea.checkpoints.map(point=>{
-const done=!!patrol&&patrol.points.includes(point.id);
-return `<div class="point-row ${done?"done":""}">${done?"✓":"•"} ${esc(point.name)}</div>`;
+document.getElementById("pointList").innerHTML=watchSites.length
+?watchSites.map(site=>{
+const done=!!patrol&&patrol.points.includes(site.id);
+const current=!!patrol&&watchSites[patrol.points.length]?.id===site.id;
+return `<div class="point-row ${done?"done":""} ${current?"current":""}">${done?"✓":current?"➜":"•"} ${esc(site.name)}${current?" · Sıradaki":""}</div>`;
 }).join("")
 :'<div class="empty">Atanmış alanda kontrol noktası bulunmuyor.</div>';
 applyMapFilter();
+renderTourPanel();
 
 const mine=data.records.filter(x=>x.name===currentUser).slice(0,8);
 
@@ -1055,6 +1258,7 @@ document.getElementById("myHistory").innerHTML=mine.length
 ?mine.map(recordHTML).join("")
 :'<div class="empty">Henüz devriye kaydı bulunmuyor.</div>';
 renderServerVerifications();
+renderMyIncidents();
 }
 
 function getAssignedArea(name){
@@ -1148,9 +1352,18 @@ renderAdminVerification();
 }
 
 function adminTab(tab,btn){
-["adminOverview","adminRoster","adminRecords","adminAreas","adminVerification"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+["adminOverview","adminRoster","adminRecords","adminAreas","adminVerification","adminWatchSites","adminIncidents"].forEach(id=>document.getElementById(id).classList.add("hidden"));
 
-document.getElementById("admin"+tab.charAt(0).toUpperCase()+tab.slice(1)).classList.remove("hidden");
+const tabIds={
+overview:"adminOverview",
+roster:"adminRoster",
+records:"adminRecords",
+areas:"adminAreas",
+verification:"adminVerification",
+watchSites:"adminWatchSites",
+incidents:"adminIncidents"
+};
+document.getElementById(tabIds[tab]||"adminOverview").classList.remove("hidden");
 
 document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
 btn.classList.add("active");
@@ -1158,6 +1371,8 @@ if(tab==="areas"){
 if(selectedAreaId)renderAdminMap();
 loadWatchSites();
 }
+if(tab==="watchSites")renderWatchSiteSetup();
+if(tab==="incidents")renderAdminIncidents();
 }
 
 /* Statik harita altlığı ve harita katmanları */
@@ -1368,6 +1583,107 @@ else delete data.assignments[norm(name)];
 saveData();
 }
 
+function openIncidentModal(){
+document.getElementById("incidentModal").classList.add("open");
+const select=document.getElementById("incidentLocation");
+select.innerHTML='<option value="">Demo harita üzerinde genel</option>'+watchSites.map(site=>`<option value="${esc(site.id)}">${esc(site.name)}</option>`).join("");
+}
+
+function closeIncidentModal(){
+document.getElementById("incidentModal").classList.remove("open");
+}
+
+async function submitIncident(){
+const type=document.getElementById("incidentType").value;
+const severity=document.getElementById("incidentSeverity").value;
+const title=document.getElementById("incidentTitleInput").value.trim();
+const description=document.getElementById("incidentDescription").value.trim();
+const siteId=document.getElementById("incidentLocation").value||null;
+const file=document.getElementById("incidentPhoto").files[0];
+if(!title||!description){
+document.getElementById("globalMessage").textContent="Başlık ve açıklama gereklidir.";
+return;
+}
+let photoName=null,photoType=null,photoData=null;
+if(file){
+if(file.size>4_000_000){document.getElementById("globalMessage").textContent="Fotoğraf 4 MB sınırını aşamaz.";return;}
+photoName=file.name;
+photoType=file.type;
+photoData=await new Promise(resolve=>{
+const reader=new FileReader();
+reader.onload=()=>resolve(reader.result);
+reader.readAsDataURL(file);
+});
+}
+try{
+const response=await fetch("/api/incidents",{
+method:"POST",
+headers:{ "Content-Type":"application/json"},
+body:JSON.stringify({type,severity,title,description,site_id:siteId,photo_name:photoName,photo_type:photoType,photo_data:photoData})
+});
+const result=await response.json();
+if(!response.ok)throw new Error(result.error||"Bildirim gönderilemedi.");
+closeIncidentModal();
+document.getElementById("incidentTitleInput").value="";
+document.getElementById("incidentDescription").value="";
+document.getElementById("incidentPhoto").value="";
+document.getElementById("globalMessage").textContent=result.incident.record_number+" numaralı bildirim gönderildi.";
+await renderMyIncidents();
+}catch(error){
+document.getElementById("globalMessage").textContent=error.message;
+}
+}
+
+async function renderMyIncidents(){
+const target=document.getElementById("myIncidents");
+if(!target)return;
+try{
+const response=await fetch("/api/incidents",{cache:"no-store"});
+if(!response.ok){target.innerHTML='<div class="empty">Bildirimler alınamadı.</div>';return;}
+const result=await response.json();
+target.innerHTML=result.incidents.length?result.incidents.map(item=>`
+<div class="incident-card ${item.severity==="Acil"?"urgent":""}">
+<div class="topline"><strong>${esc(item.record_number)}</strong><span class="pill ${item.status==="Sonuçlandırıldı"?"green":""}">${esc(item.status)}</span></div>
+<strong>${esc(item.title)}</strong><small class="muted">${esc(item.type)} · ${esc(item.severity)} · ${new Date(item.reported_at).toLocaleString("tr-TR")}</small>
+${item.review_note?'<p>'+esc(item.review_note)+"</p>":""}
+</div>`).join(""):'<div class="empty">Henüz bildirim gönderilmediniz.</div>';
+}catch(e){target.innerHTML='<div class="empty">Bildirimler alınamadı.</div>';}}
+
+async function renderAdminIncidents(){
+const target=document.getElementById("incidentAdminList");
+if(!target)return;
+try{
+const response=await fetch("/api/incidents",{cache:"no-store"});
+if(!response.ok){target.innerHTML='<div class="empty">Bildirimler alınamadı.</div>';return;}
+const result=await response.json();
+const severity=document.getElementById("incidentSeverityFilter").value;
+const status=document.getElementById("incidentStatusFilter").value;
+const rows=result.incidents.filter(item=>(!severity||item.severity===severity)&&(!status||item.status===status));
+target.innerHTML=rows.length?rows.map(item=>`
+<div class="incident-card ${item.status==="Yeni"?"new":""} ${item.severity==="Acil"?"urgent":""}">
+<div class="topline"><strong>${esc(item.record_number)}</strong><span class="pill ${item.status==="Yeni"?"red":item.status==="Sonuçlandırıldı"?"green":""}">${esc(item.status)}</span></div>
+<strong>${esc(item.title)}</strong>
+<small class="muted">${esc(item.type)} · ${esc(item.severity)} · ${esc(item.user_name)} · ${new Date(item.reported_at).toLocaleString("tr-TR")}</small>
+<p>${esc(item.description)}</p>
+${item.site_name||item.location?'<small class="muted">Yer: '+esc(item.site_name||item.location)+"</small>":""}
+${item.photo_data?'<img class="photo-preview" src="'+esc(item.photo_data)+'" alt="Olay fotoğrafı">':""}
+<div class="field"><label>Durum</label><select id="incidentStatus-${esc(item.id)}"><option ${item.status==="Yeni"?"selected":""}>Yeni</option><option ${item.status==="İnceleniyor"?"selected":""}>İnceleniyor</option><option ${item.status==="Sonuçlandırıldı"?"selected":""}>Sonuçlandırıldı</option></select></div>
+<div class="field"><label>İnceleme notu</label><textarea id="incidentNote-${esc(item.id)}" maxlength="1000">${esc(item.review_note||"")}</textarea></div>
+<button class="btn small secondary" onclick="updateIncident('${esc(item.id)}')">Kaydet</button>
+</div>`).join(""):'<div class="empty">Filtreye uygun bildirim yok.</div>';
+}catch(e){target.innerHTML='<div class="empty">Bildirimler alınamadı.</div>';}}
+
+async function updateIncident(id){
+const status=document.getElementById("incidentStatus-"+id).value;
+const reviewNote=document.getElementById("incidentNote-"+id).value.trim();
+try{
+const response=await fetch("/api/incidents/"+encodeURIComponent(id),{method:"PUT",headers:{ "Content-Type":"application/json"},body:JSON.stringify({status,review_note:reviewNote})});
+if(!response.ok){const result=await response.json();throw new Error(result.error||"Bildirim güncellenemedi.");}
+await renderAdminIncidents();
+document.getElementById("globalMessage").textContent="Olay durumu güncellendi.";
+}catch(error){document.getElementById("globalMessage").textContent=error.message;}
+}
+
 async function loadWatchSites(){
 try{
 const response=await fetch("/api/watch-sites",{cache:"no-store"});
@@ -1475,6 +1791,154 @@ if(!trimmed)return;
 const type=confirm("“Tamam” İç Kuşak, “İptal” Dış Kuşak olarak değiştirilsin mi?")
 ?"icer-kusak":"dis-kusak";
 updateWatchSite(id,{name:trimmed,type});
+}
+
+function toggleWatchAddOptions(){
+const options=document.getElementById("watchAddOptions");
+options.classList.toggle("open");
+}
+
+function prepareWatchDraft(type){
+watchDraft={type,x:50,y:50};
+document.getElementById("watchAddOptions").classList.remove("open");
+document.getElementById("watchDraftSave").disabled=false;
+document.getElementById("watchSiteDraftStatus").textContent=watchIconLabel(type)+" seçildi";
+renderWatchSiteSetup();
+}
+
+function cancelWatchDraft(){
+watchDraft=null;
+editingWatchSiteId="";
+document.getElementById("watchDraftSave").disabled=true;
+document.getElementById("watchSiteDraftStatus").textContent="Harita hazır";
+renderWatchSiteSetup();
+}
+
+async function saveWatchDraft(){
+if(!watchDraft)return;
+if(editingWatchSiteId){
+const latitude=watchDraft.y*85/100;
+const longitude=watchDraft.x*180/100-180;
+await updateWatchSite(editingWatchSiteId,{latitude,longitude,type:watchDraft.type});
+cancelWatchDraft();
+await loadWatchSites();
+renderWatchSiteSetup();
+return;
+}
+const sameType=watchSites.filter(site=>site.type===watchDraft.type);
+const name=(watchDraft.type==="dis-kusak"?"Dış":"İç")+" Kuşak "+(sameType.length+1);
+const latitude=watchDraft.y*85/100;
+const longitude=watchDraft.x*180/100-180;
+try{
+const response=await fetch("/api/watch-sites",{
+method:"POST",
+headers:{ "Content-Type":"application/json"},
+body:JSON.stringify({name,type:watchDraft.type,latitude,longitude,area_id:null})
+});
+if(!response.ok){const result=await response.json();throw new Error(result.error||"Nöbet yeri kaydedilemedi.");}
+cancelWatchDraft();
+await loadWatchSites();
+renderWatchSiteSetup();
+document.getElementById("globalMessage").textContent=name+" kaydedildi.";
+}catch(error){
+document.getElementById("globalMessage").textContent=error.message;
+}
+}
+
+function renderWatchSiteSetup(){
+const map=document.getElementById("watchSiteSetupMap");
+const world=document.getElementById("watchSiteSetupWorld");
+const list=document.getElementById("watchSiteSimpleList");
+if(!map||!world||!list)return;
+world.replaceChildren();
+watchSites.forEach(site=>{
+const marker=document.createElement("button");
+marker.type="button";
+marker.className="draft-watch-marker";
+marker.title=site.name;
+marker.style.left=((((Number(site.longitude)||-180)+180)/180)*50)+"%";
+marker.style.top=((85-(Number(site.latitude)||0))/85*100)+"%";
+const image=document.createElement("img");
+image.src=watchIcon(site.type);
+image.alt=watchIconLabel(site.type);
+marker.appendChild(image);
+world.appendChild(marker);
+});
+
+if(watchDraft){
+const draft=document.createElement("div");
+draft.className="draft-watch-marker";
+draft.style.left=watchDraft.x+"%";
+draft.style.top=watchDraft.y+"%";
+const image=document.createElement("img");
+image.src=watchIcon(watchDraft.type);
+image.alt=watchIconLabel(watchDraft.type);
+draft.appendChild(image);
+world.appendChild(draft);
+}
+list.innerHTML=watchSites.length?watchSites.map(site=>`
+<div class="watch-site-row">
+<img src="${watchIcon(site.type)}" alt="${watchIconLabel(site.type)}">
+<div><strong>${esc(site.name)}</strong><small class="muted">${watchIconLabel(site.type)}</small></div>
+<button class="btn small secondary" onclick="startMoveWatchSite('${esc(site.id)}')">Taşı</button>
+<button class="btn small danger" onclick="deleteWatchSite('${esc(site.id)}')">Sil</button>
+</div>`).join(""):'<div class="empty">Henüz nöbet yeri yok.</div>';
+setupWatchDraftDrag(map);
+}
+
+function setupWatchDraftDrag(map){
+if(map.dataset.watchDragBound)return;
+map.dataset.watchDragBound="1";
+let active=null;
+map.addEventListener("pointerdown",event=>{
+const rect=map.getBoundingClientRect();
+const existing=event.target.closest(".draft-watch-marker");
+if(watchDraft){
+active={draft:true,pointerId:event.pointerId};
+watchDraft.x=Math.max(2,Math.min(98,(event.clientX-rect.left)/rect.width*100));
+watchDraft.y=Math.max(2,Math.min(98,(event.clientY-rect.top)/rect.height*100));
+renderWatchSiteSetup();
+map.setPointerCapture(event.pointerId);
+}else if(existing&&existing.title){
+const site=watchSites.find(item=>item.name===existing.title);
+if(site)active={siteId:site.id,pointerId:event.pointerId};
+}
+event.preventDefault();
+});
+map.addEventListener("pointermove",event=>{
+if(!active)return;
+const rect=map.getBoundingClientRect();
+const x=Math.max(2,Math.min(98,(event.clientX-rect.left)/rect.width*100));
+const y=Math.max(2,Math.min(98,(event.clientY-rect.top)/rect.height*100));
+if(active.draft&&watchDraft){watchDraft.x=x;watchDraft.y=y;renderWatchSiteSetup();}
+if(active.siteId){
+const site=watchSites.find(item=>item.id===active.siteId);
+if(site){site.latitude=y*85/100;site.longitude=x*180/100-180;renderWatchSiteSetup();}
+}
+});
+map.addEventListener("pointerup",async event=>{
+if(!active)return;
+if(active.siteId){
+const site=watchSites.find(item=>item.id===active.siteId);
+if(site)await updateWatchSite(site.id,{latitude:site.latitude,longitude:site.longitude});
+}
+active=null;
+});
+}
+
+function startMoveWatchSite(id){
+const site=watchSites.find(item=>item.id===id);
+if(!site)return;
+editingWatchSiteId=id;
+const name=prompt("Nöbet yeri adı:",site.name);
+if(name!==null&&name.trim()){
+watchDraft={type:site.type,x:((site.longitude+180)/180*50),y:(85-site.latitude)/85*100};
+document.getElementById("watchAddOptions").classList.remove("open");
+document.getElementById("watchDraftSave").disabled=false;
+document.getElementById("watchSiteDraftStatus").textContent="Taşınıyor";
+renderWatchSiteSetup();
+updateWatchSite(id,{name:name.trim()});
+}
 }
 
 async function bootstrapServer(){
@@ -1707,6 +2171,10 @@ if(x < -60||x > width+60||y < -60||y > height+60)return;
 const marker=document.createElement("button");
 marker.type="button";
 marker.className="map-point watch-site-marker";
+const completed=!!patrol&&patrol.points.includes(site.id);
+const current=!!patrol&&watchSites[patrol.points.length]?.id===site.id;
+if(completed)marker.classList.add("done");
+if(current)marker.classList.add("current");
 marker.dataset.watchSiteId=site.id;
 marker.title=site.name+" · "+watchIconLabel(site.type);
 marker.setAttribute("aria-label",marker.title);
@@ -1720,6 +2188,28 @@ marker.appendChild(image);
 if(!isAdmin)marker.disabled=true;
 world.appendChild(marker);
 });
+
+if(!isAdmin&&patrol&&watchSites.length){
+const route=document.createElementNS("http://www.w3.org/2000/svg","polyline");
+const routePoints=watchSites.map(site=>{
+const pixel=lonLatToWorld(Number(site.longitude)||0,Number(site.latitude)||0,mapZoom);
+return `${width/2+(pixel.x-center.x)},${height/2+(pixel.y-center.y)}`;
+}).join(" ");
+route.setAttribute("points",routePoints);
+route.setAttribute("fill","none");
+route.setAttribute("stroke","#e0b45d");
+route.setAttribute("stroke-width","3");
+route.setAttribute("stroke-dasharray","7 6");
+svg.appendChild(route);
+const start=document.createElement("div");
+start.className="nav-symbol user";
+start.textContent="S";
+start.style.position="absolute";
+start.style.left="12%";
+start.style.top="82%";
+start.style.zIndex="6";
+world.appendChild(start);
+}
 
 positions.forEach(({point,x,y},index)=>{
 if(x < -50||x > width+50||y < -50||y > height+50)return;
