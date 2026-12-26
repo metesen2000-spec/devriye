@@ -1,0 +1,19 @@
+{
+  "name": "Devriye Kontrol",
+  "short_name": "Devriye",
+  "description": "Devriye kontrol ve kayıt uygulaması",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101c2b",
+  "theme_color": "#101c2b",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
