@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101c2b">
+<title>Devriye Kontrol</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101c2b;color:#eef3f8;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+header{padding:24px 18px;background:#17283b;border-bottom:1px solid #34465a}
+h1{font-size:23px;margin:0 0 6px}
+header p{margin:0;color:#aab9c9;font-size:13px}
+main{padding:18px;max-width:650px;margin:auto}
+.card{background:#1a2b3e;border:1px solid #34465a;border-radius:14px;padding:17px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#24384e;border-radius:10px;padding:13px}
+.stat strong{display:block;font-size:25px}
+.stat span{font-size:12px;color:#b6c4d2}
+button{border:0;border-radius:10px;padding:13px;font-size:15px;font-weight:600;width:100%;background:#2778c8;color:white;margin-top:9px}
+button.secondary{background:#344b62}
+input{width:100%;padding:13px;border-radius:9px;border:1px solid #52677e;background:#101c2b;color:white;margin:6px 0}
+.item{padding:12px 0;border-bottom:1px solid #34465a;display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.muted{color:#aab9c9;font-size:12px}
+.green{color:#62d69b}
+.red{color:#ff7777}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:15px}
+nav button{font-size:12px;padding:12px 4px;margin:0}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>DEVRİYE KONTROL</h1>
+<p>Personel ve devriye takip paneli · Demo sürüm</p>
+</header>
+<main>
+<nav>
+<button onclick="show('home')">Ana Sayfa</button>
+<button onclick="show('patrol')">Devriye</button>
+<button onclick="show('admin')">Yönetim</button>
+</nav>
+
+<section id="home">
+<div class="card">
+<h2>Günlük Durum</h2>
+<div class="stats">
+<div class="stat"><strong id="total">0</strong><span>Toplam devriye</span></div>
+<div class="stat"><strong id="done">0</strong><span>Tamamlanan</span></div>
+</div>
+</div>
+<div class="card">
+<h2>Son Devriye Kayıtları</h2>
+<div id="recent" class="muted">Henüz kayıt bulunmuyor.</div>
+</div>
+</section>
+
+<section id="patrol" class="hidden">
+<div class="card">
+<h2>Devriye Kaydı</h2>
+<input id="person" placeholder="Personel adı (örnek veri)">
+<button onclick="startPatrol()">Devriyeyi Başlat</button>
+<div id="active"></div>
+</div>
+<div class="card">
+<h2>Kontrol Noktaları</h2>
+<div id="points"></div>
+</div>
+</section>
+
+<section id="admin" class="hidden">
+<div class="card">
+<h2>Aylık Görev Listesi</h2>
+<input id="rosterName" placeholder="Personel adı">
+<input id="rosterDate" type="date">
+<button onclick="addRoster()">Görev Listesine Ekle</button>
+<div id="roster"></div>
+</div>
+<div class="card">
+<h2>Yönetici Bilgisi</h2>
+<p class="muted">Bu sürümde gerçek kullanıcı doğrulaması bulunmaz. Yalnızca demo amaçlıdır.</p>
+</div>
+</section>
+</main>
+<script>
+const pointNames=["Kontrol Noktası 1","Kontrol Noktası 2","Kontrol Noktası 3","Kontrol Noktası 4","Kontrol Noktası 5","Kontrol Noktası 6"];
+let records=JSON.parse(localStorage.getItem("patrolRecords")||"[]");
+let roster=JSON.parse(localStorage.getItem("patrolRoster")||"[]");
+let current=null;
+function save(){localStorage.setItem("patrolRecords",JSON.stringify(records));localStorage.setItem("patrolRoster",JSON.stringify(roster));render()}
+function show(id){["home","patrol","admin"].forEach(x=>document.getElementById(x).classList.toggle("hidden",x!==id));render()}
+function startPatrol(){let name=document.getElementById("person").value.trim();if(!name)return alert("Örnek personel adı girin.");current={id:Date.now(),name,start:new Date().toLocaleString("tr-TR"),checks:[],status:"Devam ediyor"};records.unshift(current);save();document.getElementById("person").value=""}
+function checkPoint(i){if(!current)return alert("Önce devriyeyi başlatın.");if(current.checks.includes(i))return;current.checks.push(i);save()}
+function finishPatrol(){if(!current)return;current.status="Tamamlandı";current.end=new Date().toLocaleString("tr-TR");current=null;save()}
+function addRoster(){let name=document.getElementById("rosterName").value.trim(),date=document.getElementById("rosterDate").value;if(!name||!date)return alert("İsim ve tarih girin.");roster.push({name,date});save();document.getElementById("rosterName").value="";document.getElementById("rosterDate").value=""}
+function render(){
+document.getElementById("total").textContent=records.length;
+document.getElementById("done").textContent=records.filter(x=>x.status==="Tamamlandı").length;
+document.getElementById("recent").innerHTML=records.slice(0,8).map(x=>`<div class="item"><span>${x.name}</span><span class="${x.status==="Tamamlandı"?"green":"red"}">${x.status}</span></div>`).join("")||"Henüz kayıt bulunmuyor.";
+document.getElementById("points").innerHTML=pointNames.map((x,i)=>`<div class="item"><span>${x}</span><button class="secondary" style="width:auto;margin:0;padding:8px 12px" onclick="checkPoint(${i})">Kontrol</button></div>`).join("")+`<button onclick="finishPatrol()">Devriyeyi Tamamla</button>`;
+document.getElementById("active").textContent=current?"Aktif devriye: "+current.name:"Aktif devriye bulunmuyor.";
+document.getElementById("roster").innerHTML=roster.map(x=>`<div class="item"><span>${x.name}</span><span>${x.date}</span></div>`).join("")||"Görev listesi boş.";
+}
+render();
+</script>
+</body>
+</html>
