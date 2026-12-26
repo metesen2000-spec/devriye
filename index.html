@@ -439,6 +439,12 @@ gap:7px
 .app{padding:25px}
 .map-advanced{height:380px}
 }
+.qr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.qr-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.qr-card img{width:100%;max-width:320px;aspect-ratio:1;display:block;margin:8px auto;background:white;border-radius:8px}
+.qr-actions{display:flex;gap:7px;flex-wrap:wrap}
+.qr-actions .btn{flex:1;margin:0}
+.verification-list{max-height:360px;overflow:auto}
 @media(max-width:420px){
 .app{padding:12px 10px 32px}
 .card{padding:13px}
@@ -449,6 +455,7 @@ gap:7px
 .checkpoint-row{grid-template-columns:1fr 1fr}
 .checkpoint-row>div,.checkpoint-row input{grid-column:1/-1}
 .checkpoint-row .btn{width:100%}
+.qr-grid{grid-template-columns:1fr}
 .map-controls button{padding:9px 11px}
 }
 body:has(#login:not(.hidden)) {
@@ -596,6 +603,17 @@ body:has(#login:not(.hidden)) .app {
 <h2>Son kayıtlarım</h2>
 <div id="myHistory"></div>
 </div>
+
+<div class="card">
+<h2>Nöbet kontrol doğrulamaları</h2>
+<p class="muted">Yalnızca size atanmış nöbet yerlerine ait QR doğrulamaları görünür.</p>
+<div class="field">
+<label>QR token / doğrulama bağlantısı</label>
+<input id="verificationToken" placeholder="https://.../verify.html?token=...">
+</div>
+<button class="btn primary" onclick="verifyCurrentQr()">QR doğrulamasını kaydet</button>
+<div id="myVerifications" class="verification-list"></div>
+</div>
 </section>
 
 <section id="adminPanel" class="hidden">
@@ -618,6 +636,7 @@ body:has(#login:not(.hidden)) .app {
 <button onclick="adminTab('roster',this)">Aylık liste</button>
 <button onclick="adminTab('records',this)">Devriye kayıtları</button>
 <button onclick="adminTab('areas',this)">Demo alanları</button>
+<button onclick="adminTab('verification',this)">Nöbet kontrolü</button>
 </div>
 
 <div id="adminOverview">
@@ -668,6 +687,18 @@ body:has(#login:not(.hidden)) .app {
 <div class="card">
 <h2>Tüm devriye kayıtları</h2>
 <div id="allRecords"></div>
+</div>
+</div>
+
+<div id="adminVerification" class="hidden">
+<div class="card">
+<h2>Nöbet yerleri ve QR kodları</h2>
+<p class="notice">QR kod fiziksel mevcudiyetin kesin kanıtı değildir; kopyalanabilir. Sunucu yalnızca kullanıcı, nöbet yeri ve zaman kaydı tutar. Kayıtlar silinemez veya değiştirilemez.</p>
+<div id="watchSiteQrList" class="qr-grid"></div>
+</div>
+<div class="card">
+<h2>Doğrulama geçmişi</h2>
+<div id="verificationHistory" class="verification-list"></div>
 </div>
 </div>
 
@@ -812,7 +843,7 @@ function backToRoles(){
 document.getElementById("loginForm").classList.add("hidden");
 }
 
-function login(){
+async function login(){
 const msg=document.getElementById("loginMessage");
 
 if(role==="user"){
@@ -825,20 +856,36 @@ return;
 
 const allowed=data.roster.some(x=>norm(x.name)===norm(name)&&x.month===monthKey());
 
-if(!allowed){
-msg.textContent="Bu isim mevcut ayın personel listesinde bulunamadı. Giriş reddedildi.";
+try{
+const response=await fetch("/api/auth/login",{method:"POST",headers:{ "Content-Type":"application/json"},body:JSON.stringify({role:"user",name})});
+const result=await response.json();
+if(!response.ok){
+if(!allowed){msg.textContent="Bu isim mevcut ayın personel listesinde bulunamadı. Giriş reddedildi.";return;}
+msg.textContent=result.error||"Giriş başarısız.";
 return;
 }
-
+currentUser=result.name;
+openPanel("user");
+await renderServerVerifications();
+}catch(e){
+if(!allowed){msg.textContent="Bu isim mevcut ayın personel listesinde bulunamadı. Giriş reddedildi.";return;}
 currentUser=data.roster.find(x=>norm(x.name)===norm(name)&&x.month===monthKey()).name;
 openPanel("user");
+}
 
 }else{
-if(document.getElementById("adminPin").value!==ADMIN_PIN){
-msg.textContent="PIN hatalı.";
-return;
-}
+const pin=document.getElementById("adminPin").value;
+try{
+const response=await fetch("/api/auth/login",{method:"POST",headers:{ "Content-Type":"application/json"},body:JSON.stringify({role:"admin",pin})});
+const result=await response.json();
+if(!response.ok){msg.textContent=result.error||"PIN hatalı.";return;}
 openPanel("admin");
+await bootstrapServer();
+await renderAdminVerification();
+}catch(e){
+if(pin!==ADMIN_PIN){msg.textContent="PIN hatalı.";return;}
+openPanel("admin");
+}
 }
 }
 
@@ -854,11 +901,12 @@ renderUser();
 if(which==="admin")renderAdmin();
 }
 
-function logout(){
+async function logout(){
 patrol=null;
 currentUser="";
 selectedAreaId="";
 mapContextAreaId="";
+try{await fetch("/api/auth/logout",{method:"POST"});}catch(e){}
 ["login","userPanel","adminPanel"].forEach(id=>document.getElementById(id).classList.add("hidden"));
 document.getElementById("login").classList.remove("hidden");
 document.getElementById("loginForm").classList.add("hidden");
@@ -963,6 +1011,7 @@ const mine=data.records.filter(x=>x.name===currentUser).slice(0,8);
 document.getElementById("myHistory").innerHTML=mine.length
 ?mine.map(recordHTML).join("")
 :'<div class="empty">Henüz devriye kaydı bulunmuyor.</div>';
+renderServerVerifications();
 }
 
 function getAssignedArea(name){
@@ -1052,10 +1101,11 @@ document.getElementById("allRecords").innerHTML=data.records.length
 ?data.records.slice(0,50).map(recordHTML).join("")
 :'<div class="empty">Henüz kayıt bulunmuyor.</div>';
 renderAreaManagement();
+renderAdminVerification();
 }
 
 function adminTab(tab,btn){
-["adminOverview","adminRoster","adminRecords","adminAreas"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+["adminOverview","adminRoster","adminRecords","adminAreas","adminVerification"].forEach(id=>document.getElementById(id).classList.add("hidden"));
 
 document.getElementById("admin"+tab.charAt(0).toUpperCase()+tab.slice(1)).classList.remove("hidden");
 
@@ -1272,6 +1322,122 @@ if(!select)return;
 if(select.value)data.assignments[norm(name)]=select.value;
 else delete data.assignments[norm(name)];
 saveData();
+}
+
+async function bootstrapServer(){
+try{
+await fetch("/api/bootstrap",{
+method:"POST",
+headers:{ "Content-Type":"application/json"},
+body:JSON.stringify({
+roster:data.roster,
+areas:data.areas,
+assignments:data.assignments,
+records:data.records
+})
+});
+}catch(e){}
+}
+
+function verificationHTML(row){
+const time=new Date(row.verified_at).toLocaleString("tr-TR");
+return `<div class="item">
+<div><strong>${esc(row.site_name||row.site_id)}</strong><small>${esc(row.user_name||row.user_id)} · ${esc(time)}</small></div>
+<span class="pill green">Doğrulandı</span>
+</div>`;
+}
+
+async function renderServerVerifications(){
+const target=document.getElementById("myVerifications");
+if(!target)return;
+try{
+const response=await fetch("/api/verifications",{cache:"no-store"});
+if(!response.ok){target.innerHTML='<div class="empty">Doğrulama kayıtları alınamadı.</div>';return;}
+const result=await response.json();
+target.innerHTML=result.verifications.length
+?result.verifications.map(verificationHTML).join("")
+:'<div class="empty">Henüz doğrulama kaydı bulunmuyor.</div>';
+}catch(e){
+target.innerHTML='<div class="empty">Sunucu bağlantısı kurulamadı.</div>';
+}
+
+async function verifyCurrentQr(){
+const input=document.getElementById("verificationToken");
+const raw=input.value.trim();
+let token="";
+try{
+const url=new URL(raw);
+token=url.searchParams.get("token")||raw;
+}catch(e){
+token=raw;
+}
+if(!token){
+document.getElementById("globalMessage").textContent="QR tokeni veya doğrulama bağlantısı gereklidir.";
+return;
+}
+try{
+let idempotencyKey=sessionStorage.getItem("qr_"+token);
+if(!idempotencyKey){
+idempotencyKey=crypto.randomUUID();
+sessionStorage.setItem("qr_"+token,idempotencyKey);
+}
+const response=await fetch("/api/verifications",{
+method:"POST",
+headers:{ "Content-Type":"application/json"},
+body:JSON.stringify({
+token,
+idempotency_key:idempotencyKey
+})
+});
+const result=await response.json();
+document.getElementById("globalMessage").textContent=result.duplicate?"Bu doğrulama zaten kaydedilmiş.":(result.ok?"Doğrulama kaydedildi.":(result.error||"Doğrulama başarısız."));
+if(response.ok)await renderServerVerifications();
+}catch(e){
+document.getElementById("globalMessage").textContent="Sunucu bağlantısı kurulamadı.";
+}
+}
+}
+
+async function renderAdminVerification(){
+await bootstrapServer();
+const list=document.getElementById("verificationHistory");
+try{
+const [sitesResponse,verificationsResponse]=await Promise.all([
+fetch("/api/watch-sites",{cache:"no-store"}),
+fetch("/api/verifications",{cache:"no-store"})
+]);
+if(sitesResponse.ok){
+const result=await sitesResponse.json();
+document.getElementById("watchSiteQrList").innerHTML=result.sites.length
+?result.sites.map(site=>{
+const qrUrl="/api/watch-sites/"+encodeURIComponent(site.id)+"/qr.png";
+const verifyUrl=location.origin+"/verify.html?token="+encodeURIComponent(site.qr_token);
+return `<div class="qr-card">
+<strong>${esc(site.name)}</strong>
+<small class="muted">${esc(site.id)}</small>
+<img src="${qrUrl}" alt="${esc(site.name)} QR kodu">
+<div class="qr-actions">
+<button class="btn small secondary" data-copy-token="${esc(verifyUrl)}">Bağlantıyı kopyala</button>
+<a class="btn small" href="${esc(verifyUrl)}" target="_blank" rel="noopener">Test et</a>
+</div>
+</div>`;
+}).join("")
+:'<div class="empty">Sunucuda nöbet yeri bulunmuyor.</div>';
+document.querySelectorAll("[data-copy-token]").forEach(button=>{
+button.addEventListener("click",async()=>{
+try{await navigator.clipboard.writeText(button.dataset.copyToken);button.textContent="Kopyalandı";}catch(e){prompt("QR bağlantısını kopyalayın:",button.dataset.copyToken);}
+});
+});
+}
+if(verificationsResponse.ok&&list){
+const result=await verificationsResponse.json();
+list.innerHTML=result.verifications.length
+?result.verifications.map(verificationHTML).join("")
+:'<div class="empty">Henüz doğrulama kaydı bulunmuyor.</div>';
+}
+}catch(e){
+if(list)list.innerHTML='<div class="empty">Sunucu bağlantısı kurulamadı.</div>';
+}
 }
 
 function renderAdminMap(){

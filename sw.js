@@ -1,10 +1,11 @@
-const CACHE_NAME = "devriye-v3";
+const CACHE_NAME = "devriye-v4";
 const FILES = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon.png.PNG",
-  "./harita.png"
+  "./harita.png",
+  "./verify.html"
 ];
 const APP_URLS = new Set(FILES.map(file => new URL(file, self.location.href).href));
 

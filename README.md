@@ -8,3 +8,6 @@ Tek sayfalık demo uygulaması.
 - Gerçek tesis, personel veya nöbet noktası verisi içermez.
 - Harita altlığı hiçbir harita sağlayıcısından alınmaz.
 - Harita altlığı `harita.png` dosyasından yerel olarak gösterilir.
+- Sunucu tarafı nöbet doğrulamaları SQLite veritabanında tutulur: `node server.js`
+- Admin PIN varsayılanı yalnızca geliştirme ortamı içindir; production'da `DEVRIYE_ADMIN_PIN` ortam değişkeni ile belirlenmelidir.
+- Başlatma: `npm install && npm start`
