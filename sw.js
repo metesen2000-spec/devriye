@@ -1,68 +1,29 @@
-const CACHE_NAME = "devriye-v10";
-const FILES = [
-  "./",
-  "./index.html",
-  "./manifest.webmanifest",
-  "./icon.png.PNG",
-  "./harita.png",
-  "./İçkuşak.png",
-  "./Dışkuşak.png",
-];
-const APP_URLS = new Set(FILES.map(file => new URL(file, self.location.href).href));
-
+const CACHE_NAME = "devriye-demo-v2";
+const FILES = ["./","./index.html","./manifest.webmanifest","./icon.svg","./icon.png.PNG","./harita.png","./harita2.PNG","./harita3.PNG"];
 self.addEventListener("install", event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(async cache => {
-      await Promise.allSettled(FILES.map(file => cache.add(file)));
-    })
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(FILES)));
   self.skipWaiting();
 });
-
 self.addEventListener("activate", event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(
-        keys.filter(key => key !== CACHE_NAME)
-            .map(key => caches.delete(key))
-      )
-    )
-  );
+  event.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(key => key.startsWith("devriye-") && key !== CACHE_NAME).map(key => caches.delete(key))
+  )));
   self.clients.claim();
 });
-
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
-  const requestUrl = new URL(event.request.url);
-  if (requestUrl.origin !== self.location.origin || !APP_URLS.has(requestUrl.href)) return;
-
-  const isDocument = event.request.mode === "navigate" ||
-    requestUrl.pathname.endsWith("/index.html") ||
-    requestUrl.pathname.endsWith("/devriye/");
-
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL("./", self.registration.scope).pathname)) return;
   event.respondWith((async () => {
-    if (isDocument) {
-      try {
-        const response = await fetch(event.request, { cache: "no-store" });
-        if (response.ok) {
-          const copy = response.clone();
-          event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)));
-        }
-        return response;
-      } catch (error) {
-        return (await caches.match(event.request)) ||
-          (await caches.match("./index.html"));
-      }
-    }
-
-    const cached = await caches.match(event.request);
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(event.request);
     if (cached) return cached;
-
-    const response = await fetch(event.request);
-    if (response.ok) {
-      const copy = response.clone();
-      event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)));
+    try {
+      const response = await fetch(event.request);
+      if (response.ok) await cache.put(event.request, response.clone());
+      return response;
+    } catch (error) {
+      return (await cache.match("./index.html")) || Response.error();
     }
-    return response;
   })());
 });

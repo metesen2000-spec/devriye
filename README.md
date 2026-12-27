@@ -1,18 +1,24 @@
-# Devriye Kontrol Sistemi
+# Devriye Kontrol Demo
 
-Tek sayfalık demo uygulaması.
+GitHub Pages üzerinde çalışan, mobil öncelikli ve çevrimdışı yerel kayıt demosu.
 
-- Yönetici PIN: `2468`
-- Veriler tarayıcı `localStorage` alanında saklanır.
-- Demo alanları, kullanıcı atamaları ve kontrol noktaları yalnızca kurgusal koordinatlarla yönetilir.
-- Gerçek tesis, personel veya nöbet noktası verisi içermez.
-- Harita altlığı hiçbir harita sağlayıcısından alınmaz.
-- Harita altlığı `harita.png` dosyasından yerel olarak gösterilir.
-- Sunucu tarafı nöbet doğrulamaları SQLite veritabanında tutulur: `node server.js`
-- Nöbet yerleri ortak ve kalıcı olarak SQLite'da tutulur; tüm kullanıcılar haritada ortak yerleri görür.
-- İç nöbet simgesi `İçkuşak.png`, dış nöbet simgesi `Dışkuşak.png` dosyasından yüklenir.
-- Yöneticiye ayrı `Nöbet Yeri Ekle` sekmesi eklenmiştir; görsel harita üzerinde simgeyi sürükleyip kaydedebilir.
-- Kullanıcı turu, kurgusal konum ve temsili rota ile nöbet yerlerini sırayla tamamlar.
-- Olay bildirimleri kullanıcı tarafından oluşturulur, yönetici tarafından filtrelenebilir ve durum/not bilgisiyle güncellenebilir.
-- Admin PIN varsayılanı yalnızca geliştirme ortamı içindir; production'da `DEVRIYE_ADMIN_PIN` ortam değişkeni ile belirlenmelidir.
-- Başlatma: `npm install && npm start`
+## Özellikler
+- Nöbet yeri ekleme, düzenleme ve silme (ad/açıklama; koordinat veya GPS yok).
+- Aylık çizelge, gün görünümü, birden fazla nokta ve gece yarısını aşan vardiya hesabı.
+- Gerekçesi zorunlu elle kontrol kaydı; aynı plan/nokta için mükerrer kayıt engeli.
+- Eksiklik bildirimi, önem seviyesi, fotoğraf ve açık/kapalı durumu.
+- Günlük/aylık tarih aralığı raporu, CSV, yazdırma, JSON yedek alma ve geri yükleme.
+- IndexedDB yerel depolama, PWA manifest ve service worker çevrimdışı kabuğu.
+
+## Veri ve güvenlik
+- Uygulama GPS API'sini çağırmaz, konum izni istemez ve verileri ağ üzerinden göndermez.
+- Kayıtlar yalnızca kullanılan tarayıcı/cihazdaki IndexedDB içinde saklanır; cihazlar arasında senkronizasyon yoktur.
+- Tarayıcı verileri silinmeden önce JSON yedeği alınmalıdır.
+- Yalnızca kurgusal demo kayıtları kullanın. Gerçek personel, tesis, nöbet yeri veya koordinat verisi girmeyin.
+- GitHub Pages statik barındırmadır; arka uç/API/kimlik doğrulama sağlamaz.
+
+## Telefona yükleme
+1. Uygulamayı Safari veya Chrome'da açın.
+2. iPhone: Paylaş > Ana Ekrana Ekle. Android: Tarayıcı menüsü > Uygulamayı yükle / Ana ekrana ekle.
+3. İlk açılışta çevrimiçi olun; service worker kurulduktan sonra çevrimdışı açılışı deneyin.
+4. Verileri düzenli olarak Raporlar > JSON yedeği al ile dışa aktarın.
