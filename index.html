@@ -550,6 +550,10 @@ body:has(#login:not(.hidden)) .app {
 <label>Ad soyad</label>
 <input id="userName" placeholder="Adınızı ve soyadınızı yazın" autocomplete="name">
 </div>
+<div class="field">
+<label for="userBarracksSelect">Kışla</label>
+<select id="userBarracksSelect"><option value="">Kışla seçin</option></select>
+</div>
 </div>
 
 <div id="adminLoginFields" class="hidden">
@@ -655,7 +659,6 @@ body:has(#login:not(.hidden)) .app {
 <button onclick="adminTab('roster',this)">Aylık liste</button>
 <button onclick="adminTab('records',this)">Devriye kayıtları</button>
 <button onclick="adminTab('areas',this)">Kışla / idari alanlar</button>
-<button onclick="adminTab('watchSites',this)">Nöbet Yeri Ekle</button>
 <button onclick="adminTab('incidents',this)">Olay Kontrol</button>
 </div>
 
@@ -710,18 +713,6 @@ body:has(#login:not(.hidden)) .app {
 </div>
 </div>
 
-<div id="adminWatchSites" class="hidden">
-<div class="card">
-<h2>Nöbet yeri listesi</h2>
-<p class="notice">Bu bölüm yalnızca idari kayıt ve kontrol listesi içindir; harita konumu veya rota oluşturmaz.</p>
-<div class="field"><label for="watchAreaSelect">İdari alan</label><select id="watchAreaSelect" onchange="renderWatchSiteSetup()"></select></div>
-<div class="field"><label for="watchSiteNameInput">Nöbet yeri adı</label><input id="watchSiteNameInput" maxlength="80" placeholder="Nöbet yeri adı"></div>
-<div class="field"><label for="watchSiteTypeInput">Tür</label><select id="watchSiteTypeInput"><option value="icer-kusak">İç Kuşak</option><option value="dis-kusak">Dış Kuşak</option></select></div>
-<button class="btn primary" onclick="saveWatchDraft()">Listeye ekle</button>
-<div id="watchSiteSimpleList" class="watch-site-list"></div>
-</div>
-</div>
-
 <div id="adminIncidents" class="hidden">
 <div class="card">
 <h2>Olay bildirimleri</h2>
@@ -755,12 +746,6 @@ body:has(#login:not(.hidden)) .app {
 <button id="cancelAreaEdit" class="btn secondary hidden" onclick="clearAreaForm()">Düzenlemeyi iptal et</button>
 </div>
 <div id="areaList"></div>
-</div>
-
-<div class="card">
-<h2>Personel için kışla / idari alan atama</h2>
-<p class="muted">Personel, yalnızca kendisine atanmış idari alanın kontrol listesini görür.</p>
-<div id="areaAssignments"></div>
 </div>
 
 <div class="card">
@@ -854,6 +839,7 @@ return {
     records:Array.isArray(saved.records)?saved.records:[],
     areas:Array.isArray(saved.areas)?saved.areas:[JSON.parse(JSON.stringify(DEFAULT_AREA))],
     assignments:saved.assignments&&typeof saved.assignments==="object"?saved.assignments:{},
+    userBarracks:saved.userBarracks&&typeof saved.userBarracks==="object"?saved.userBarracks:{},
     watchSites:Array.isArray(saved.watchSites)?saved.watchSites:[]
 };
 }catch(e){
@@ -862,6 +848,7 @@ return {
     records:[],
     areas:[JSON.parse(JSON.stringify(DEFAULT_AREA))],
     assignments:{},
+      userBarracks:{},
       watchSites:[]
 };
 }
@@ -926,6 +913,10 @@ return new Date(s+"T12:00:00").toLocaleDateString("tr-TR");
 function showLogin(r){
 role=r;
 document.getElementById("loginForm").classList.remove("hidden");
+if(r==="user"){
+const select=document.getElementById("userBarracksSelect");
+select.innerHTML='<option value="">Kışla seçin</option>'+data.areas.filter(area=>area.adminOnly).map(area=>'<option value="'+esc(area.id)+'">'+esc(area.name)+'</option>').join("");
+}
 document.getElementById("userLoginFields").classList.toggle("hidden",r!=="user");
 document.getElementById("adminLoginFields").classList.toggle("hidden",r!=="admin");
 document.getElementById("loginTitle").textContent=r==="user"?"Kullanıcı girişi":"Yönetici girişi";
@@ -941,9 +932,14 @@ const msg=document.getElementById("loginMessage");
 
 if(role==="user"){
 const name=document.getElementById("userName").value.trim();
+const barracksId=document.getElementById("userBarracksSelect").value;
 
 if(!name){
 msg.textContent="Lütfen adınızı ve soyadınızı yazın.";
+return;
+}
+if(!barracksId||!data.areas.some(area=>area.id===barracksId&&area.adminOnly)){
+msg.textContent="Devam etmek için kışlanızı seçin.";
 return;
 }
 
@@ -958,10 +954,14 @@ msg.textContent=result.error||"Giriş başarısız.";
 return;
 }
 currentUser=result.name;
+data.userBarracks[norm(currentUser)]=barracksId;
+saveData();
 openPanel("user");
 }catch(e){
 if(!allowed){msg.textContent="Bu isim mevcut ayın personel listesinde bulunamadı. Giriş reddedildi.";return;}
 currentUser=data.roster.find(x=>norm(x.name)===norm(name)&&x.month===monthKey()).name;
+data.userBarracks[norm(currentUser)]=barracksId;
+saveData();
 openPanel("user");
 }
 
@@ -1142,8 +1142,8 @@ renderMyIncidents();
 }
 
 function getAssignedArea(name){
-const id=data.assignments[norm(name)];
-return data.areas.find(area=>area.id===id)||null;
+const id=data.userBarracks[norm(name)];
+return data.areas.find(area=>area.id===id&&area.adminOnly)||null;
 }
 
 function addRoster(){
@@ -1231,17 +1231,16 @@ renderAreaManagement();
 }
 
 function adminTab(tab,btn){
-["adminOverview","adminRoster","adminRecords","adminAreas","adminWatchSites","adminIncidents"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+["adminOverview","adminRoster","adminRecords","adminAreas","adminIncidents"].forEach(id=>document.getElementById(id)?.classList.add("hidden"));
 
 const tabIds={
 overview:"adminOverview",
 roster:"adminRoster",
 records:"adminRecords",
 areas:"adminAreas",
-watchSites:"adminWatchSites",
 incidents:"adminIncidents"
 };
-document.getElementById(tabIds[tab]||"adminOverview").classList.remove("hidden");
+document.getElementById(tabIds[tab]||"adminOverview")?.classList.remove("hidden");
 
 document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
 btn.classList.add("active");
@@ -1249,7 +1248,6 @@ if(tab==="areas"){
 if(selectedAreaId)renderAdminMap();
 loadWatchSites();
 }
-if(tab==="watchSites")renderWatchSiteSetup();
 if(tab==="incidents")renderAdminIncidents();
 }
 
@@ -1410,30 +1408,6 @@ areaList.innerHTML=data.areas.length?data.areas.map(area=>`
 ${area.adminOnly?'<span class="pill">Sabit idari alan</span>':'<div class="area-actions"><button class="btn small secondary" onclick="editArea(\''+esc(area.id)+'\')">Düzenle / noktalar</button><button class="btn small danger" onclick="deleteArea(\''+esc(area.id)+'\')">Sil</button></div>'}
 </div>`).join(""):'<div class="empty">Henüz demo alanı yok.</div>';
 
-const people=[...new Map(data.roster.filter(item=>item.month===monthKey()).map(item=>[norm(item.name),item.name])).values()];
-const assignmentList=document.getElementById("areaAssignments");
-assignmentList.innerHTML=people.length?people.map(name=>{
-const assigned=data.assignments[norm(name)]||"";
-return `<div class="assignment-row">
-<strong>${esc(name)}</strong>
-<select data-demo-user="${esc(name)}" aria-label="${esc(name)} için demo alanı">
-<option value="">Atanmamış</option>
-${data.areas.map(area=>`<option value="${esc(area.id)}" ${area.id===assigned?"selected":""}>${esc(area.name)}</option>`).join("")}
-</select>
-<button class="btn small secondary" data-save-assignment="${esc(name)}">Ata</button>
-</div>`;
-}).join(""):'<div class="empty">Atama yapılabilecek demo kullanıcı yok. Önce aylık listeye kullanıcı ekleyin.</div>';
-assignmentList.querySelectorAll("[data-save-assignment]").forEach(button=>{
-button.addEventListener("click",()=>saveAssignment(button.dataset.saveAssignment));
-});
-}
-
-function saveAssignment(name){
-const select=[...document.querySelectorAll("[data-demo-user]")].find(item=>norm(item.dataset.demoUser)===norm(name));
-if(!select)return;
-if(select.value)data.assignments[norm(name)]=select.value;
-else delete data.assignments[norm(name)];
-saveData();
 }
 
 function openIncidentModal(){
