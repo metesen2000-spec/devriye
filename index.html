@@ -30,6 +30,10 @@ main{width:min(100%,560px);margin:0 auto;padding:22px 16px 30px}.eyebrow{color:v
 .spinner{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:7px}@keyframes spin{to{transform:rotate(360deg)}}
 @media(min-width:560px){main{padding-top:28px}.overlay{align-items:center}.sheet{border-radius:20px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Yönetici ve dinamik nöbet haritası */
+.manager-grid{display:grid;gap:10px}.barracks-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:11px;border:1px solid var(--line);border-radius:12px;background:#111920;margin:9px 0}.barracks-row input{min-width:0;height:42px;background:#0b1117;color:#fff;border:1px solid #34414c;border-radius:9px;padding:0 10px}.small-btn{border:1px solid #3a4651;background:#1a242d;color:#fff;border-radius:9px;padding:10px 12px;font-size:11px;font-weight:800}.manager-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.manager-actions>*{flex:1;min-width:105px}.upload-box{display:block;border:1px dashed #596673;border-radius:12px;padding:12px;background:#0d141b;color:#dce3e8;font-size:12px;margin:10px 0}.upload-box input{display:block;width:100%;margin-top:9px;color:var(--muted);font-size:11px}.map-stage{position:relative;width:100%;min-height:180px;border:1px solid #34414c;border-radius:12px;overflow:hidden;background:#0b1117;touch-action:pan-y}.map-stage img{display:block;width:100%;height:auto;min-height:180px;object-fit:contain}.map-placeholder{min-height:180px;display:grid;place-items:center;color:var(--muted);font-size:13px}.map-pin{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(70,80,90,.72);border:2px solid #d2d8dd;color:#fff;font-size:9px;font-weight:900;opacity:.4;box-shadow:0 2px 8px #0009;touch-action:none}.map-pin.done{background:#159456;border-color:#7df0b0;opacity:1}.map-pin.admin-pin{opacity:1;background:#26323d;border-color:var(--amber);cursor:grab}.map-pin.admin-pin:active{cursor:grabbing}.map-pin small{font-size:8px}.point-admin-row{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:11px;margin:7px 0;background:#111920}.point-admin-row strong{font-size:12px}.point-admin-row small{display:block;color:var(--muted);font-size:10px;margin-top:3px}.zone-count{font-size:10px;color:var(--muted)}.file-input{width:100%;color:var(--muted);font-size:11px}.tour-select{width:100%;height:46px;border:1px solid #34414c;border-radius:11px;background:#0d1319;color:#fff;padding:0 12px}.point-row.unchecked{opacity:1}.point-row.unchecked .point-num,.point-row.unchecked .point-copy,.point-row.unchecked .check-btn{opacity:.4}.point-row.checked-row{border-color:rgba(50,196,119,.5);background:rgba(22,132,81,.12)}.point-row.checked-row .point-num{background:#168451;color:#fff}.staff-map-stage{margin-top:8px}.staff-map-stage .map-pin{pointer-events:none}.map-section-title{font-size:12px;font-weight:900;color:#dfe5e9;margin:12px 2px 7px}.inline-note{font-size:11px;color:var(--muted);line-height:1.5}.manager-back{border:0;background:none;color:var(--amber);font-weight:800;padding:0 0 12px}.manager-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}.manager-heading h2{font-size:17px;margin:0}.manager-map-actions{display:flex;gap:8px;margin:10px 0}.manager-map-actions button{flex:1}.admin-save{width:100%;margin-top:12px}.file-hidden{display:none}
+
 </style>
 </head>
 <body>
@@ -40,138 +44,109 @@ main{width:min(100%,560px);margin:0 auto;padding:22px 16px 30px}.eyebrow{color:v
 </div>
 <div class="overlay" id="tourOverlay" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><section class="sheet">
 <div class="sheet-head"><h2 id="sheetTitle">Yeni devriye turu</h2><button class="close" id="closeSheet" aria-label="Kapat">×</button></div>
-<p class="desc">Kuşağı seçin; tur, o kuşaktaki aktif noktaları sırayla kapsar.</p>
+<p class="desc">Önce kışlayı, ardından devriye kuşağını seçin.</p>
+<label class="field"><span>Kışla</span><select class="tour-select" id="tourBarracks"></select></label>
 <div class="zone-list" id="zoneList">
-<button class="zone selected" data-zone="inner"><span class="zone-dot" style="background:var(--blue)"></span><span class="zone-copy"><strong>İç Kuşak</strong><small>5 nokta</small></span><span class="zone-check">✓</span></button>
-<button class="zone" data-zone="outer"><span class="zone-dot" style="background:var(--red)"></span><span class="zone-copy"><strong>Dış Kuşak</strong><small>5 nokta</small></span><span class="zone-check"></span></button>
-<button class="zone" data-zone="all"><span class="zone-dot" style="background:var(--amber)"></span><span class="zone-copy"><strong>Tam Saha</strong><small>10 nokta</small></span><span class="zone-check"></span></button>
+<button class="zone selected" data-zone="inner"><span class="zone-dot" style="background:var(--blue)"></span><span class="zone-copy"><strong>İç Kuşak</strong><small id="innerCount">0 nokta</small></span><span class="zone-check">✓</span></button>
+<button class="zone" data-zone="outer"><span class="zone-dot" style="background:var(--red)"></span><span class="zone-copy"><strong>Dış Kuşak</strong><small id="outerCount">0 nokta</small></span><span class="zone-check"></span></button>
+<button class="zone" data-zone="all"><span class="zone-dot" style="background:var(--amber)"></span><span class="zone-copy"><strong>Tam Saha</strong><small id="allCount">0 nokta</small></span><span class="zone-check"></span></button>
 </div>
-<div class="toggle-row"><div><strong>Konum doğrulama</strong><small>Her noktada GPS konumu alınır, noktaya uzaklık kaydedilir.</small></div><label class="switch"><input id="gpsToggle" type="checkbox" checked><span class="slider"></span></label></div>
-<label class="field"><span>Tur notu (opsiyonel)</span><textarea class="note-input" id="tourNote" placeholder="Örn. gece vardiyası devir teslim turu"></textarea></label>
+<div class="toggle-row"><div><strong>Konum doğrulama</strong><small>Yalnızca GPS koordinatı ve kontrol saati kaydedilir.</small></div><label class="switch"><input id="gpsToggle" type="checkbox" checked><span class="slider"></span></label></div>
+<label class="field"><span>Tur notu (opsiyonel)</span><textarea class="note-input" id="tourNote" placeholder="Tur notu"></textarea></label>
 <div class="sheet-actions"><button class="primary" id="confirmStart">Turu başlat</button><button class="secondary" id="cancelStart">Vazgeç</button></div>
 </section></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
-(() => {
-'use strict';
-const STORE='devriyeKontrol.v2';
-const POINTS=[
- {code:'IC-01',name:'Ana Şantiye',zone:'inner',map:1},
- {code:'IC-02',name:'Kırma Ünitesi',zone:'inner',map:2},
- {code:'IC-03',name:'Kantar',zone:'inner',map:3},
- {code:'IC-04',name:'İÇ-04',zone:'inner',map:4},
- {code:'IC-05',name:'İÇ-05',zone:'inner',map:5},
- {code:'DIS-01',name:'Kuzey Kapısı',zone:'outer',map:6},
- {code:'DIS-02',name:'Doğu Hendek',zone:'outer',map:7},
- {code:'DIS-03',name:'DIŞ-03',zone:'outer',map:8},
- {code:'DIS-04',name:'DIŞ-04',zone:'outer',map:9},
- {code:'DIS-05',name:'DIŞ-05',zone:'outer',map:10}
-];
-const ORDER=['IC-01','DIS-01','IC-02','DIS-02','IC-03','DIS-03','IC-04','DIS-04','IC-05','DIS-05'];
+(()=>{'use strict';
+const STORE='devriyeKontrol.v2',IDB='devriyeAssets.v1',STORE_ASSETS='maps';
 const $=id=>document.getElementById(id);
-let db=load(),tab='active',selectedZone='inner',busyCode=null,toastTimer=null;
-function load(){try{return JSON.parse(localStorage.getItem(STORE))||{profile:null,tours:[]}}catch(e){return{profile:null,tours:[]}}}
-function save(){try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){notify('Kayıt yapılamadı. Cihaz depolama alanını kontrol edin.');}}
+let db=load(),assets={},screen=db.profile?'staff':'login',tab='active',managerSection='',selectedBarracks='k1',managerZone='inner',selectedZone='inner',addMode=false,busyCode=null,toastTimer=null;
+function defaults(){return [{id:'k1',name:'Kışla 1',innerMapId:'k1-inner',outerMapId:'k1-outer',points:{inner:[],outer:[]}},{id:'k2',name:'Kışla 2',innerMapId:'k2-inner',outerMapId:'k2-outer',points:{inner:[],outer:[]}},{id:'k3',name:'Kışla 3',innerMapId:'k3-inner',outerMapId:'k3-outer',points:{inner:[],outer:[]}}]}
+function load(){try{const x=JSON.parse(localStorage.getItem(STORE))||{};x.profile=x.profile||null;x.tours=Array.isArray(x.tours)?x.tours:[];if(!Array.isArray(x.barracks)||x.barracks.length!==3)x.barracks=defaults();x.barracks.forEach(b=>{b.points=b.points||{inner:[],outer:[]};b.points.inner=b.points.inner||[];b.points.outer=b.points.outer||[]});return x}catch(e){return{profile:null,tours:[],barracks:defaults()}}}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){notify('Kayıt yapılamadı. Depolama alanını kontrol edin.')}} 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function notify(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800)}
-function time(iso){return new Date(iso).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}
-function ago(iso){const m=Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/60000));return m<1?'şimdi':m+' dk önce'}
-function activeTour(){return db.tours.find(t=>t.status==='active')}
-function profileLine(){const p=db.profile;return p?esc(p.rank+' '+p.name+' · '+p.serial):''}
-function barracksMap(name){return name==='İda'?'harita.PNG':name==='Dağ'?'harita2.PNG':name==='Zirve'?'harita3.PNG':'harita.PNG'}
+function notify(s){const el=$('toast');el.textContent=s;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800)}
+function time(v){return new Date(v).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(IDB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE_ASSETS))r.result.createObjectStore(STORE_ASSETS,{keyPath:'id'})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+let idb;
+function assetPut(id,data){return new Promise((resolve,reject)=>{const tx=idb.transaction(STORE_ASSETS,'readwrite');tx.objectStore(STORE_ASSETS).put({id,data});tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error)})}
+function assetGetAll(){return new Promise((resolve,reject)=>{const r=idb.transaction(STORE_ASSETS).objectStore(STORE_ASSETS).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)})}
+function assetDelete(id){return new Promise((resolve,reject)=>{const tx=idb.transaction(STORE_ASSETS,'readwrite');tx.objectStore(STORE_ASSETS).delete(id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error)})}
+function barracks(){return db.barracks.find(x=>x.id===selectedBarracks)||db.barracks[0]}
+function mapId(b,z){return z==='inner'?b.innerMapId:b.outerMapId}
+function pointsFor(b,z){return (b.points&&b.points[z])||[]}
+function allToursPoints(t){if(Array.isArray(t.points))return t.points;return (t.pointCodes||[]).map(code=>({code,name:code,zone:code.startsWith('IC')?'inner':'outer',x:50,y:50}))}
 function render(){
- const main=$('appMain'),nav=$('bottomNav'),exit=$('exitBtn'),p=db.profile,active=activeTour();
- if(!p){nav.hidden=true;exit.hidden=true;main.innerHTML=loginView();return}
- exit.hidden=false;nav.hidden=false;
- if(active){main.innerHTML=activeView(active);bindActive();return}
- if(tab==='notifications'){main.innerHTML='<div class="eyebrow">SAHA OPERASYON</div><h1 class="page-title">Bildirimler</h1><div class="card"><div class="empty"><div class="empty-icon">♧</div>Şu anda bildiriminiz yok.</div></div>';bindNav();return}
+ const main=$('appMain'),nav=$('bottomNav'),exit=$('exitBtn');nav.hidden=true;exit.hidden=screen==='login'||screen==='manager';
+ if(screen==='login'){main.innerHTML=loginView();bindLogin();return}
+ if(screen==='manager'){main.innerHTML=managerView();bindManager();return}
+ nav.hidden=false;exit.hidden=false;
+ const active=activeTour();if(active){main.innerHTML=activeView(active);bindActive();return}
+ if(tab==='notifications'){main.innerHTML='<div class="eyebrow">SAHA OPERASYON</div><h1 class="page-title">Bildirimler</h1><div class="card"><div class="empty">Şu anda bildiriminiz yok.</div></div>';bindNav();return}
  main.innerHTML=dashboardView();bindDashboard();bindNav();
 }
-function loginView(){return '<div class="eyebrow">DEVRİYE KONTROL / SAHA OPERASYON</div><h1 class="page-title">Sahaya giriş</h1><div class="subtitle">PERSONEL KİMLİK BİLGİLERİ</div><section class="card"><h2>Devriye girişi</h2><p class="desc">Rütbe, ad soyad ve sicil numaranızı yazın; turlarınız ve bildirimleriniz bu bilgiyle kaydedilir.</p><form id="loginForm"><label class="field"><span>Rütbe</span><input name="rank" required autocomplete="organization-title" placeholder="Örn. Güvenlik Görevlisi"></label><label class="field"><span>Ad soyad</span><input name="name" required autocomplete="name" placeholder="Örn. Ahmet Yılmaz"></label><label class="field"><span>Sicil no</span><input name="serial" required inputmode="numeric" pattern="[0-9]+" autocomplete="off" placeholder="Örn. 1042"></label><label class="field"><span>Kışla</span><select name="barracks" required><option value="" selected disabled>Kışla seçin</option><option value="İda">İda Kışlası</option><option value="Dağ">Dağ Kışlası</option><option value="Zirve">Zirve Kışlası</option></select></label><button class="primary" type="submit">Giriş yap</button></form><button class="manager-link" type="button" id="managerLink">Yönetici misiniz?</button></section>'}
-function dashboardView(){
- const tours=db.tours,now=tours.filter(t=>t.status==='active').length,history=tours.filter(t=>t.status==='completed').length;
- let list=tours.filter(t=>tab==='all'||(tab==='active'?t.status==='active':t.status==='completed')).sort((a,b)=>new Date(b.startedAt)-new Date(a.startedAt));
- let body=list.length?list.map(t=>'<button class="tour-item" data-open-tour="'+esc(t.id)+'" style="width:100%;text-align:left;color:inherit"><div style="display:flex;justify-content:space-between;gap:8px"><strong>'+esc(t.zoneName)+'</strong><span class="pill '+(t.status==='active'?'live':t.status==='cancelled'?'cancel':'')+'">'+(t.status==='active'?'DEVAM EDİYOR':t.status==='completed'?'TAMAMLANDI':'İPTAL EDİLDİ')+'</span></div><div class="tour-meta">'+new Date(t.startedAt).toLocaleDateString('tr-TR')+' · '+time(t.startedAt)+' · '+Object.keys(t.checks||{}).length+'/'+t.pointCodes.length+' nokta</div></button>').join(''):'<div class="empty"><div class="empty-icon">⌖</div>Bu görünümde turunuz yok. Yeni bir devriye turu başlatın; noktalar sırayla kontrol edilir ve kayıt altına alınır.</div>';
- return '<div class="eyebrow">DEVRİYE KONTROL / SAHA OPERASYON</div><h1 class="page-title">Devriye turum</h1><div class="stats"><strong>'+now+' anlık tur</strong> · <strong>'+history+' geçmiş tur</strong></div><button class="primary start-wide" id="openSheet"><span style="font-size:20px">＋</span> Tur başlat</button><div class="tabs"><button class="tab '+(tab==='active'?'active':'')+'" data-tab="active">Anlık</button><button class="tab '+(tab==='history'?'active':'')+'" data-tab="history">Geçmiş</button><button class="tab '+(tab==='all'?'active':'')+'" data-tab="all">Tümü</button></div>'+body;
+function loginView(){return '<div class="eyebrow">DEVRİYE KONTROL / SAHA OPERASYON</div><h1 class="page-title">Sahaya giriş</h1><div class="subtitle">PERSONEL KİMLİK BİLGİLERİ</div><section class="card"><h2>Devriye girişi</h2><p class="desc">Rütbe, ad soyad ve sicil numaranızı yazın.</p><form id="loginForm"><label class="field"><span>Rütbe</span><input name="rank" required autocomplete="organization-title" placeholder="Örn. Güvenlik Görevlisi"></label><label class="field"><span>Ad soyad</span><input name="name" required autocomplete="name" placeholder="Ad soyad"></label><label class="field"><span>Sicil no</span><input name="serial" required inputmode="numeric" pattern="[0-9]+" autocomplete="off" placeholder="Sicil numarası"></label><button class="primary" type="submit">Giriş yap</button></form><button class="manager-link" type="button" id="managerLink">Yönetici misiniz?</button></section>'}
+function managerView(){
+ if(!managerSection)return '<button class="manager-back" id="managerExit">← Giriş ekranı</button><div class="eyebrow">YÖNETİCİ PANELİ</div><h1 class="page-title">Yönetici paneli</h1><section class="card"><h2>Nöbet Sistemi</h2><p class="desc">Kışla haritalarını ve nöbet noktalarını yönetin.</p><button class="primary" id="openDuty">Nöbet Sistemi</button></section>';
+ if(!selectedBarracks)return '<button class="manager-back" id="managerHome">← Yönetici paneli</button><h1 class="page-title">Kışla seçimi</h1>';
+ const b=barracks(),z=managerZone,mid=mapId(b,z),data=assets[mid],pts=pointsFor(b,z);
+ return '<button class="manager-back" id="managerHome">← Nöbet Sistemi / Kışlalar</button><div class="eyebrow">YÖNETİCİ PANELİ</div><div class="manager-heading"><h1 class="page-title">'+esc(b.name)+'</h1></div><label class="field"><span>Kışla adı</span><input id="editBarracksName" value="'+esc(b.name)+'" maxlength="40"></label><div class="tabs"><button class="tab '+(z==='inner'?'active':'')+'" data-mzone="inner">İç Kuşak</button><button class="tab '+(z==='outer'?'active':'')+'" data-mzone="outer">Dış Kuşak</button></div><label class="upload-box">'+(z==='inner'?'İç Kuşak PNG yükle':'Dış Kuşak PNG yükle')+'<input type="file" id="mapUpload" accept="image/png"></label><div class="map-stage" id="adminMapStage">'+(data?'<img src="'+data+'" alt="Kuşak haritası">':'<div class="map-placeholder">Harita yükleyin</div>')+pts.map(p=>'<button type="button" class="map-pin admin-pin" data-admin-pin="'+esc(p.id)+'" style="--x:'+p.x+'%;--y:'+p.y+'%" aria-label="'+esc(p.name)+'">'+esc(p.code.slice(-2))+'</button>').join('')+'</div><div class="manager-map-actions"><button class="small-btn" id="addPoint">'+(addMode?'Haritada yer seçin':'＋ Nokta ekle')+'</button><button class="small-btn" id="saveBarracks">Kaydet</button></div><div class="points-head"><h3>Nöbet yerleri</h3><span>'+pts.length+' nokta</span></div>'+(pts.length?pts.map(p=>'<div class="point-admin-row"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · %'+Number(p.x).toFixed(1)+', %'+Number(p.y).toFixed(1)+'</small></div><button class="small-btn" data-edit-point="'+esc(p.id)+'">Düzenle</button><button class="small-btn" data-delete-point="'+esc(p.id)+'">Sil</button></div>').join(''):'<div class="empty">Henüz nöbet yeri eklenmedi.</div>')+'<div class="manager-actions"><button class="secondary" id="exportData">Dışa aktar</button><button class="secondary" id="importTrigger">İçe aktar</button><input class="file-hidden" type="file" id="importFile" accept="application/json"></div><p class="inline-note">Noktalar harita görseline göre yüzde konumuyla saklanır. Taşımak için haritadaki işareti sürükleyin.</p>';
 }
-function activeView(t){
- const done=Object.keys(t.checks||{}).length,total=t.pointCodes.length,pct=total?done/total*100:0;
- const zonePoints=ORDER.filter(code=>t.pointCodes.includes(code)).map(code=>POINTS.find(p=>p.code===code));
- return '<button id="backTours" style="border:0;background:none;color:var(--amber);font-weight:800;padding:0 0 14px">← Turlar</button><div><span class="pill">'+esc(t.zoneName.toUpperCase())+'</span> <span class="pill live">DEVAM EDİYOR</span></div><h1 class="page-title" style="margin-top:10px">Aktif devriye</h1><div class="detail-line">'+profileLine()+'</div><div class="detail-line" style="color:'+(t.gps?'#73c6ff':'#9aa5af')+'">● KONUM DOĞRULAMA '+(t.gps?'AÇIK':'KAPALI')+'</div><section class="card progress-wrap"><div class="progress-label"><span>İLERLEME</span><strong>'+done+'/'+total+'</strong></div><div class="progress-track"><div class="progress-fill" style="width:'+pct+'%"></div></div><div class="detail-line">BAŞLANGIÇ <b>'+time(t.startedAt)+'</b> · '+ago(t.startedAt)+'</div>'+(t.note?'<div class="detail-line">NOT: '+esc(t.note)+'</div>':'')+'<div class="action-row"><button class="primary" id="finishTour">Turu bitir</button><button class="danger" id="cancelTour">İptal et</button></div></section><section class="card map-card"><h2 class="map-title">'+esc(t.barracks||'Kışla')+' Kışlası · Tur güzergâhı</h2><p class="map-sub">Kışla harita altlığı</p><div class="map-image-wrap"><img class="barracks-map" src="./'+esc(t.mapFile||barracksMap(t.barracks))+'?v=20261228" alt="'+esc(t.barracks||'Kışla')+' Kışlası haritası" loading="lazy"></div>'+'<div class="map-legend"><span><i class="legend-dot" style="background:var(--blue)"></i>İÇ KUŞAK</span><span><i class="legend-dot" style="background:var(--red)"></i>DIŞ KUŞAK</span><span><i class="legend-dot" style="background:var(--green)"></i>Kontrol edildi</span></div></section><div class="points-head"><h3>Kontrol noktaları</h3><span>'+esc(t.zoneName)+' · sırayla kontrol edin</span></div>'+zonePoints.map((p)=>pointRow(p,t)).join('');
+function bindManager(){
+ if($('managerExit'))$('managerExit').onclick=()=>{screen='login';render()};
+ if($('openDuty'))$('openDuty').onclick=()=>{managerSection='duty';selectedBarracks=null;render()};
+ if($('managerHome'))$('managerHome').onclick=()=>{if(selectedBarracks){selectedBarracks=null;addMode=false;render()}else{managerSection='';render()}};
+ if(!managerSection)return;
+ if(!selectedBarracks){
+  $('appMain').innerHTML+='';
+  return;
+ }
+ document.querySelectorAll('[data-mzone]').forEach(x=>x.onclick=()=>{managerZone=x.dataset.mzone;addMode=false;render()});
+ $('editBarracksName').onchange=e=>{barracks().name=e.target.value.trim()||barracks().name;save()};
+ $('mapUpload').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.type!=='image/png'){notify('Yalnızca PNG dosyası yükleyin.');return}const reader=new FileReader();reader.onload=async()=>{try{await assetPut(mapId(barracks(),managerZone),reader.result);assets[mapId(barracks(),managerZone)]=reader.result;notify('Harita kaydedildi.');render()}catch(err){notify('Harita kaydedilemedi.')}};reader.readAsDataURL(file)};
+ $('addPoint').onclick=()=>{if(!assets[mapId(barracks(),managerZone)]){notify('Önce harita yükleyin.');return}addMode=!addMode;$('addPoint').textContent=addMode?'Haritada yer seçin':'＋ Nokta ekle';notify(addMode?'Haritada nöbet yerinin üzerine dokunun.':'Nokta ekleme iptal edildi.')};
+ $('saveBarracks').onclick=()=>{save();notify('Kışla ve nöbet noktaları kaydedildi.')};
+ $('adminMapStage').onclick=e=>{if(!addMode||e.target.closest('.admin-pin'))return;const r=e.currentTarget.getBoundingClientRect(),x=Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)),y=Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100));const list=pointsFor(barracks(),managerZone),prefix=managerZone==='inner'?'İÇ':'DIŞ',next=list.length+1;const name=prompt('Nöbet yeri adı:');if(name===null)return;const code=prompt('Nöbet yeri kodu:',prefix+'-'+String(next).padStart(2,'0'));if(code===null)return;if(!name.trim()||!code.trim()){notify('Ad ve kod boş bırakılamaz.');return}if(list.some(p=>p.code.toLowerCase()===code.trim().toLowerCase())){notify('Bu kod zaten kullanılıyor.');return}list.push({id:'p-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:name.trim(),code:code.trim(),x,y});save();addMode=false;render();notify('Nöbet yeri eklendi.')};
+ document.querySelectorAll('[data-edit-point]').forEach(x=>x.onclick=()=>{const p=pointsFor(barracks(),managerZone).find(q=>q.id===x.dataset.editPoint);if(!p)return;const n=prompt('Nöbet yeri adı:',p.name);if(n===null)return;const c=prompt('Nöbet yeri kodu:',p.code);if(c===null)return;if(!n.trim()||!c.trim())return notify('Ad ve kod boş bırakılamaz.');p.name=n.trim();p.code=c.trim();save();render()});
+ document.querySelectorAll('[data-delete-point]').forEach(x=>x.onclick=()=>{if(!confirm('Bu nöbet yeri silinsin mi?'))return;const b=barracks();b.points[managerZone]=b.points[managerZone].filter(p=>p.id!==x.dataset.deletePoint);save();render()});
+ bindDraggablePins();
+ $('exportData').onclick=exportData;$('importTrigger').onclick=()=>$('importFile').click();$('importFile').onchange=importData;
 }
-function mapSvg(t){
- const coords={1:[151,155],2:[207,185],3:[172,239],4:[112,208],5:[231,270],6:[55,78],7:[303,115],8:[305,315],9:[180,375],10:[52,310]};
- const lines=[[1,2,3,4,5,1],[6,7,8,9,10,6]];
- let paths=lines.map((a,i)=>'<polyline points="'+a.map(n=>coords[n].join(',')).join(' ')+'" fill="none" stroke="'+(i?'#e05252':'#3999e8')+'" stroke-width="2.5" stroke-dasharray="'+(i?'7 6':'none')+'" opacity=".9"/>').join('');
- const dotted='<path d="M55 78 Q90 120 151 155 T207 185 T303 115 M52 310 Q90 275 112 208 T172 239 T231 270 T305 315" fill="none" stroke="#9aa5af" stroke-width="1.5" stroke-dasharray="2 7" opacity=".65"/>';
- const trees=[[28,150],[320,185],[35,250],[280,55],[330,370],[85,365],[265,215],[18,350]];
- const treeSvg=trees.map(([x,y])=>'<g transform="translate('+x+' '+y+')" opacity=".8"><path d="M0 -8 7 4H-7Z" fill="#496b54"/><path d="M0 -3 5 7H-5Z" fill="#385441"/></g>').join('');
- const nodes=Object.entries(coords).map(([n,[x,y]])=>{const code=POINTS.find(p=>p.map===Number(n)).code,checked=!!(t.checks&&t.checks[code]);return '<g class="map-node '+(checked?'done':'')+'" transform="translate('+x+' '+y+')"><circle r="13"/><text y="1">'+(checked?'✓':n)+'</text></g>'}).join('');
- return '<svg class="map-svg" viewBox="0 0 360 440" role="img" aria-label="İç ve dış kuşak şematik haritası"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#29343e" stroke-width=".6"/></pattern></defs><rect width="360" height="440" fill="#0d151b"/><rect width="360" height="440" fill="url(#grid)"/><path d="M40 55 170 25 330 75 340 340 245 405 35 365 15 190Z" fill="rgba(224,82,82,.035)" stroke="#e05252" stroke-width="2.5" stroke-dasharray="8 6"/><text x="180" y="42" fill="#ed7777" font-size="10" font-weight="900" text-anchor="middle" letter-spacing="2">DIŞ KUŞAK</text><path d="M95 125 155 100 250 135 275 245 220 315 105 285 75 205Z" fill="rgba(57,153,232,.08)" stroke="#3999e8" stroke-width="2.5"/><text x="175" y="118" fill="#70baff" font-size="10" font-weight="900" text-anchor="middle" letter-spacing="2">İÇ KUŞAK</text><path d="M25 120 60 95 85 125 76 260 42 290 18 250Z" fill="#59616a" opacity=".8"/><path d="M30 130 62 110 78 135 68 250 43 273 25 240Z" fill="#777f87" opacity=".5"/><path d="M20 170 70 145M22 195 72 175M24 220 70 205" stroke="#aeb5bb" stroke-width="2" opacity=".45"/><text x="51" y="300" fill="#c4cbd1" font-size="9" font-weight="800" text-anchor="middle">KAYA OCAĞI</text>'+paths+dotted+treeSvg+nodes+'<g transform="translate(326 24)"><path d="M0 18V0M0 0-5 7M0 0 5 7" stroke="#fff" stroke-width="1.5" fill="none"/><text x="0" y="29" fill="#fff" font-size="9" text-anchor="middle">K</text></g><text x="10" y="428" fill="#9aa5af" font-size="8" font-weight="700" letter-spacing=".7">ŞEMATİK GÖRÜNÜM · GERÇEK KOORDİNAT İÇERMEZ</text></svg>';
+function bindDraggablePins(){
+ const stage=$('adminMapStage');if(!stage)return;
+ stage.querySelectorAll('.admin-pin').forEach(pin=>{
+  let moving=false;
+  pin.onpointerdown=e=>{e.preventDefault();e.stopPropagation();moving=true;pin.setPointerCapture(e.pointerId)};
+  pin.onpointermove=e=>{if(!moving)return;const r=stage.getBoundingClientRect(),p=pointsFor(barracks(),managerZone).find(q=>q.id===pin.dataset.adminPin);if(!p)return;p.x=Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100));p.y=Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100));pin.style.setProperty('--x',p.x+'%');pin.style.setProperty('--y',p.y+'%')};
+  pin.onpointerup=()=>{if(moving){moving=false;save()}};
+  pin.onclick=e=>{e.stopPropagation();if(moving)return;const p=pointsFor(barracks(),managerZone).find(q=>q.id===pin.dataset.adminPin);if(!p)return;const n=prompt('Nöbet yeri adı:',p.name);if(n===null)return;const c=prompt('Nöbet yeri kodu:',p.code);if(c===null)return;p.name=n.trim();p.code=c.trim();save();render()};
+ });
 }
-function pointRow(p,t){
- const c=t.checks&&t.checks[p.code],isBusy=busyCode===p.code;
- return '<div class="point-row"><div class="point-num '+(c?'done':'')+'">'+(c?'✓':p.map)+'</div><div class="point-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+(c?' · <span class="checked">kontrol edildi</span>':'')+'</small>'+(c?'<span class="time-stamp">'+time(c.checkedAt)+(c.locationStatus==='disabled'?' · Konum doğrulama kapalı':c.location?' · Konum alındı':' · <span class="no-location">Konum yok</span>')+'</span>':'')+'</div><button class="check-btn" data-check="'+p.code+'" '+(c||isBusy?'disabled':'')+'>'+(isBusy?'<span class="spinner"></span>':c?'Tamam':'Kontrol et')+'</button></div>';
-}
-function bindDashboard(){
- $('openSheet').addEventListener('click',openSheet);
- document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;render()}));
- document.querySelectorAll('[data-open-tour]').forEach(b=>b.addEventListener('click',()=>{const t=db.tours.find(x=>x.id===b.dataset.openTour);if(t&&t.status==='active')render()}));
-}
-function bindNav(){document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{if(activeTour())return;tab=b.dataset.nav==='notifications'?'notifications':'active';render()}))}
-function bindActive(){
- $('backTours').addEventListener('click',()=>{tab='active';render()});
- $('finishTour').addEventListener('click',()=>{const t=activeTour();if(!t)return;t.status='completed';t.finishedAt=new Date().toISOString();save();notify('Devriye turu tamamlandı.');render()});
- $('cancelTour').addEventListener('click',()=>{const t=activeTour();if(!t)return;t.status='cancelled';t.cancelledAt=new Date().toISOString();save();notify('Devriye turu iptal edildi.');render()});
- document.querySelectorAll('[data-check]').forEach(b=>b.addEventListener('click',()=>checkPoint(b.dataset.check)));
-}
-function openSheet(){$('tourOverlay').classList.add('show')}
+function exportData(){const payload={format:'devriye-nobet-v1',exportedAt:new Date().toISOString(),db,assets:Object.entries(assets).map(([id,data])=>({id,data}))};const blob=new Blob([JSON.stringify(payload)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='devriye-yedek-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);notify('Yedek dosyası hazırlandı.')}
+async function importData(e){const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.format!=='devriye-nobet-v1'||!data.db||!Array.isArray(data.assets))throw new Error('Geçersiz yedek dosyası');db=data.db;db.barracks=db.barracks||defaults();db.tours=db.tours||[];for(const a of data.assets){await assetPut(a.id,a.data);assets[a.id]=a.data}save();notify('Veriler içe aktarıldı.');selectedBarracks=null;render()}catch(err){notify('Dosya okunamadı veya yedek biçimi geçersiz.')}e.target.value=''}
+function dashboardView(){const tours=db.tours,now=tours.filter(t=>t.status==='active').length,history=tours.filter(t=>t.status==='completed').length;const list=tours.filter(t=>tab==='all'||(tab==='active'?t.status==='active':t.status==='completed')).sort((a,b)=>new Date(b.startedAt)-new Date(a.startedAt));const body=list.length?list.map(t=>'<button class="tour-item" data-open-tour="'+esc(t.id)+'" style="width:100%;text-align:left;color:inherit"><div style="display:flex;justify-content:space-between;gap:8px"><strong>'+esc(t.zoneName)+'</strong><span class="pill '+(t.status==='active'?'live':t.status==='cancelled'?'cancel':'')+'">'+(t.status==='active'?'DEVAM EDİYOR':t.status==='completed'?'TAMAMLANDI':'İPTAL EDİLDİ')+'</span></div><div class="tour-meta">'+new Date(t.startedAt).toLocaleDateString('tr-TR')+' · '+time(t.startedAt)+' · '+Object.keys(t.checks||{}).length+'/'+allToursPoints(t).length+' nokta</div></button>').join(''):'<div class="empty"><div class="empty-icon">⌖</div>Bu görünümde turunuz yok. Yeni bir devriye turu başlatın.</div>';return '<div class="eyebrow">DEVRİYE KONTROL / SAHA OPERASYON</div><h1 class="page-title">Devriye turum</h1><div class="stats"><strong>'+now+' anlık tur</strong> · <strong>'+history+' geçmiş tur</strong></div><button class="primary start-wide" id="openSheet">＋ Tur başlat</button><div class="tabs"><button class="tab '+(tab==='active'?'active':'')+'" data-tab="active">Anlık</button><button class="tab '+(tab==='history'?'active':'')+'" data-tab="history">Geçmiş</button><button class="tab '+(tab==='all'?'active':'')+'" data-tab="all">Tümü</button></div>'+body}
+function bindDashboard(){$('openSheet').onclick=openSheet;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});document.querySelectorAll('[data-open-tour]').forEach(b=>b.onclick=()=>{const t=db.tours.find(x=>x.id===b.dataset.openTour);if(t&&t.status==='active')render()})}
+function bindNav(){document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{tab=b.dataset.nav==='notifications'?'notifications':'active';render()})}
+function profileLine(){const p=db.profile;return p?esc(p.rank+' '+p.name+' · '+p.serial):''}
+function activeTour(){return db.tours.find(t=>t.status==='active')}
+function mapMarkup(t,z){const b=db.barracks.find(x=>x.id===t.barracksId),mid=b?mapId(b,z):null,src=assets[mid],pts=allToursPoints(t).filter(p=>p.zone===z);return '<div class="map-section-title">'+(z==='inner'?'İÇ KUŞAK':'DIŞ KUŞAK')+'</div><div class="map-stage staff-map-stage">'+(src?'<img src="'+src+'" alt="Kuşak haritası">':'<div class="map-placeholder">Harita yüklenmemiş</div>')+pts.map(p=>{const done=!!(t.checks&&t.checks[p.code]);return '<span class="map-pin '+(done?'done':'')+'" data-map-point="'+esc(p.code)+'" style="--x:'+p.x+'%;--y:'+p.y+'%">'+(done?'✓':esc(p.code.slice(-2)))+'</span>'}).join('')+'</div>'}
+function activeView(t){const pts=allToursPoints(t),done=Object.keys(t.checks||{}).length,total=pts.length,pct=total?done/total*100:0;const map=t.zone==='all'?mapMarkup(t,'inner')+mapMarkup(t,'outer'):mapMarkup(t,t.zone);return '<button id="backTours" class="manager-back">← Turlar</button><div><span class="pill">'+esc(t.zoneName.toUpperCase())+'</span> <span class="pill live">DEVAM EDİYOR</span></div><h1 class="page-title" style="margin-top:10px">Aktif devriye</h1><div class="detail-line">'+profileLine()+'</div><div class="detail-line">KIŞLA: <b>'+esc(t.barracksName||'Kışla')+'</b> · KONUM DOĞRULAMA '+(t.gps?'AÇIK':'KAPALI')+'</div><section class="card progress-wrap"><div class="progress-label"><span>İLERLEME</span><strong>'+done+'/'+total+'</strong></div><div class="progress-track"><div class="progress-fill" style="width:'+pct+'%"></div></div><div class="detail-line">BAŞLANGIÇ <b>'+time(t.startedAt)+'</b></div>'+(t.note?'<div class="detail-line">NOT: '+esc(t.note)+'</div>':'')+'<div class="action-row"><button class="primary" id="finishTour">Turu bitir</button><button class="danger" id="cancelTour">İptal et</button></div></section><section class="card map-card"><h2 class="map-title">'+esc(t.barracksName||'Kışla')+' · Tur haritası</h2>'+map+'</section><div class="points-head"><h3>Kontrol noktaları</h3><span>'+done+'/'+total+' tamamlandı</span></div>'+pts.map(p=>pointRow(p,t)).join('')}
+function pointRow(p,t){const c=t.checks&&t.checks[p.code],busy=busyCode===p.code;return '<div class="point-row '+(c?'checked-row':'unchecked')+'"><div class="point-num '+(c?'done':'')+'">'+(c?'✓':'•')+'</div><div class="point-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+(c?' · <span class="checked">kontrol edildi</span>':' · bekliyor')+'</small>'+(c?'<span class="time-stamp">'+time(c.checkedAt)+(c.location?' · GPS kaydedildi':c.locationStatus==='disabled'?' · GPS kapalı':' · GPS alınamadı')+'</span>':'')+'</div><button class="check-btn" data-check="'+esc(p.code)+'" '+(c||busy?'disabled':'')+'>'+(busy?'<span class="spinner"></span>':c?'✓ Tamam':'Kontrol et')+'</button></div>'}
+function bindActive(){$('backTours').onclick=()=>{tab='active';render()};$('finishTour').onclick=()=>{const t=activeTour();if(!t)return;t.status='completed';t.finishedAt=new Date().toISOString();save();notify('Devriye turu tamamlandı.');render()};$('cancelTour').onclick=()=>{const t=activeTour();if(!t)return;t.status='cancelled';t.cancelledAt=new Date().toISOString();save();notify('Devriye turu iptal edildi.');render()};document.querySelectorAll('[data-check]').forEach(b=>b.onclick=()=>checkPoint(b.dataset.check))}
+function openSheet(){const s=$('tourBarracks');s.innerHTML=db.barracks.map(b=>'<option value="'+b.id+'">'+esc(b.name)+'</option>').join('');updateZoneCounts();$('tourOverlay').classList.add('show')}
+function updateZoneCounts(){const b=db.barracks.find(x=>x.id===$('tourBarracks').value)||db.barracks[0],i=pointsFor(b,'inner').length,o=pointsFor(b,'outer').length;$('innerCount').textContent=i+' nokta';$('outerCount').textContent=o+' nokta';$('allCount').textContent=(i+o)+' nokta'}
 function closeSheet(){$('tourOverlay').classList.remove('show')}
-function startTour(){
- const p=db.profile,zone=selectedZone,zoneName=zone==='inner'?'İç Kuşak':zone==='outer'?'Dış Kuşak':'Tam Saha';
- const pointCodes=ORDER.filter(code=>zone==='all'||POINTS.find(x=>x.code===code).zone===zone);
- const t={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())),rank:p.rank,name:p.name,serial:p.serial,barracks:p.barracks,mapFile:barracksMap(p.barracks),zone,zoneName,pointCodes,gps:$('gpsToggle').checked,note:$('tourNote').value.trim(),startedAt:new Date().toISOString(),status:'active',checks:{}};
- db.tours.push(t);save();closeSheet();notify('Devriye turu başlatıldı.');render();
-}
-async function checkPoint(code){
- const t=activeTour();if(!t||t.checks[code]||busyCode)return;
- busyCode=code;
- const p=POINTS.find(x=>x.code===code);
- const button=document.querySelector('[data-check="'+code+'"]');
- if(button){button.disabled=true;button.innerHTML='<span class="spinner"></span>'}
- let location=null;
- if(t.gps){
-  try{location=await getLocation()}catch(e){location=null}
- }
- const current=activeTour();if(!current){busyCode=null;return}
- current.checks[code]={checkedAt:new Date().toISOString(),location:location?{latitude:location.coords.latitude,longitude:location.coords.longitude,accuracy:location.coords.accuracy}:null,locationStatus:!t.gps?'disabled':location?'ok':'unavailable',distanceMeters:null};
- busyCode=null;save();
- const oldRow=document.querySelector('[data-check="'+code+'"]')?.closest('.point-row');
- if(oldRow){
-  oldRow.outerHTML=pointRow(p,current);
-  const updatedButton=document.querySelector('[data-check="'+code+'"]');
-  if(updatedButton)updatedButton.addEventListener('click',()=>checkPoint(code));
- }
- const done=Object.keys(current.checks||{}).length,total=current.pointCodes.length;
- const progressLabel=document.querySelector('.progress-label strong');
- const progressFill=document.querySelector('.progress-fill');
- if(progressLabel)progressLabel.textContent=done+'/'+total;
- if(progressFill)progressFill.style.width=(total?done/total*100:0)+'%';
- notify(!t.gps?p.name+' kaydedildi.':location?p.name+' kaydedildi.':p.name+' kaydedildi · konum alınamadı');
-}
-function getLocation(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('no geolocation'));navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:7000,maximumAge:0})})}
-function bindLogin(){
- $('loginForm').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget);db.profile={rank:String(f.get('rank')).trim(),name:String(f.get('name')).trim(),serial:String(f.get('serial')).trim(),barracks:String(f.get('barracks')).trim()};save();tab='active';render()});
- $('managerLink').addEventListener('click',()=>{});
-}
-function openSheetBindings(){}
-$('appMain').addEventListener('submit',e=>{if(e.target.id!=='loginForm')return;e.preventDefault();const f=new FormData(e.target);db.profile={rank:String(f.get('rank')).trim(),name:String(f.get('name')).trim(),serial:String(f.get('serial')).trim()};save();tab='active';render()});
-$('exitBtn').addEventListener('click',()=>{db.profile=null;save();tab='active';render()});
-$('closeSheet').addEventListener('click',closeSheet);$('cancelStart').addEventListener('click',closeSheet);
-$('tourOverlay').addEventListener('click',e=>{if(e.target===$('tourOverlay'))closeSheet()});
-document.querySelectorAll('[data-zone]').forEach(b=>b.addEventListener('click',()=>{selectedZone=b.dataset.zone;document.querySelectorAll('[data-zone]').forEach(x=>{x.classList.toggle('selected',x.dataset.zone===selectedZone);x.querySelector('.zone-check').textContent=x.dataset.zone===selectedZone?'✓':''})}));
-$('confirmStart').addEventListener('click',()=>{const b=$('confirmStart');if(b.disabled)return;b.disabled=true;b.innerHTML='<span class="spinner"></span>Başlatılıyor';setTimeout(()=>{startTour();b.disabled=false;b.textContent='Turu başlat'},220)});
-render();
+function startTour(){const b=db.barracks.find(x=>x.id===$('tourBarracks').value);if(!b)return notify('Kışla seçin.');const zone=selectedZone,points=(zone==='all'?[...pointsFor(b,'inner'),...pointsFor(b,'outer')]:pointsFor(b,zone)).map(p=>({...p,zone:p.zone||zone}));if(!points.length)return notify('Seçilen kuşakta tanımlı nöbet yeri yok.');const zoneName=zone==='inner'?'İç Kuşak':zone==='outer'?'Dış Kuşak':'Tam Saha';const t={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),rank:db.profile.rank,name:db.profile.name,serial:db.profile.serial,barracksId:b.id,barracksName:b.name,zone,zoneName,points,pointCodes:points.map(p=>p.code),gps:$('gpsToggle').checked,note:$('tourNote').value.trim(),startedAt:new Date().toISOString(),status:'active',checks:{}};db.tours.push(t);save();closeSheet();notify('Devriye turu başlatıldı.');render()}
+async function checkPoint(code){const t=activeTour();if(!t||t.checks[code]||busyCode)return;busyCode=code;const button=document.querySelector('[data-check="'+CSS.escape(code)+'"]');if(button){button.disabled=true;button.innerHTML='<span class="spinner"></span>'}let pos=null;if(t.gps){try{pos=await getLocation()}catch(e){pos=null}}const current=activeTour();if(!current){busyCode=null;return}current.checks[code]={checkedAt:new Date().toISOString(),location:pos?{latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy}:null,locationStatus:!t.gps?'disabled':pos?'ok':'unavailable'};busyCode=null;save();const p=allToursPoints(current).find(x=>x.code===code),row=document.querySelector('[data-check="'+CSS.escape(code)+'"]')?.closest('.point-row');if(row){row.outerHTML=pointRow(p,current);const nb=document.querySelector('[data-check="'+CSS.escape(code)+'"]');if(nb)nb.onclick=()=>checkPoint(code)}document.querySelectorAll('[data-map-point="'+CSS.escape(code)+'"]').forEach(el=>{el.classList.add('done');el.textContent='✓'});const n=Object.keys(current.checks).length,total=allToursPoints(current).length;const lab=document.querySelector('.progress-label strong'),fill=document.querySelector('.progress-fill');if(lab)lab.textContent=n+'/'+total;if(fill)fill.style.width=(total?n/total*100:0)+'%';const head=document.querySelector('.points-head span');if(head)head.textContent=n+'/'+total+' tamamlandı';notify(p.name+' kontrol edildi.'+(current.gps?(pos?' GPS kaydedildi.':' GPS alınamadı.') :''))}
+function getLocation(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(Error('no geolocation'));navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:7000,maximumAge:0})})}
+function bindLogin(){$('loginForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.currentTarget);db.profile={rank:String(f.get('rank')).trim(),name:String(f.get('name')).trim(),serial:String(f.get('serial')).trim()};save();screen='staff';tab='active';render()};$('managerLink').onclick=()=>{screen='manager';managerSection='';render()}}
+$('exitBtn').onclick=()=>{if(screen==='staff'){db.profile=null;save();screen='login';tab='active';render()}else{screen='login';render()}};
+$('closeSheet').onclick=closeSheet;$('cancelStart').onclick=closeSheet;$('tourOverlay').onclick=e=>{if(e.target===$('tourOverlay'))closeSheet()};
+$('tourBarracks').onchange=updateZoneCounts;
+document.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>{selectedZone=b.dataset.zone;document.querySelectorAll('[data-zone]').forEach(x=>{x.classList.toggle('selected',x.dataset.zone===selectedZone);x.querySelector('.zone-check').textContent=x.dataset.zone===selectedZone?'✓':''})});
+$('confirmStart').onclick=()=>{const b=$('confirmStart');if(b.disabled)return;b.disabled=true;startTour();b.disabled=false};
+async function init(){try{idb=await openDB();for(const a of await assetGetAll())assets[a.id]=a.data}catch(e){notify('Harita depolama alanı açılamadı.')}render()}
+init();
 })();
 </script>
 </body>
