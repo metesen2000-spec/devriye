@@ -319,7 +319,7 @@ async function handleApi(req, res, url) {
       return json(res, 400, { error: "Geçerli nöbet yeri konumu gereklidir." });
     }
     const id = body.id || "site-" + crypto.randomUUID();
-    const token = crypto.randomBytes(18).toString("base64url");
+        const token = crypto.randomBytes(18).toString("base64url");
     const now = new Date().toISOString();
     db.prepare(`
       INSERT INTO watch_sites(id,name,area_id,latitude,longitude,qr_token,type,active,created_at,updated_at)
