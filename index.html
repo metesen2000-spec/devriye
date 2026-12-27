@@ -1777,18 +1777,6 @@ function deleteWatchSite(id){
     document.getElementById("globalMessage").textContent="Nöbet yeri silindi.";
 }
 
-async function deleteWatchSite(id){
-if(!confirm("Bu nöbet yerini silmek istiyor musunuz?"))return;
-try{
-const response=await fetch("/api/watch-sites/"+encodeURIComponent(id),{method:"DELETE"});
-if(!response.ok){const result=await response.json();throw new Error(result.error||"Nöbet yeri silinemedi.");}
-await loadWatchSites();
-document.getElementById("globalMessage").textContent="Nöbet yeri silindi.";
-}catch(error){
-document.getElementById("globalMessage").textContent=error.message;
-}
-}
-
 function renderWatchSiteList(){
 const list=document.getElementById("watchSiteList");
 if(!list)return;
