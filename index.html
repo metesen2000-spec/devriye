@@ -653,7 +653,7 @@ body:has(#login:not(.hidden)) .app {
 <button class="active" onclick="adminTab('overview',this)">Genel görünüm</button>
 <button onclick="adminTab('roster',this)">Aylık liste</button>
 <button onclick="adminTab('records',this)">Devriye kayıtları</button>
-<button onclick="adminTab('areas',this)">Demo alanları</button>
+<button onclick="adminTab('areas',this)">Kışla / idari alanlar</button>
 <button onclick="adminTab('watchSites',this)">Nöbet Yeri Ekle</button>
 <button onclick="adminTab('incidents',this)">Olay Kontrol</button>
 </div>
@@ -980,16 +980,33 @@ openPanel("admin");
 }
 
 function openPanel(which){
-document.getElementById("login").classList.add("hidden");
-document.getElementById("userPanel").classList.toggle("hidden",which!=="user");
-document.getElementById("adminPanel").classList.toggle("hidden",which!=="admin");
+const loginPanel=document.getElementById("login");
+const userPanel=document.getElementById("userPanel");
+const adminPanel=document.getElementById("adminPanel");
+loginPanel.classList.add("hidden");
+userPanel.classList.toggle("hidden",which!=="user");
+adminPanel.classList.toggle("hidden",which!=="admin");
 
 if(which==="user"){
 document.getElementById("welcomeName").textContent="Merhaba, "+currentUser;
+try{
 renderUser();
 loadWatchSites();
+}catch(error){
+document.getElementById("globalMessage").textContent="Kullanıcı ekranı yüklenemedi: "+error.message;
 }
-if(which==="admin"){renderAdmin();loadWatchSites();}
+}
+if(which==="admin"){
+adminPanel.classList.remove("hidden");
+try{
+renderAdmin();
+loadWatchSites();
+}catch(error){
+adminPanel.classList.remove("hidden");
+document.getElementById("globalMessage").textContent="Yönetici paneli kısmen yüklendi. Hata: "+error.message;
+console.error("Admin panel render error:",error);
+}
+}
 }
 
 async function logout(){
@@ -1366,6 +1383,7 @@ document.getElementById("cancelAreaEdit").classList.add("hidden");
 
 function deleteArea(id){
 const area=data.areas.find(item=>item.id===id);
+if(area&&area.adminOnly){document.getElementById("globalMessage").textContent="Sabit kışla idari kaydı silinemez.";return;}
 if(!area||!confirm("“"+area.name+"” demo alanını ve noktalarını silmek istiyor musunuz?"))return;
 data.areas=data.areas.filter(item=>item.id!==id);
 Object.keys(data.assignments).forEach(user=>{
