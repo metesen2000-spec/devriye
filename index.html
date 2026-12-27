@@ -587,6 +587,15 @@ footer{padding-bottom:10px}
 }
 @media(min-width:600px){#userBottomNav{border-radius:18px 18px 0 0}}
 
+
+/* Simplified map and watch-post editor */
+.section-kicker{font-size:10px;letter-spacing:1.5px;color:#98753b;font-weight:800;margin-bottom:6px}
+.watch-map-canvas{position:relative;width:100%;height:clamp(250px,58vw,430px);border:1px solid #d6c9b3;border-radius:16px;background:#e9e3d8 center/contain no-repeat;overflow:hidden;touch-action:manipulation;cursor:crosshair}
+.watch-map-canvas:focus{outline:3px solid rgba(181,139,67,.35);outline-offset:2px}
+.watch-map-pin{position:absolute;transform:translate(-50%,-100%);width:36px;height:42px;border:0;background:transparent;color:#8b352e;font-size:30px;line-height:1;text-shadow:0 1px 2px #fff;pointer-events:none}
+.watch-map-pin:after{content:"";position:absolute;left:50%;bottom:1px;transform:translateX(-50%);width:8px;height:8px;border-radius:50%;background:#8b352e}
+.divider-line{height:1px;background:var(--line);margin:18px 0}
+@media(max-width:420px){.watch-map-canvas{height:58vh;min-height:230px}}
 </style>
 </head>
 
@@ -828,40 +837,33 @@ footer{padding-bottom:10px}
 </div>
 
 <div id="adminAreas" class="hidden">
-<div class="card">
-<h2>İdari alanlar</h2>
-<p class="notice">Yalnızca kurgusal ad ve koordinatlar kullanın. Bu prototipteki veriler bu tarayıcıda saklanır; kullanıcılar arasında ortak kullanım için merkezi bir backend gerekir.</p>
-<div class="admin-area-form">
-<input id="areaId" type="hidden">
-<div class="field"><label>Alan adı</label><input id="areaName" required maxlength="80" placeholder="Örn. Demo Alanı A"></div>
-<div class="field"><label>Açıklama</label><input id="areaDescription" maxlength="180" placeholder="Kurgusal alan açıklaması"></div>
-<div class="admin-area-grid">
-<div class="field"><label>Merkez enlemi (kurgusal)</label><input id="areaLat" type="number" required min="-85" max="85" step="0.0001" value="0"></div>
-<div class="field"><label>Merkez boylamı (kurgusal)</label><input id="areaLng" type="number" required min="-180" max="180" step="0.0001" value="0"></div>
-</div>
-<button class="btn primary" onclick="saveArea()">Demo alanını kaydet</button>
-<button id="cancelAreaEdit" class="btn secondary hidden" onclick="clearAreaForm()">Düzenlemeyi iptal et</button>
-</div>
-<div id="areaList"></div>
-</div>
-
-<div class="card">
-<h2>Diğer demo alanı yönetimi</h2>
-<p id="editorAreaName" class="muted">Düzenlemek için önce bir demo alanı seçin.</p>
-<div id="pointEditor" class="hidden">
-<p class="map-notice">Sabit kışla kayıtlarında harita ve koordinat düzenlemesi kapalıdır.</p>
-<div class="map-advanced" id="adminMap">
-<div class="map-world" id="adminMapWorld"></div>
-</div>
-<p id="adminMapMessage" class="map-notice" aria-live="polite"></p>
-<div class="map-controls">
-<div><button aria-label="Uzaklaştır" onclick="zoomMap(-1)">−</button><button aria-label="Yakınlaştır" onclick="zoomMap(1)">+</button></div>
-<span id="adminZoomLabel">Seviye 12</span>
-<button onclick="resetMapZoom()">Başlangıç konumu</button>
-</div>
-<div id="checkpointList"></div>
-</div>
-</div>
+  <div class="card">
+    <div class="section-kicker">YÖNETİM / HARİTA</div>
+    <h2>Harita ve nöbet yeri tanımlama</h2>
+    <p class="muted">Önce haritayı seçin. Harita üzerinde kulübenin yerini işaretleyin, adını girin ve kaydedin.</p>
+    <div class="field">
+      <label for="watchAreaSelect">Harita seçimi</label>
+      <select id="watchAreaSelect" onchange="selectWatchMap(this.value)">
+        <option value="barracks-ida">İda Kışlası</option>
+        <option value="barracks-dag">Dağ Kışlası</option>
+        <option value="barracks-zirve">Zirve Kışlası</option>
+      </select>
+    </div>
+    <div id="watchMapCanvas" class="watch-map-canvas" role="button" tabindex="0" aria-label="Haritada nöbet kulübesi konumunu seç"></div>
+    <p class="muted" id="watchMapHint">Kulübe eklemek için haritada bir noktaya dokunun.</p>
+    <div class="field">
+      <label for="watchSiteNameInput">Nöbet kulübesi adı</label>
+      <input id="watchSiteNameInput" maxlength="80" placeholder="Örn. Kulübe 1">
+    </div>
+    <div class="field">
+      <label for="watchSiteTypeInput">Kulübe türü</label>
+      <select id="watchSiteTypeInput"><option value="icer-kusak">İç Kuşak</option><option value="dis-kusak">Dış Kuşak</option></select>
+    </div>
+    <button class="btn primary" onclick="saveWatchDraft()">Nöbet kulübesini kaydet</button>
+    <div class="divider-line"></div>
+    <h2>Kayıtlı nöbet kulübeleri</h2>
+    <div id="watchSiteList"></div>
+  </div>
 </div>
 </section>
 
@@ -2043,6 +2045,80 @@ window.addEventListener("load",()=>{
 navigator.serviceWorker.register("./sw.js").catch(()=>{});
 });
 }
+
+/* One-screen map selection and watch-post placement flow */
+let selectedWatchMapId="barracks-ida";
+let pendingWatchMarker=null;
+const WATCH_MAPS={
+ "barracks-ida":{name:"İda Kışlası",image:"./harita.png"},
+ "barracks-dag":{name:"Dağ Kışlası",image:"./harita2.PNG"},
+ "barracks-zirve":{name:"Zirve Kışlası",image:"./harita3.PNG"}
+};
+function selectWatchMap(id){
+ if(!WATCH_MAPS[id])return;
+ selectedWatchMapId=id;
+ pendingWatchMarker=null;
+ const select=document.getElementById("watchAreaSelect");
+ if(select)select.value=id;
+ renderWatchMapEditor();
+ loadWatchSites();
+}
+function renderWatchMapEditor(){
+ const map=document.getElementById("watchMapCanvas");
+ if(!map)return;
+ const config=WATCH_MAPS[selectedWatchMapId]||WATCH_MAPS["barracks-ida"];
+ map.style.backgroundImage='url("'+config.image+'")';
+ map.replaceChildren();
+ (data.watchSites||[]).filter(x=>x.area_id===selectedWatchMapId).forEach(site=>{
+   if(!Number.isFinite(Number(site.x))||!Number.isFinite(Number(site.y)))return;
+   const pin=document.createElement("span");pin.className="watch-map-pin";pin.textContent="📍";
+   pin.style.left=site.x+"%";pin.style.top=site.y+"%";pin.title=site.name;map.appendChild(pin);
+ });
+ if(pendingWatchMarker){
+   const pin=document.createElement("span");pin.className="watch-map-pin";pin.textContent="📍";
+   pin.style.left=pendingWatchMarker.x+"%";pin.style.top=pendingWatchMarker.y+"%";map.appendChild(pin);
+ }
+ const hint=document.getElementById("watchMapHint");
+ if(hint)hint.textContent=pendingWatchMarker?"Konum seçildi. Kulübe adını yazıp Kaydet'e basın.":"Haritada kulübenin yerini seçmek için dokunun.";
+}
+function saveWatchDraft(){
+ const name=document.getElementById("watchSiteNameInput")?.value.trim()||"";
+ const type=document.getElementById("watchSiteTypeInput")?.value||"icer-kusak";
+ if(!pendingWatchMarker){document.getElementById("watchMapHint").textContent="Önce harita üzerinde kulübenin yerini seçin.";return;}
+ if(!name){document.getElementById("watchSiteNameInput").focus();document.getElementById("globalMessage").textContent="Nöbet kulübesi adı girin.";return;}
+ if((data.watchSites||[]).some(x=>x.area_id===selectedWatchMapId&&norm(x.name)===norm(name))){
+   document.getElementById("globalMessage").textContent="Bu haritada aynı isimde bir kulübe zaten var.";return;
+ }
+ data.watchSites=data.watchSites||[];
+ data.watchSites.push({id:uniqueId("watch"),name,type,area_id:selectedWatchMapId,x:pendingWatchMarker.x,y:pendingWatchMarker.y});
+ pendingWatchMarker=null;
+ document.getElementById("watchSiteNameInput").value="";
+ saveData();
+ renderWatchMapEditor();
+ loadWatchSites();
+ document.getElementById("globalMessage").textContent="Nöbet kulübesi kaydedildi.";
+}
+function renderWatchSiteList(){
+ const list=document.getElementById("watchSiteList");if(!list)return;
+ const rows=(data.watchSites||[]).filter(x=>x.area_id===selectedWatchMapId);
+ list.innerHTML=rows.length?rows.map(site=>'<div class="watch-site-row"><div><strong>'+esc(site.name)+'</strong><small class="muted">'+watchIconLabel(site.type)+'</small></div><button class="btn small danger" onclick="deleteWatchSite(\''+esc(site.id)+'\')">Sil</button></div>').join(""):'<div class="empty">Bu haritada henüz nöbet kulübesi kaydı yok.</div>';
+}
+function renderWatchSiteSetup(){
+ const select=document.getElementById("watchAreaSelect");
+ if(select&&WATCH_MAPS[selectedWatchMapId])select.value=selectedWatchMapId;
+ renderWatchMapEditor();
+ renderWatchSiteList();
+}
+(function bindWatchMapPicker(){
+ const map=document.getElementById("watchMapCanvas");if(!map)return;
+ const place=e=>{
+   const r=map.getBoundingClientRect();
+   pendingWatchMarker={x:Math.max(1,Math.min(99,(e.clientX-r.left)/r.width*100)),y:Math.max(3,Math.min(97,(e.clientY-r.top)/r.height*100))};
+   renderWatchMapEditor();
+ };
+ map.addEventListener("click",place);
+ map.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();const r=map.getBoundingClientRect();pendingWatchMarker={x:50,y:50};renderWatchMapEditor();}});
+})();
 </script>
 </body>
 </html>
