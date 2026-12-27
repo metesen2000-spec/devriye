@@ -3,7 +3,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
-const QRCode = require("qrcode");
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 3000);
