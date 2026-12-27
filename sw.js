@@ -1,10 +1,12 @@
-const CACHE_NAME = "devriye-v10";
+const CACHE_NAME = "devriye-v11";
 const FILES = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon.png.PNG",
   "./harita.png",
+  "./harita2.PNG",
+  "./harita3.PNG",
   "./İçkuşak.png",
   "./Dışkuşak.png",
 ];
