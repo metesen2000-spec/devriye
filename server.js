@@ -265,14 +265,14 @@ async function handleApi(req, res, url) {
       for (const area of (body.areas || [])) {
         for (const checkpoint of (area.checkpoints || [])) {
           const token = crypto.randomBytes(18).toString("base64url");
-          db.prepare(`
-            INSERT INTO watch_sites(id,name,area_id,latitude,longitude,qr_token,active,created_at,updated_at)
-            VALUES(?,?,?,?,?,?,?,?,?)
+                    db.prepare(`
+            INSERT INTO watch_sites(id,name,area_id,latitude,longitude,active,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET name=excluded.name,area_id=excluded.area_id,latitude=excluded.latitude,
               longitude=excluded.longitude,active=1,updated_at=excluded.updated_at
           `).run(String(checkpoint.id), String(checkpoint.name || "Kontrol noktası"),
             String(area.id), Number(checkpoint.lat || 0), Number(checkpoint.lng || 0),
-            token, 1, new Date().toISOString(), new Date().toISOString());
+            1, new Date().toISOString(), new Date().toISOString());
         }
       }
       for (const [normalizedName, siteAreaId] of Object.entries(body.assignments || {})) {
