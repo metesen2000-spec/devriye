@@ -111,5 +111,6 @@ async function saveProfile(){const name=$("profileName").value.trim();if(!name){
 async function init(){try{if(!("indexedDB"in window))throw new Error("Bu tarayıcı IndexedDB desteklemiyor.");db=await openDB();await refresh();$("offlineState").textContent=navigator.onLine?"Bağlantı var; kayıtlar yine de yerel tutulur.":"Çevrimdışı çalışıyor.";window.addEventListener("online",()=>{$("connectionTag").textContent="YEREL KAYIT";$("offlineState").textContent="Bağlantı var; kayıtlar yerel."});window.addEventListener("offline",()=>{$("connectionTag").textContent="ÇEVRİMDIŞI";$("offlineState").textContent="Çevrimdışı kullanılabilir."});if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>msg("Çevrimdışı önbellek kaydı yapılamadı."))}catch(e){msg("Uygulama başlatılamadı: "+e.message)}}
 init();
 </script>
+<script src="./patrols.js"></script>
 </body>
 </html>
