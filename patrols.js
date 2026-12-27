@@ -15,8 +15,8 @@
     .tour-check input{width:20px;min-height:20px;height:20px;margin:1px 0 0;accent-color:var(--green)}
     .tour-check label{margin:0;flex:1;font-size:13px;color:var(--ink);font-weight:650}
     .tour-check small{display:block;font-size:10px;color:var(--muted);font-weight:400;margin-top:3px}
-    .gate{position:fixed;inset:0;z-index:50;background:var(--cream);display:flex;align-items:center;justify-content:center;padding:22px}
-    .gate-card{width:min(420px,100%);background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:26px 22px;text-align:center;box-shadow:var(--shadow)}
+    .gate{position:fixed;inset:0;z-index:50;background:linear-gradient(135deg,rgba(10,20,18,.72),rgba(10,20,18,.42)),url("./Arkaplan.PNG") center center/cover no-repeat;display:flex;align-items:center;justify-content:center;padding:22px}
+    .gate-card{width:min(420px,100%);background:rgba(250,247,239,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.55);border-radius:24px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)}
     .gate-logo{width:88px;height:88px;object-fit:contain;margin:4px auto 16px;display:block}
     .gate-title{font-weight:900;letter-spacing:2px;font-size:18px}
     .gate-sub{font-size:10px;letter-spacing:1.5px;color:var(--muted);margin-top:5px}
