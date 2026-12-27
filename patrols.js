@@ -63,7 +63,6 @@
     if(p && !p.value && document.getElementById("gateUser").value)p.value=document.getElementById("gateUser").value.trim();
   }
   document.getElementById("gateEnter").addEventListener("click",enter);
-  document.getElementById("gateUser").addEventListener("keydown",e=>{if(e.key==="Enter")enter()});
   if(app)app.classList.add("hidden");
 
   // Yeni modül ekranı ve alt menü bağlantısı.
