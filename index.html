@@ -221,37 +221,7 @@ font-size:10px;
 margin-top:30px
 }
 
-/* HARİTA KATMANLARI */
-.layer-panel{
-background:#101e2c;
-border:1px solid #30465b;
-border-radius:12px;
-padding:12px;
-margin:10px 0
-}
-.layer-options{
-display:grid;
-grid-template-columns:repeat(3,1fr);
-gap:7px
-}
-.layer-option{
-background:#1b2d40;
-border:1px solid #40566b;
-border-radius:10px;
-padding:10px 5px;
-color:#edf3f8;
-font-size:11px
-}
-.layer-option.active{
-border:1px solid #25b879;
-background:#173c32;
-color:#8aebbd
-}
-.layer-option b{
-display:block;
-font-size:19px;
-margin-bottom:6px
-}
+
 .map-advanced{
 position:relative;
 height:330px;
@@ -315,16 +285,7 @@ white-space:nowrap;
 z-index:2;
 pointer-events:none
 }
-.map-advanced.fallback-mode{
-background-image:
-linear-gradient(#294054 1px,transparent 1px),
-linear-gradient(90deg,#294054 1px,transparent 1px);
-background-size:24px 24px
-}
-.map-advanced.satellite-mode{
-background-color:#26382f;
-background-image:radial-gradient(ellipse at 30% 30%,#415744 0,transparent 45%),radial-gradient(ellipse at 72% 68%,#526346 0,transparent 40%),linear-gradient(135deg,#263a35,#47523a)
-}
+
 .map-advanced.simple-mode .map-caption{display:none}
 .map-advanced.simple-mode .map-point{
 width:45px;
@@ -812,7 +773,7 @@ body:has(#login:not(.hidden)) .app {
 
 <div id="adminAreas" class="hidden">
 <div class="card">
-<h2>Kurgusal demo alanı</h2>
+<h2>İdari alanlar</h2>
 <p class="notice">Yalnızca kurgusal ad ve koordinatlar kullanın. Bu prototipteki veriler bu tarayıcıda saklanır; kullanıcılar arasında ortak kullanım için merkezi bir backend gerekir.</p>
 <div class="admin-area-form">
 <input id="areaId" type="hidden">
@@ -829,16 +790,16 @@ body:has(#login:not(.hidden)) .app {
 </div>
 
 <div class="card">
-<h2>Demo kullanıcılarına alan atama</h2>
-<p class="muted">Kullanıcılar yalnızca atanmış oldukları alanı görür. Burada bu ayın aylık listesinde bulunan demo kullanıcıları gösterilir.</p>
+<h2>Personel için kışla / idari alan atama</h2>
+<p class="muted">Personel, yalnızca kendisine atanmış idari alanın kontrol listesini görür.</p>
 <div id="areaAssignments"></div>
 </div>
 
 <div class="card">
-<h2>Demo alanı kontrol noktaları</h2>
+<h2>Diğer demo alanı yönetimi</h2>
 <p id="editorAreaName" class="muted">Düzenlemek için önce bir demo alanı seçin.</p>
 <div id="pointEditor" class="hidden">
-<p class="map-notice">Haritaya dokunarak veya tıklayarak kurgusal kontrol noktası ekleyin. Noktayı sürükleyerek taşıyabilir, nokta listesinde düzenleyebilir veya silebilirsiniz.</p>
+<p class="map-notice">Sabit kışla kayıtlarında harita ve koordinat düzenlemesi kapalıdır.</p>
 <div class="map-advanced" id="adminMap">
 <div class="map-world" id="adminMapWorld"></div>
 </div>
@@ -915,9 +876,7 @@ let selectedAreaId="";
 let mapContextAreaId="";
 let dragState=null;
 let watchSites=data.watchSites;
-let watchPlacementMode=false;
 let editingWatchSiteId="";
-let watchDraft=null;
 
 function loadData(){
 try{
@@ -950,6 +909,24 @@ document.getElementById("globalMessage").textContent="Kaydetme başarısız. Tar
 return false;
 }
 }
+
+
+function ensureBarracksAreas(){
+const barracks=[
+{id:"barracks-ida",name:"İda Kışlası",description:"İdari kayıt alanı · Harita referansı: harita.png",adminOnly:true},
+{id:"barracks-dag",name:"Dağ Kışlası",description:"İdari kayıt alanı · Harita referansı: harita2.PNG",adminOnly:true},
+{id:"barracks-zirve",name:"Zirve Kışlası",description:"İdari kayıt alanı · Harita referansı: harita3.PNG",adminOnly:true}
+];
+let changed=false;
+for(const item of barracks){
+if(!data.areas.some(area=>area.id===item.id)){
+data.areas.push({...item,center:{lat:0,lng:0},zoom:12,checkpoints:[]});
+changed=true;
+}
+}
+if(changed)saveData();
+}
+ensureBarracksAreas();
 
 function norm(s){
 return String(s||"").trim().replace(/\s+/g," ").toLocaleLowerCase("tr-TR");
@@ -1291,29 +1268,6 @@ if(tab==="watchSites")renderWatchSiteSetup();
 if(tab==="incidents")renderAdminIncidents();
 }
 
-/* Statik harita altlığı ve harita katmanları */
-
-function setMapLayer(layer){
-["advancedMap","adminMap"].forEach(id=>{
-const map=document.getElementById(id);
-if(!map)return;
-
-map.classList.remove("fallback-mode","simple-mode","barracks-mode");
-
-if(layer==="command")map.classList.add("fallback-mode");
-if(layer==="simple")map.classList.add("simple-mode");
-if(layer==="barracks")map.classList.add("barracks-mode");
-});
-
-["Modern","Command","Simple","Barracks"].forEach(x=>{
-const btn=document.getElementById("layer"+x);
-if(btn)btn.classList.toggle("active",x.toLowerCase()===layer);
-});
-
-try{
-localStorage.setItem("devriye_map_layer",layer);
-}catch(e){}
-}
 
 function zoomMap(change){
 mapZoom=Math.max(2,Math.min(19,mapZoom+change));
@@ -1466,11 +1420,8 @@ if(!areaList)return;
 areaList.innerHTML=data.areas.length?data.areas.map(area=>`
 <div class="area-card">
 <strong>${esc(area.name)}</strong>
-<small class="muted">${esc(area.description||"Açıklama yok")} · ${area.checkpoints.length} kontrol noktası</small>
-<div class="area-actions">
-<button class="btn small secondary" onclick="editArea('${esc(area.id)}')">Düzenle / noktalar</button>
-<button class="btn small danger" onclick="deleteArea('${esc(area.id)}')">Sil</button>
-</div>
+<small class="muted">${esc(area.description||"Açıklama yok")}</small>
+${area.adminOnly?'<span class="pill">Sabit idari alan</span>':'<div class="area-actions"><button class="btn small secondary" onclick="editArea(\''+esc(area.id)+'\')">Düzenle / noktalar</button><button class="btn small danger" onclick="deleteArea(\''+esc(area.id)+'\')">Sil</button></div>'}
 </div>`).join(""):'<div class="empty">Henüz demo alanı yok.</div>';
 
 const people=[...new Map(data.roster.filter(item=>item.month===monthKey()).map(item=>[norm(item.name),item.name])).values()];
@@ -1623,53 +1574,6 @@ function watchIconLabel(type){
 return type==="dis-kusak"?"Dış Kuşak":"İç Kuşak";
 }
 
-function toggleWatchSitePlacement(){
-watchPlacementMode=!watchPlacementMode;
-const button=document.getElementById("watchSiteAddMode");
-button.textContent=watchPlacementMode?"Harita üzerinde noktayı seçin":"Haritada nöbet yeri seç";
-button.classList.toggle("danger",watchPlacementMode);
-if(watchPlacementMode){
-document.getElementById("pointEditor").scrollIntoView({behavior:"smooth",block:"nearest"});
-}
-}
-
-function createWatchSiteAt(latitude,longitude){
-    const name=document.getElementById("watchSiteName").value.trim();
-
-    if(!name){
-        document.getElementById("watchSiteName").setCustomValidity("Nöbet yeri adı gereklidir.");
-        document.getElementById("watchSiteName").reportValidity();
-        document.getElementById("watchSiteName").setCustomValidity("");
-        return;
-    }
-
-    const type=document.getElementById("watchSiteType").value;
-
-    const site={
-        id:uniqueId("watch"),
-        name:name,
-        type:type,
-        latitude:latitude,
-        longitude:longitude,
-        area_id:selectedAreaId||null,
-    };
-
-    data.watchSites.push(site);
-    watchSites=data.watchSites;
-
-    saveData();
-
-    document.getElementById("watchSiteName").value="";
-    watchPlacementMode=false;
-
-    const button=document.getElementById("watchSiteAddMode");
-    button.textContent="Haritada nöbet yeri seç";
-    button.classList.remove("danger");
-
-    loadWatchSites();
-
-    document.getElementById("globalMessage").textContent="Nöbet yeri kaydedildi.";
-}
 
 function updateWatchSite(id,changes){
     const site=data.watchSites.find(item=>item.id===id);
@@ -1749,48 +1653,6 @@ const items=areaId?data.watchSites.filter(site=>site.area_id===areaId):[];
 list.innerHTML=items.length?items.map((site,index)=>'<div class="watch-site-row"><div><strong>'+esc(site.name)+'</strong><small class="muted">'+watchIconLabel(site.type)+' · Sıra '+(index+1)+'</small></div><button class="btn small secondary" onclick="editWatchSite(\''+esc(site.id)+'\')">Düzenle</button><button class="btn small danger" onclick="deleteWatchSite(\''+esc(site.id)+'\')">Sil</button></div>').join(""):'<div class="empty">Seçilen alanda kayıt bulunmuyor.</div>';
 }
 
-function renderWatchSiteSetup(){
-const map=document.getElementById("watchSiteSetupMap");
-const world=document.getElementById("watchSiteSetupWorld");
-const list=document.getElementById("watchSiteSimpleList");
-if(!map||!world||!list)return;
-world.replaceChildren();
-watchSites.forEach(site=>{
-const marker=document.createElement("button");
-marker.type="button";
-marker.className="draft-watch-marker";
-marker.title=site.name;
-marker.style.left=((((Number(site.longitude)||-180)+180)/180)*50)+"%";
-marker.style.top=((85-(Number(site.latitude)||0))/85*100)+"%";
-const image=document.createElement("img");
-image.src=watchIcon(site.type);
-image.alt=watchIconLabel(site.type);
-marker.appendChild(image);
-world.appendChild(marker);
-});
-
-if(watchDraft){
-const draft=document.createElement("div");
-draft.className="draft-watch-marker";
-draft.style.left=watchDraft.x+"%";
-draft.style.top=watchDraft.y+"%";
-const image=document.createElement("img");
-image.src=watchIcon(watchDraft.type);
-image.alt=watchIconLabel(watchDraft.type);
-draft.appendChild(image);
-world.appendChild(draft);
-}
-list.innerHTML=watchSites.length?watchSites.map(site=>`
-<div class="watch-site-row">
-<img src="${watchIcon(site.type)}" alt="${watchIconLabel(site.type)}">
-<div><strong>${esc(site.name)}</strong><small class="muted">${watchIconLabel(site.type)}</small></div>
-<button class="btn small secondary" onclick="startMoveWatchSite('${esc(site.id)}')">Taşı</button>
-<button class="btn small danger" onclick="deleteWatchSite('${esc(site.id)}')">Sil</button>
-</div>`).join(""):'<div class="empty">Henüz nöbet yeri yok.</div>';
-setupWatchDraftDrag(map);
-}
-
-
 async function bootstrapServer(){
 try{
 await fetch("/api/bootstrap",{
@@ -1809,6 +1671,14 @@ records:data.records
 function renderAdminMap(){
 const area=data.areas.find(item=>item.id===selectedAreaId);
 if(!area)return;
+if(area.adminOnly){
+const editor=document.getElementById("pointEditor");
+if(editor)editor.classList.add("hidden");
+const title=document.getElementById("editorAreaName");
+if(title)title.textContent=area.name+" · idari alan; harita düzenlemesi kapalı.";
+renderMap(area,"adminMap","adminMapWorld",true);
+return;
+}
 if(mapContextAreaId!==area.id){
 mapContextAreaId=area.id;
 mapCenter={lat:area.center.lat,lng:area.center.lng};
@@ -1877,6 +1747,23 @@ if(message){message.textContent="Size atanmış demo alanı yok.";message.classL
 if(!isAdmin){
 document.getElementById("pointList").innerHTML='<div class="empty">Atanmış alanda kontrol noktası bulunmuyor.</div>';
 document.getElementById("zoomLabel").textContent="Seviye —";
+}
+return;
+}
+if(area.adminOnly){
+map.style.backgroundImage="none";
+map.style.backgroundColor="#172838";
+map.style.backgroundSize="auto";
+map.style.backgroundPosition="center";
+world.replaceChildren();
+world.style.transform="none";
+const message=document.getElementById(isAdmin?"adminMapMessage":"mapMessage");
+if(message){message.classList.remove("error");message.textContent="İdari alan görünümü. Tesis haritası, koordinat veya rota gösterimi kullanılmaz.";}
+if(isAdmin){
+const editor=document.getElementById("pointEditor");
+if(editor)editor.classList.add("hidden");
+const title=document.getElementById("editorAreaName");
+if(title)title.textContent=area.name+" · idari alan";
 }
 return;
 }
@@ -2036,17 +1923,6 @@ setTimeout(()=>{delete map.dataset.suppressClick;},0);
 map.addEventListener("pointercancel",()=>{dragState=null;});
 map.addEventListener("click",event=>{
 if(map.dataset.suppressClick||event.target.closest(".map-point"))return;
-if(isAdmin&&watchPlacementMode){
-const rect=map.getBoundingClientRect();
-const center=lonLatToWorld(mapCenter.lng,mapCenter.lat,mapZoom);
-const coordinate=worldToLonLat(
-center.x+event.clientX-rect.left-rect.width/2,
-center.y+event.clientY-rect.top-rect.height/2,
-mapZoom
-);
-createWatchSiteAt(coordinate.lat,coordinate.lng);
-return;
-}
 if(isAdmin)addCheckpointAt(event.clientX,event.clientY,map);
 });
 }
