@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101a25">
+<meta name="theme-color" content="#252623">
 <title>Devriye Kontrol Sistemi</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="1024x1024" href="./icon.png.PNG?v=3">
@@ -512,6 +512,81 @@ body:has(#login:not(.hidden)) .app {
     -webkit-backdrop-filter: blur(12px);
     border: 1px solid rgba(255,255,255,.18);
 }
+
+/* Reference-inspired accessible mobile visual layer */
+:root{
+ --bg:#eee9df;--panel:#fbf8f1;--panel2:#f1ece2;--line:#d9d1c3;
+ --text:#252522;--muted:#716d64;--red:#a9443e;--green:#526b58;--gold:#b58b43;
+}
+html{scroll-behavior:smooth;scroll-padding-top:18px}
+body{background:var(--bg);color:var(--text);padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+.app{max-width:760px;padding:18px 15px calc(92px + env(safe-area-inset-bottom))}
+header{margin:8px 0 22px}
+.brand{color:#252522;letter-spacing:1.2px}
+.brand small{color:#827a6c;letter-spacing:1.7px}
+.tag{color:#8b682d;border-color:#c9b17e;background:#f7f0e2}
+h1,h2{color:#262622}
+p{color:var(--muted)}
+.card,.role{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 8px 24px rgba(49,42,29,.07)}
+.card{padding:18px;margin:14px 0}
+.role{color:var(--text);min-height:124px;box-shadow:0 5px 16px rgba(49,42,29,.05)}
+.role span{color:var(--muted)}
+.role-icon{color:var(--gold)}
+input,select,textarea{background:#fffdf8;color:var(--text);border:1px solid #d8d0c2;border-radius:13px;min-height:46px}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(181,139,67,.16)}
+label{color:#6f685c;font-weight:600}
+.btn{background:#292a28;color:#fff;border-radius:14px;min-height:46px;box-shadow:0 4px 10px rgba(28,28,25,.08)}
+.btn.primary{background:linear-gradient(135deg,#c8a45e,#a77c36);color:#211b10}
+.btn.secondary{background:#e7e0d4;color:#35332e;border:1px solid #d7cdbd}
+.btn.danger{background:#8e403b;color:#fff}
+.stats{gap:10px}
+.stat{background:#292a28;color:#fff;border:1px solid #3a3934;border-radius:16px;padding:15px 8px;box-shadow:0 5px 14px rgba(28,28,25,.08)}
+.stat strong{color:#d5b36e}
+.stat span{color:#e0d9cb}
+.pill{background:#e9e1d2;color:#655334}
+.pill.green{background:#e0eadf;color:#35583c}
+.pill.red{background:#f2dfdc;color:#8c3732}
+.notice{background:#f7efdf;color:#69552f;border-color:#dfc994;border-radius:14px}
+.item{border-color:var(--line)}
+.point-row{background:#f1ece2;color:#393831;border:1px solid #e0d8ca;border-radius:12px;padding:13px;min-height:46px}
+.point-row.done{color:#42654a;background:#e8eee5}
+.point-row.current{border:1px solid var(--gold);color:#725522;background:#f8f0df}
+.nav{gap:7px}
+.nav button{background:#f6f2e9;color:#4b473e;border:1px solid var(--line);border-radius:12px;min-height:44px}
+.nav button.active{border-color:var(--gold);color:#7b5b24;background:#f2e8d4}
+.tour-panel,.incident-card,.area-card{background:#f4efe6;border:1px solid var(--line);border-radius:16px}
+.tour-progress{background:#ded7ca}
+.tour-progress i{background:var(--gold)}
+.map-advanced{display:none!important}
+.map-controls,.map-legend,.map-status{display:none!important}
+#userPanel .card:has(#advancedMap) h2{margin-bottom:4px}
+#userPanel .card:has(#advancedMap) .topline span{display:none}
+body:has(#login:not(.hidden)){background:var(--bg)}
+body:has(#login:not(.hidden)) .app{background:transparent}
+#login .role,#login .card{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid var(--line)}
+#login .role{box-shadow:0 8px 24px rgba(49,42,29,.07)}
+.bottom-nav{display:none}
+#userBottomNav{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:0;width:min(760px,100%);display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:9px 12px calc(9px + env(safe-area-inset-bottom));background:rgba(37,38,35,.97);border-top:1px solid rgba(255,255,255,.12);box-shadow:0 -8px 24px rgba(25,24,20,.16);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#userBottomNav button{border:0;background:transparent;color:#d6d0c4;border-radius:12px;min-height:52px;font-size:10px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+#userBottomNav button span{font-size:20px;line-height:1;color:#d3b16b}
+#userBottomNav button.active{background:#3b3a34;color:#fff}
+#userBottomNav button.active span{color:#e1c27f}
+#userPanel:not(.hidden)~#userBottomNav{display:grid}
+#globalMessage{color:#716d64}
+footer{padding-bottom:10px}
+@media(prefers-color-scheme:dark){
+ body{color-scheme:light}
+}
+@media(max-width:420px){
+ .app{padding:12px 12px calc(90px + env(safe-area-inset-bottom))}
+ .card{padding:15px}
+ .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .stat strong{font-size:20px}
+ .point-list{grid-template-columns:1fr}
+ #userBottomNav button{min-height:54px}
+}
+@media(min-width:600px){#userBottomNav{border-radius:18px 18px 0 0}}
+
 </style>
 </head>
 
@@ -587,8 +662,8 @@ body:has(#login:not(.hidden)) .app {
 
 <div class="card">
 <div class="topline">
-<h2>Harita ve kontrol görünümü</h2>
-<span class="pill">Katmanlı harita</span>
+<h2>Kontrol listesi</h2>
+<span class="pill">Sıralı liste</span>
 </div>
 <p id="userAreaDescription" class="muted"></p>
 
@@ -635,6 +710,11 @@ body:has(#login:not(.hidden)) .app {
 <div class="card">
 <h2>Gönderilen olay bildirimleri</h2>
 <div id="myIncidents"></div>
+<div class="bottom-nav" id="userBottomNav" aria-label="Alt menü">
+  <button class="active" onclick="userNavTo('home',this)"><span>⌂</span>Ana Sayfa</button>
+  <button onclick="userNavTo('points',this)"><span>◎</span>Noktalar</button>
+  <button onclick="userNavTo('list',this)"><span>▤</span>Liste</button>
+  <button onclick="userNavTo('profile',this)"><span>♙</span>Profil</button>
 </div>
 
 </section>
@@ -658,6 +738,7 @@ body:has(#login:not(.hidden)) .app {
 <button class="active" onclick="adminTab('overview',this)">Genel görünüm</button>
 <button onclick="adminTab('roster',this)">Aylık liste</button>
 <button onclick="adminTab('records',this)">Devriye kayıtları</button>
+<button onclick="adminTab('reports',this)">Raporlar</button>
 <button onclick="adminTab('areas',this)">Kışla / idari alanlar</button>
 <button onclick="adminTab('incidents',this)">Olay Kontrol</button>
 </div>
@@ -710,6 +791,22 @@ body:has(#login:not(.hidden)) .app {
 <div class="card">
 <h2>Tüm devriye kayıtları</h2>
 <div id="allRecords"></div>
+</div>
+</div>
+
+<div id="adminReports" class="hidden">
+<div class="card">
+<h2>Özet raporlar</h2>
+<p class="muted">Raporlar yalnızca bu tarayıcıdaki demo liste ve kayıtlarından oluşturulur. Personel adı ve konum bilgisi dışa aktarılmaz.</p>
+<div class="field"><label for="reportDate">Günlük rapor tarihi</label><input id="reportDate" type="date"></div>
+<button class="btn secondary" onclick="renderReports('day')">Günlük özeti göster</button>
+<button class="btn primary" onclick="exportReport('day')">Günlük CSV indir</button>
+<hr>
+<div class="field"><label for="reportMonth">Aylık rapor dönemi</label><input id="reportMonth" type="month"></div>
+<button class="btn secondary" onclick="renderReports('month')">Aylık özeti göster</button>
+<button class="btn primary" onclick="exportReport('month')">Aylık CSV indir</button>
+<div id="reportSummary" class="notice" aria-live="polite">Rapor dönemi seçin.</div>
+<p class="muted">Planlanan görev saatleri mevcut veri modelinde tutulmadığından gecikme ve kaçırılan görev sayıları hesaplanamaz.</p>
 </div>
 </div>
 
@@ -1141,6 +1238,13 @@ document.getElementById("myHistory").innerHTML=mine.length
 renderMyIncidents();
 }
 
+function userNavTo(section,button){
+  const targets={home:"welcomeName",points:"pointList",list:"myHistory",profile:"welcomeName"};
+  const target=document.getElementById(targets[section]||"welcomeName");
+  if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
+  document.querySelectorAll("#userBottomNav button").forEach(item=>item.classList.toggle("active",item===button));
+}
+
 function getAssignedArea(name){
 const id=data.userBarracks[norm(name)];
 return data.areas.find(area=>area.id===id&&area.adminOnly)||null;
@@ -1231,12 +1335,13 @@ renderAreaManagement();
 }
 
 function adminTab(tab,btn){
-["adminOverview","adminRoster","adminRecords","adminAreas","adminIncidents"].forEach(id=>document.getElementById(id)?.classList.add("hidden"));
+["adminOverview","adminRoster","adminRecords","adminReports","adminAreas","adminIncidents"].forEach(id=>document.getElementById(id)?.classList.add("hidden"));
 
 const tabIds={
 overview:"adminOverview",
 roster:"adminRoster",
 records:"adminRecords",
+reports:"adminReports",
 areas:"adminAreas",
 incidents:"adminIncidents"
 };
@@ -1251,6 +1356,37 @@ loadWatchSites();
 if(tab==="incidents")renderAdminIncidents();
 }
 
+
+function reportRows(period){
+  const value=period==="day"?document.getElementById("reportDate").value:document.getElementById("reportMonth").value;
+  if(!value)return null;
+  const roster=data.roster.filter(item=>period==="day"?item.date===value:item.month===value);
+  const records=data.records.filter(item=>period==="day"?item.date===value:String(item.date||"").startsWith(value));
+  const completed=records.filter(item=>item.status==="Tamamlandı").length;
+  return {period:period==="day"?"Günlük":"Aylık",value,roster:roster.length,records:records.length,completed,pending:records.length-completed};
+}
+function renderReports(period){
+  const result=reportRows(period);
+  const target=document.getElementById("reportSummary");
+  if(!result){target.textContent="Lütfen rapor dönemi seçin.";return;}
+  target.textContent=result.value+" · Listelenen görev kaydı: "+result.roster+" · Kayıt sayısı: "+result.records+" · Tamamlanan: "+result.completed+" · Tamamlanmayan: "+result.pending;
+}
+function exportReport(period){
+  const result=reportRows(period);
+  if(!result){document.getElementById("reportSummary").textContent="Önce rapor dönemi seçin.";return;}
+  const rows=[["Rapor türü","Dönem","Listelenen görev kaydı","Kayıt sayısı","Tamamlanan","Tamamlanmayan"],[result.period,result.value,result.roster,result.records,result.completed,result.pending]];
+  const csv=String.fromCharCode(65279)+rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(";")).join(String.fromCharCode(13,10));
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download="devriye-"+period+"-ozet-"+result.value+".csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  renderReports(period);
+}
 
 function zoomMap(change){
 mapZoom=Math.max(2,Math.min(19,mapZoom+change));
