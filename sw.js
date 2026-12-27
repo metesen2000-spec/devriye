@@ -1,5 +1,5 @@
-const CACHE_NAME = "devriye-demo-v4";
-const FILES = ["./","./index.html","./patrols.js","./management.js","./manifest.webmanifest","./icon.svg","./icon.png.PNG","./harita.png","./harita2.PNG","./harita3.PNG"];
+const CACHE_NAME = "devriye-demo-v5";
+const FILES = ["./","./index.html","./patrols.js","./management.js","./manifest.webmanifest","./icon.svg","./Arkaplan.PNG","./icon.png.PNG","./harita.png","./harita2.PNG","./harita3.PNG"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(FILES)));
   self.skipWaiting();
