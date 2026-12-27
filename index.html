@@ -964,7 +964,7 @@ let mapFilter="all";
 let selectedAreaId="";
 let mapContextAreaId="";
 let dragState=null;
-let watchSites=[];
+let watchSites=data.watchSites;
 let watchPlacementMode=false;
 let editingWatchSiteId="";
 let watchDraft=null;
@@ -973,16 +973,20 @@ function loadData(){
 try{
 const saved=JSON.parse(localStorage.getItem(STORE))||{};
 return {
-roster:Array.isArray(saved.roster)?saved.roster:[],
-records:Array.isArray(saved.records)?saved.records:[],
-areas:Array.isArray(saved.areas)?saved.areas:[JSON.parse(JSON.stringify(DEFAULT_AREA))],
-assignments:saved.assignments&&typeof saved.assignments==="object"?saved.assignments:{}
+    roster:Array.isArray(saved.roster)?saved.roster:[],
+    records:Array.isArray(saved.records)?saved.records:[],
+    areas:Array.isArray(saved.areas)?saved.areas:[JSON.parse(JSON.stringify(DEFAULT_AREA))],
+    assignments:saved.assignments&&typeof saved.assignments==="object"?saved.assignments:{},
+    watchSites:Array.isArray(saved.watchSites)?saved.watchSites:[]
 };
 }catch(e){
-return {roster:[],records:[],areas:[JSON.parse(JSON.stringify(DEFAULT_AREA))],assignments:{}};
-}
-}
-
+return {
+    roster:[],
+    records:[],
+    areas:[JSON.parse(JSON.stringify(DEFAULT_AREA))],
+    assignments:{},
+    watchSites:[]
+};
 function saveData(){
 try{
 localStorage.setItem(STORE,JSON.stringify(data));
@@ -1684,15 +1688,11 @@ document.getElementById("globalMessage").textContent="Olay durumu güncellendi."
 }catch(error){document.getElementById("globalMessage").textContent=error.message;}
 }
 
-async function loadWatchSites(){
-try{
-const response=await fetch("/api/watch-sites",{cache:"no-store"});
-if(!response.ok)return;
-const result=await response.json();
-watchSites=Array.isArray(result.sites)?result.sites:[];
-renderWatchSiteList();
-renderVisibleMaps();
-}catch(e){}
+function loadWatchSites(){
+    watchSites=Array.isArray(data.watchSites)?data.watchSites:[];
+    renderWatchSiteList();
+    renderVisibleMaps();
+    renderWatchSiteSetup();
 }
 
 function watchIcon(type){
@@ -1713,47 +1713,68 @@ document.getElementById("pointEditor").scrollIntoView({behavior:"smooth",block:"
 }
 }
 
-async function createWatchSiteAt(latitude,longitude){
-const name=document.getElementById("watchSiteName").value.trim();
-if(!name){
-document.getElementById("watchSiteName").setCustomValidity("Nöbet yeri adı gereklidir.");
-document.getElementById("watchSiteName").reportValidity();
-document.getElementById("watchSiteName").setCustomValidity("");
-return;
-}
-const type=document.getElementById("watchSiteType").value;
-try{
-const response=await fetch("/api/watch-sites",{
-method:"POST",
-headers:{ "Content-Type":"application/json"},
-body:JSON.stringify({name,type,latitude,longitude,area_id:selectedAreaId||null})
-});
-if(!response.ok){const result=await response.json();throw new Error(result.error||"Nöbet yeri eklenemedi.");}
-document.getElementById("watchSiteName").value="";
-watchPlacementMode=false;
-const button=document.getElementById("watchSiteAddMode");
-button.textContent="Haritada nöbet yeri seç";
-button.classList.remove("danger");
-await loadWatchSites();
-document.getElementById("globalMessage").textContent="Nöbet yeri kaydedildi.";
-}catch(error){
-document.getElementById("globalMessage").textContent=error.message;
-}
+function createWatchSiteAt(latitude,longitude){
+    const name=document.getElementById("watchSiteName").value.trim();
+
+    if(!name){
+        document.getElementById("watchSiteName").setCustomValidity("Nöbet yeri adı gereklidir.");
+        document.getElementById("watchSiteName").reportValidity();
+        document.getElementById("watchSiteName").setCustomValidity("");
+        return;
+    }
+
+    const type=document.getElementById("watchSiteType").value;
+
+    const site={
+        id:uniqueId("watch"),
+        name:name,
+        type:type,
+        latitude:latitude,
+        longitude:longitude,
+        area_id:selectedAreaId||null,
+        qr_token:uniqueId("qr")
+    };
+
+    data.watchSites.push(site);
+    watchSites=data.watchSites;
+
+    saveData();
+
+    document.getElementById("watchSiteName").value="";
+    watchPlacementMode=false;
+
+    const button=document.getElementById("watchSiteAddMode");
+    button.textContent="Haritada nöbet yeri seç";
+    button.classList.remove("danger");
+
+    loadWatchSites();
+
+    document.getElementById("globalMessage").textContent="Nöbet yeri kaydedildi.";
 }
 
-async function updateWatchSite(id,changes){
-try{
-const response=await fetch("/api/watch-sites/"+encodeURIComponent(id),{
-method:"PUT",
-headers:{ "Content-Type":"application/json"},
-body:JSON.stringify(changes)
-});
-if(!response.ok){const result=await response.json();throw new Error(result.error||"Nöbet yeri güncellenemedi.");}
-await loadWatchSites();
-document.getElementById("globalMessage").textContent="Nöbet yeri güncellendi.";
-}catch(error){
-document.getElementById("globalMessage").textContent=error.message;
+function updateWatchSite(id,changes){
+    const site=data.watchSites.find(item=>item.id===id);
+    if(!site)return;
+
+    Object.assign(site,changes);
+    watchSites=data.watchSites;
+
+    saveData();
+    loadWatchSites();
+
+    document.getElementById("globalMessage").textContent="Nöbet yeri güncellendi.";
 }
+
+function deleteWatchSite(id){
+    if(!confirm("Bu nöbet yerini silmek istiyor musunuz?"))return;
+
+    data.watchSites=data.watchSites.filter(item=>item.id!==id);
+    watchSites=data.watchSites;
+
+    saveData();
+    loadWatchSites();
+
+    document.getElementById("globalMessage").textContent="Nöbet yeri silindi.";
 }
 
 async function deleteWatchSite(id){
@@ -1814,35 +1835,44 @@ document.getElementById("watchSiteDraftStatus").textContent="Harita hazır";
 renderWatchSiteSetup();
 }
 
-async function saveWatchDraft(){
-if(!watchDraft)return;
-if(editingWatchSiteId){
-const latitude=watchDraft.y*85/100;
-const longitude=watchDraft.x*180/100-180;
-await updateWatchSite(editingWatchSiteId,{latitude,longitude,type:watchDraft.type});
-cancelWatchDraft();
-await loadWatchSites();
-renderWatchSiteSetup();
-return;
-}
-const sameType=watchSites.filter(site=>site.type===watchDraft.type);
-const name=(watchDraft.type==="dis-kusak"?"Dış":"İç")+" Kuşak "+(sameType.length+1);
-const latitude=watchDraft.y*85/100;
-const longitude=watchDraft.x*180/100-180;
-try{
-const response=await fetch("/api/watch-sites",{
-method:"POST",
-headers:{ "Content-Type":"application/json"},
-body:JSON.stringify({name,type:watchDraft.type,latitude,longitude,area_id:null})
-});
-if(!response.ok){const result=await response.json();throw new Error(result.error||"Nöbet yeri kaydedilemedi.");}
-cancelWatchDraft();
-await loadWatchSites();
-renderWatchSiteSetup();
-document.getElementById("globalMessage").textContent=name+" kaydedildi.";
-}catch(error){
-document.getElementById("globalMessage").textContent=error.message;
-}
+function saveWatchDraft(){
+    if(!watchDraft)return;
+
+    const latitude=watchDraft.y*85/100;
+    const longitude=watchDraft.x*180/100-180;
+
+    if(editingWatchSiteId){
+        updateWatchSite(editingWatchSiteId,{
+            latitude:latitude,
+            longitude:longitude,
+            type:watchDraft.type
+        });
+
+        cancelWatchDraft();
+        return;
+    }
+
+    const sameType=watchSites.filter(site=>site.type===watchDraft.type);
+    const name=(watchDraft.type==="dis-kusak"?"Dış":"İç")+" Kuşak "+(sameType.length+1);
+
+    const site={
+        id:uniqueId("watch"),
+        name:name,
+        type:watchDraft.type,
+        latitude:latitude,
+        longitude:longitude,
+        area_id:null,
+        qr_token:uniqueId("qr")
+    };
+
+    data.watchSites.push(site);
+    watchSites=data.watchSites;
+
+    saveData();
+    cancelWatchDraft();
+    loadWatchSites();
+
+    document.getElementById("globalMessage").textContent=name+" kaydedildi.";
 }
 
 function renderWatchSiteSetup(){
@@ -1964,55 +1994,82 @@ return `<div class="item">
 </div>`;
 }
 
+async 
 async function renderServerVerifications(){
-const target=document.getElementById("myVerifications");
-if(!target)return;
-try{
-const response=await fetch("/api/verifications",{cache:"no-store"});
-if(!response.ok){target.innerHTML='<div class="empty">Doğrulama kayıtları alınamadı.</div>';return;}
-const result=await response.json();
-target.innerHTML=result.verifications.length
-?result.verifications.map(verificationHTML).join("")
-:'<div class="empty">Henüz doğrulama kaydı bulunmuyor.</div>';
-}catch(e){
-target.innerHTML='<div class="empty">Sunucu bağlantısı kurulamadı.</div>';
+    const target=document.getElementById("myVerifications");
+    if(!target)return;
+
+    try{
+        const response=await fetch("/api/verifications",{cache:"no-store"});
+
+        if(!response.ok){
+            target.innerHTML='<div class="empty">Doğrulama kayıtları alınamadı.</div>';
+            return;
+        }
+
+        const result=await response.json();
+
+        target.innerHTML=result.verifications.length
+            ?result.verifications.map(verificationHTML).join("")
+            :'<div class="empty">Henüz doğrulama kaydı bulunmuyor.</div>';
+
+    }catch(e){
+        target.innerHTML='<div class="empty">Sunucu bağlantısı kurulamadı.</div>';
+    }
 }
 
 async function verifyCurrentQr(){
-const input=document.getElementById("verificationToken");
-const raw=input.value.trim();
-let token="";
-try{
-const url=new URL(raw);
-token=url.searchParams.get("token")||raw;
-}catch(e){
-token=raw;
-}
-if(!token){
-document.getElementById("globalMessage").textContent="QR tokeni veya doğrulama bağlantısı gereklidir.";
-return;
-}
-try{
-let idempotencyKey=sessionStorage.getItem("qr_"+token);
-if(!idempotencyKey){
-idempotencyKey=crypto.randomUUID();
-sessionStorage.setItem("qr_"+token,idempotencyKey);
-}
-const response=await fetch("/api/verifications",{
-method:"POST",
-headers:{ "Content-Type":"application/json"},
-body:JSON.stringify({
-token,
-idempotency_key:idempotencyKey
-})
-});
-const result=await response.json();
-document.getElementById("globalMessage").textContent=result.duplicate?"Bu doğrulama zaten kaydedilmiş.":(result.ok?"Doğrulama kaydedildi.":(result.error||"Doğrulama başarısız."));
-if(response.ok)await renderServerVerifications();
-}catch(e){
-document.getElementById("globalMessage").textContent="Sunucu bağlantısı kurulamadı.";
-}
-}
+    const input=document.getElementById("verificationToken");
+    const raw=input.value.trim();
+    let token="";
+
+    try{
+        const url=new URL(raw);
+        token=url.searchParams.get("token")||raw;
+    }catch(e){
+        token=raw;
+    }
+
+    if(!token){
+        document.getElementById("globalMessage").textContent=
+            "QR tokeni veya doğrulama bağlantısı gereklidir.";
+        return;
+    }
+
+    try{
+        let idempotencyKey=sessionStorage.getItem("qr_"+token);
+
+        if(!idempotencyKey){
+            idempotencyKey=crypto.randomUUID();
+            sessionStorage.setItem("qr_"+token,idempotencyKey);
+        }
+
+        const response=await fetch("/api/verifications",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({
+                token,
+                idempotency_key:idempotencyKey
+            })
+        });
+
+        const result=await response.json();
+
+        document.getElementById("globalMessage").textContent=
+            result.duplicate
+                ?"Bu doğrulama zaten kaydedilmiş."
+                :(result.ok
+                    ?"Doğrulama kaydedildi."
+                    :(result.error||"Doğrulama başarısız."));
+
+        if(response.ok){
+            await renderServerVerifications();
+        }
+
+    }catch(e){
+        document.getElementById("globalMessage").textContent=
+            "Sunucu bağlantısı kurulamadı.";
+    }
 }
 
 async function renderAdminVerification(){
