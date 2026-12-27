@@ -1,4 +1,4 @@
-const CACHE_NAME = "devriye-v7";
+const CACHE_NAME = "devriye-v8";
 const FILES = [
   "./",
   "./index.html",
