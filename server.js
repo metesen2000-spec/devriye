@@ -494,7 +494,6 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith("/api/")) return await handleApi(req, res, url);
 
     let relative = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname.slice(1));
-    if (url.pathname === "/verify.html" || url.pathname === "/verify") relative = "verify.html";
     const file = safeFile(relative);
     if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
