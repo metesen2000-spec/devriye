@@ -1,4 +1,4 @@
-const CACHE_NAME = "devriye-v8";
+const CACHE_NAME = "devriye-v9";
 const FILES = [
   "./",
   "./index.html",
@@ -12,7 +12,9 @@ const APP_URLS = new Set(FILES.map(file => new URL(file, self.location.href).hre
 
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(FILES))
+    caches.open(CACHE_NAME).then(async cache => {
+      await Promise.allSettled(FILES.map(file => cache.add(file)));
+    })
   );
   self.skipWaiting();
 });
@@ -34,17 +36,33 @@ self.addEventListener("fetch", event => {
   const requestUrl = new URL(event.request.url);
   if (requestUrl.origin !== self.location.origin || !APP_URLS.has(requestUrl.href)) return;
 
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      if (cached) return cached;
+  const isDocument = event.request.mode === "navigate" ||
+    requestUrl.pathname.endsWith("/index.html") ||
+    requestUrl.pathname.endsWith("/devriye/");
 
-      return fetch(event.request).then(response => {
+  event.respondWith((async () => {
+    if (isDocument) {
+      try {
+        const response = await fetch(event.request, { cache: "no-store" });
         if (response.ok) {
           const copy = response.clone();
           event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)));
         }
         return response;
-      });
-    })
-  );
+      } catch (error) {
+        return (await caches.match(event.request)) ||
+          (await caches.match("./index.html"));
+      }
+    }
+
+    const cached = await caches.match(event.request);
+    if (cached) return cached;
+
+    const response = await fetch(event.request);
+    if (response.ok) {
+      const copy = response.clone();
+      event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)));
+    }
+    return response;
+  })());
 });
