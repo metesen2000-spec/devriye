@@ -7,7 +7,6 @@ const FILES = [
   "./harita.png",
   "./İçkuşak.png",
   "./Dışkuşak.png",
-  "./verify.html"
 ];
 const APP_URLS = new Set(FILES.map(file => new URL(file, self.location.href).href));
 
