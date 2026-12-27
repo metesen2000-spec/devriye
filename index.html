@@ -420,7 +420,6 @@ object-fit:contain
 @media(max-width:420px){
 .app{padding:12px 10px 32px}
 .card{padding:13px}
-.layer-options{grid-template-columns:1fr 1fr}
 .admin-area-grid{grid-template-columns:1fr}
 .assignment-row{grid-template-columns:1fr 1fr}
 .assignment-row .btn{grid-column:1/-1}
@@ -432,38 +431,6 @@ object-fit:contain
 .watch-site-row .btn{width:100%}
 .map-controls button{padding:9px 11px}
 }
-.admin-watch-map{
-height:min(58vh,520px)!important;
-background:#101e2c url("./harita.PNG") center / cover no-repeat
-}
-.watch-add-panel{position:relative;margin:12px 0}
-.watch-add-actions{
-display:grid;
-grid-template-columns:1fr 1fr;
-gap:8px;
-max-height:0;
-overflow:hidden;
-transition:max-height .2s ease
-}
-.watch-add-actions.open{max-height:130px}
-.watch-add-actions button{
-min-height:54px;
-background:var(--panel2);
-border:1px solid var(--line);
-border-radius:11px;
-color:var(--text)
-}
-.watch-add-actions button img{width:28px;height:28px;object-fit:contain;vertical-align:middle;margin-right:6px}
-.draft-watch-marker{
-position:absolute;
-width:48px;
-height:48px;
-transform:translate(-50%,-50%);
-pointer-events:auto;
-touch-action:none;
-z-index:5
-}
-.draft-watch-marker img{width:100%;height:100%;object-fit:contain}
 .tour-panel{
 border:1px solid var(--line);
 border-radius:13px;
@@ -1831,7 +1798,7 @@ if(!isAdmin)applyMapFilter();
 
 function addCheckpointAt(clientX,clientY,map){
 const area=data.areas.find(item=>item.id===selectedAreaId);
-if(!area)return;
+if(!area||area.adminOnly)return;
 const rect=map.getBoundingClientRect();
 const center=lonLatToWorld(mapCenter.lng,mapCenter.lat,mapZoom);
 const coordinate=worldToLonLat(
