@@ -133,7 +133,7 @@
     const x=inspections().find(i=>i.id===id);if(!x)return;
     show("Denetim ayrıntısı",`<p><b>${esc(x.title)}</b><br>${esc(x.inspector)} · ${esc(x.date)}</p>
       ${x.items.map(i=>`<div class="tour-check"><input type="checkbox" ${i.done?"checked":""} ${x.status==="Tamamlandı"?"disabled":""} onchange="toggleInspectionItem('${x.id}','${i.id}',this.checked)"><label>${esc(i.text)}</label></div>`).join("")}
-      ${x.status==="Tamamlandı"?'<div class="notice">Denetim tamamlandı.</div>':'<button class="btn gold" onclick="completeInspection('${x.id}')">Denetimi tamamla</button>'}`);
+      ${x.status==="Tamamlandı"?'<div class="notice">Denetim tamamlandı.</div>':'<button class="btn gold" onclick="completeInspection(&quot;'+x.id+'&quot;)">Denetimi tamamla</button>'}`);
   };
   window.toggleInspectionItem=async(id,itemId,checked)=>{
     const x=inspections().find(i=>i.id===id);if(!x||x.status==="Tamamlandı")return;
