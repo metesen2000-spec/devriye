@@ -1040,7 +1040,6 @@ return;
 }
 currentUser=result.name;
 openPanel("user");
-await renderServerVerifications();
 }catch(e){
 if(!allowed){msg.textContent="Bu isim mevcut ayın personel listesinde bulunamadı. Giriş reddedildi.";return;}
 currentUser=data.roster.find(x=>norm(x.name)===norm(name)&&x.month===monthKey()).name;
