@@ -1,0 +1,19 @@
+{
+  "name": "Devriye Kontrol Sistemi",
+  "short_name": "Devriye",
+  "description": "Devriye Kontrol Sistemi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101a22",
+  "theme_color": "#101a22",
+  "icons": [
+    {
+      "src": "./icon.png.PNG",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
