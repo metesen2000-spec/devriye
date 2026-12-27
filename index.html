@@ -16,7 +16,7 @@
     .screen {
       min-height: 100svh; min-height: 100dvh; position: relative; isolation: isolate;
       display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom));
-      background-image: linear-gradient(180deg, rgba(5,13,19,.25), rgba(5,13,19,.42) 48%, rgba(5,13,19,.62)), url("./Arkaplan.PNG");
+      background-image: linear-gradient(180deg, rgba(5,13,19,.25), rgba(5,13,19,.42) 48%, rgba(5,13,19,.62)), url("./Arkaplan.PNG?v=20261228");
       background-position: center; background-size: cover; background-repeat: no-repeat;
     }
     .screen::after { content:""; position:absolute; inset:0; z-index:-1; background: radial-gradient(ellipse at center, transparent 15%, rgba(0,0,0,.24) 100%); pointer-events:none; }
@@ -49,12 +49,12 @@
 <body>
   <main class="screen" id="home">
     <a class="admin-entry" href="#admin" id="adminEntry" aria-label="Admin paneline giriş">
-      <img src="./Admin.PNG" alt="" onerror="this.style.display='none'">
+      <img src="./Admin.PNG?v=20261228" alt="" onerror="this.style.display='none'">
       <span>ADMIN</span>
     </a>
     <section class="main-action" id="mainAction">
       <button type="button" id="startPatrol" aria-label="Devriye başlat ve kullanıcı paneline gir">
-        <img src="./Devriyetuşu.PNG" alt="Devriye başlat" onerror="this.style.display='none'">
+        <img src="./Devriyetuşu.PNG?v=20261228" alt="Devriye başlat" onerror="this.style.display='none'">
       </button>
       <h1>Devriye Kontrol Sistemi</h1>
       <p>Devriye başlatmak için butona dokunun</p>
