@@ -47,12 +47,12 @@
     const input=document.getElementById("gateUser");
     const name=(input.value||"").trim();
     if(!name){input.focus();return}
-    const profile={...(window.cache?.settings||{}),id:"profile",profileName:name};
+    const profile={...(cache?.settings||{}),id:"profile",profileName:name};
     if(typeof window.put==="function"){
-      window.put("settings",profile).then(()=>{
-        if(window.cache) window.cache.settings=profile;
+      put("settings",profile).then(()=>{
+        if(cache) cache.settings=profile;
         showApp();
-        if(typeof window.msg==="function")window.msg("Kullanıcı oturumu açıldı.");
+        if(typeof window.msg==="function")msg("Kullanıcı oturumu açıldı.");
       }).catch(()=>{showApp()});
     }else showApp();
   }
@@ -112,12 +112,12 @@
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const uid=()=> "tour-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
-  const rows=()=>window.cache||{};
+  const rows=()=>cache||{};
   const currentUser=()=>rows().settings?.profileName||"Demo Kullanıcı";
   const templates=()=>Array.isArray(rows().patrolTemplates)?rows().patrolTemplates:[];
   const runs=()=>Array.isArray(rows().patrolRuns)?rows().patrolRuns:[];
-  const save=(store,obj)=>window.put(store,obj);
-  const modal=(title,html)=>window.openModal(title,html);
+  const save=(store,obj)=>put(store,obj);
+  const modal=(title,html)=>openModal(title,html);
 
   function renderPatrols(){
     if(!$("tourTemplates"))return;
@@ -163,15 +163,15 @@
   window.saveTourTemplate=async id=>{
     const name=$("tourName").value.trim(),description=$("tourDescription").value.trim();
     const items=$("tourItems").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,40);
-    if(!name||!items.length){window.msg("Tur adı ve en az bir kontrol maddesi zorunludur.");return}
+    if(!name||!items.length){msg("Tur adı ve en az bir kontrol maddesi zorunludur.");return}
     const old=templates().find(x=>x.id===id)||{};
     const itemRows=items.map((text,i)=>({id:old.items?.find(x=>x.text===text)?.id||uid(),text}));
     await save("patrolTemplates",{...old,id:id||uid(),name,description,items:itemRows,updatedAt:new Date().toISOString()});
-    window.closeModal();await window.refresh();window.msg("Tur şablonu kaydedildi.");
+    closeModal();await window.refresh();msg("Tur şablonu kaydedildi.");
   };
   window.deleteTourTemplate=async id=>{
     const t=templates().find(x=>x.id===id);if(!t||!confirm('"'+t.name+'" şablonu silinsin mi? Eski tur kayıtları korunur.'))return;
-    await window.del("patrolTemplates",id);await window.refresh();window.msg("Tur şablonu silindi.");
+    await del("patrolTemplates",id);await window.refresh();msg("Tur şablonu silindi.");
   };
   window.startTour=id=>{
     const t=templates().find(x=>x.id===id);if(!t)return;
@@ -182,9 +182,9 @@
   };
   window.confirmStartTour=async id=>{
     const t=templates().find(x=>x.id===id),operator=$("tourOperator").value.trim();
-    if(!t||!operator){window.msg("Görevli kullanıcı adı zorunludur.");return}
+    if(!t||!operator){msg("Görevli kullanıcı adı zorunludur.");return}
     const run={id:uid(),templateId:t.id,name:t.name,operator,description:t.description||"",startedAt:new Date().toISOString(),endedAt:null,status:"Devam ediyor",startNote:$("tourStartNote").value.trim(),endNote:"",items:t.items.map(x=>({id:uid(),text:x.text,done:false,doneAt:null,note:""}))};
-    await save("patrolRuns",run);window.closeModal();await window.refresh();window.msg("Tur başlatıldı. Kontrolleri elle kaydedebilirsiniz.");
+    await save("patrolRuns",run);closeModal();await window.refresh();msg("Tur başlatıldı. Kontrolleri elle kaydedebilirsiniz.");
   };
   window.openTourRun=id=>{
     const r=runs().find(x=>x.id===id);if(!r)return;
@@ -203,13 +203,13 @@
     const r=runs().find(x=>x.id===runId);if(!r||r.status!=="Devam ediyor")return;
     const item=r.items.find(x=>x.id===itemId);if(!item)return;
     item.done=!!checked;item.doneAt=checked?new Date().toISOString():null;
-    await save("patrolRuns",r);await window.refresh();window.openModal("Kontrol kaydedildi",'<p>Kontrol maddesinin durumu güncellendi.</p><button class="btn gold" onclick="openTourRun(\''+runId+'\')">Tura dön</button>');
+    await save("patrolRuns",r);await window.refresh();openModal("Kontrol kaydedildi",'<p>Kontrol maddesinin durumu güncellendi.</p><button class="btn gold" onclick="openTourRun(\''+runId+'\')">Tura dön</button>');
   };
   window.finishTour=async id=>{
     const r=runs().find(x=>x.id===id);if(!r)return;
-    if(r.items.some(x=>!x.done)){window.msg("Tur tamamlanmadan önce tüm kontrol maddeleri işaretlenmelidir.");return}
+    if(r.items.some(x=>!x.done)){msg("Tur tamamlanmadan önce tüm kontrol maddeleri işaretlenmelidir.");return}
     r.status="Tamamlandı";r.endedAt=new Date().toISOString();r.endNote=$("tourEndNote").value.trim();
-    await save("patrolRuns",r);window.closeModal();await window.refresh();window.msg("Tur tamamlandı ve geçmişe kaydedildi.");
+    await save("patrolRuns",r);closeModal();await window.refresh();msg("Tur tamamlandı ve geçmişe kaydedildi.");
   };
   // Başlangıç ekranında tur sayıları.
   const oldRenderHome=window.renderHome;
@@ -225,7 +225,7 @@
   document.getElementById("gateEnter").addEventListener("click",()=>{
     const input=$("gateUser"),name=(input.value||"").trim();if(!name){input.focus();return}
     const p={...(rows().settings||{}),id:"profile",profileName:name};
-    if(typeof window.put==="function")window.put("settings",p).then(()=>{if(window.cache)window.cache.settings=p;showAndRemember();if(typeof window.msg==="function")window.msg("Kullanıcı oturumu açıldı.")}).catch(showAndRemember);else showAndRemember();
+    if(typeof window.put==="function")put("settings",p).then(()=>{if(cache)cache.settings=p;showAndRemember();if(typeof window.msg==="function")msg("Kullanıcı oturumu açıldı.")}).catch(showAndRemember);else showAndRemember();
   });
   document.getElementById("gateUser").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("gateEnter").click()});
   if(sessionStorage.getItem("devriye-demo-entry")==="1")showApp();
