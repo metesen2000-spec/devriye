@@ -738,6 +738,7 @@ footer{padding-bottom:10px}
 <button class="active" onclick="adminTab('overview',this)">Genel görünüm</button>
 <button onclick="adminTab('roster',this)">Aylık liste</button>
 <button onclick="adminTab('records',this)">Devriye kayıtları</button>
+<button onclick="adminTab('reports',this)">Raporlar</button>
 <button onclick="adminTab('areas',this)">Kışla / idari alanlar</button>
 <button onclick="adminTab('incidents',this)">Olay Kontrol</button>
 </div>
@@ -790,6 +791,22 @@ footer{padding-bottom:10px}
 <div class="card">
 <h2>Tüm devriye kayıtları</h2>
 <div id="allRecords"></div>
+</div>
+</div>
+
+<div id="adminReports" class="hidden">
+<div class="card">
+<h2>Özet raporlar</h2>
+<p class="muted">Raporlar yalnızca bu tarayıcıdaki demo liste ve kayıtlarından oluşturulur. Personel adı ve konum bilgisi dışa aktarılmaz.</p>
+<div class="field"><label for="reportDate">Günlük rapor tarihi</label><input id="reportDate" type="date"></div>
+<button class="btn secondary" onclick="renderReports('day')">Günlük özeti göster</button>
+<button class="btn primary" onclick="exportReport('day')">Günlük CSV indir</button>
+<hr>
+<div class="field"><label for="reportMonth">Aylık rapor dönemi</label><input id="reportMonth" type="month"></div>
+<button class="btn secondary" onclick="renderReports('month')">Aylık özeti göster</button>
+<button class="btn primary" onclick="exportReport('month')">Aylık CSV indir</button>
+<div id="reportSummary" class="notice" aria-live="polite">Rapor dönemi seçin.</div>
+<p class="muted">Planlanan görev saatleri mevcut veri modelinde tutulmadığından gecikme ve kaçırılan görev sayıları hesaplanamaz.</p>
 </div>
 </div>
 
@@ -1318,12 +1335,13 @@ renderAreaManagement();
 }
 
 function adminTab(tab,btn){
-["adminOverview","adminRoster","adminRecords","adminAreas","adminIncidents"].forEach(id=>document.getElementById(id)?.classList.add("hidden"));
+["adminOverview","adminRoster","adminRecords","adminReports","adminAreas","adminIncidents"].forEach(id=>document.getElementById(id)?.classList.add("hidden"));
 
 const tabIds={
 overview:"adminOverview",
 roster:"adminRoster",
 records:"adminRecords",
+reports:"adminReports",
 areas:"adminAreas",
 incidents:"adminIncidents"
 };
@@ -1338,6 +1356,37 @@ loadWatchSites();
 if(tab==="incidents")renderAdminIncidents();
 }
 
+
+function reportRows(period){
+  const value=period==="day"?document.getElementById("reportDate").value:document.getElementById("reportMonth").value;
+  if(!value)return null;
+  const roster=data.roster.filter(item=>period==="day"?item.date===value:item.month===value);
+  const records=data.records.filter(item=>period==="day"?item.date===value:String(item.date||"").startsWith(value));
+  const completed=records.filter(item=>item.status==="Tamamlandı").length;
+  return {period:period==="day"?"Günlük":"Aylık",value,roster:roster.length,records:records.length,completed,pending:records.length-completed};
+}
+function renderReports(period){
+  const result=reportRows(period);
+  const target=document.getElementById("reportSummary");
+  if(!result){target.textContent="Lütfen rapor dönemi seçin.";return;}
+  target.textContent=result.value+" · Listelenen görev kaydı: "+result.roster+" · Kayıt sayısı: "+result.records+" · Tamamlanan: "+result.completed+" · Tamamlanmayan: "+result.pending;
+}
+function exportReport(period){
+  const result=reportRows(period);
+  if(!result){document.getElementById("reportSummary").textContent="Önce rapor dönemi seçin.";return;}
+  const rows=[["Rapor türü","Dönem","Listelenen görev kaydı","Kayıt sayısı","Tamamlanan","Tamamlanmayan"],[result.period,result.value,result.roster,result.records,result.completed,result.pending]];
+  const csv=String.fromCharCode(65279)+rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(";")).join(String.fromCharCode(13,10));
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download="devriye-"+period+"-ozet-"+result.value+".csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  renderReports(period);
+}
 
 function zoomMap(change){
 mapZoom=Math.max(2,Math.min(19,mapZoom+change));
