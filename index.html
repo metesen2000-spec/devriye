@@ -1238,7 +1238,6 @@ const mine=data.records.filter(x=>x.name===currentUser).slice(0,8);
 document.getElementById("myHistory").innerHTML=mine.length
 ?mine.map(recordHTML).join("")
 :'<div class="empty">Henüz devriye kaydı bulunmuyor.</div>';
-renderServerVerifications();
 renderMyIncidents();
 }
 
