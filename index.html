@@ -135,15 +135,28 @@ function startTour(){
 }
 async function checkPoint(code){
  const t=activeTour();if(!t||t.checks[code]||busyCode)return;
- busyCode=code;render();
+ busyCode=code;
+ const p=POINTS.find(x=>x.code===code);
+ const button=document.querySelector('[data-check="'+code+'"]');
+ if(button){button.disabled=true;button.innerHTML='<span class="spinner"></span>'}
  let location=null;
  if(t.gps){
   try{location=await getLocation()}catch(e){location=null}
  }
- const current=activeTour();if(!current)return;
+ const current=activeTour();if(!current){busyCode=null;return}
  current.checks[code]={checkedAt:new Date().toISOString(),location:location?{latitude:location.coords.latitude,longitude:location.coords.longitude,accuracy:location.coords.accuracy}:null,locationStatus:!t.gps?'disabled':location?'ok':'unavailable',distanceMeters:null};
- busyCode=null;save();render();
- const p=POINTS.find(x=>x.code===code);
+ busyCode=null;save();
+ const oldRow=document.querySelector('[data-check="'+code+'"]')?.closest('.point-row');
+ if(oldRow){
+  oldRow.outerHTML=pointRow(p,current);
+  const updatedButton=document.querySelector('[data-check="'+code+'"]');
+  if(updatedButton)updatedButton.addEventListener('click',()=>checkPoint(code));
+ }
+ const done=Object.keys(current.checks||{}).length,total=current.pointCodes.length;
+ const progressLabel=document.querySelector('.progress-label strong');
+ const progressFill=document.querySelector('.progress-fill');
+ if(progressLabel)progressLabel.textContent=done+'/'+total;
+ if(progressFill)progressFill.style.width=(total?done/total*100:0)+'%';
  notify(!t.gps?p.name+' kaydedildi.':location?p.name+' kaydedildi.':p.name+' kaydedildi · konum alınamadı');
 }
 function getLocation(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('no geolocation'));navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:7000,maximumAge:0})})}
