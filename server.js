@@ -305,19 +305,6 @@ async function handleApi(req, res, url) {
     return json(res, 200, { sites: getUserSites(actor.id) });
   }
 
-  const qrMatch = url.pathname.match(/^\/api\/watch-sites\/([^/]+)\/qr\.png$/);
-  if (qrMatch && method === "GET") {
-    const actor = requireAdmin(req, res);
-    if (!actor) return;
-    const site = db.prepare(`SELECT * FROM watch_sites WHERE id=? AND active=1`).get(qrMatch[1]);
-    if (!site) return json(res, 404, { error: "Nöbet yeri bulunamadı." });
-    const origin = `${req.headers["x-forwarded-proto"] || "http"}://${req.headers.host}`;
-    const payload = `${origin}/verify.html?token=${encodeURIComponent(site.qr_token)}`;
-    const png = await QRCode.toBuffer(payload, { type: "png", width: 320, margin: 2, errorCorrectionLevel: "M" });
-    res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "no-store" });
-    return res.end(png);
-  }
-
   if (url.pathname === "/api/watch-sites" && method === "POST") {
     const actor = requireAdmin(req, res);
     if (!actor) return;
