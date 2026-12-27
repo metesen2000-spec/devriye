@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a22">
+  <meta name="description" content="Devriye Kontrol Sistemi">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icon.png.PNG">
+  <title>Devriye Kontrol Sistemi</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; width: 100%; }
+    body { min-height: 100svh; overflow: hidden; background: #101a22; color: #fff; }
+    .screen {
+      min-height: 100svh; min-height: 100dvh; position: relative; isolation: isolate;
+      display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom));
+      background-image: linear-gradient(180deg, rgba(5,13,19,.25), rgba(5,13,19,.42) 48%, rgba(5,13,19,.62)), url("./Arkaplan.PNG");
+      background-position: center; background-size: cover; background-repeat: no-repeat;
+    }
+    .screen::after { content:""; position:absolute; inset:0; z-index:-1; background: radial-gradient(ellipse at center, transparent 15%, rgba(0,0,0,.24) 100%); pointer-events:none; }
+    .admin-entry {
+      position: absolute; z-index: 2; top: max(18px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right));
+      display:flex; align-items:center; gap:9px; padding:9px 13px 9px 9px; border:1px solid rgba(255,255,255,.28);
+      border-radius:14px; background:rgba(8,17,23,.48); color:#fff; text-decoration:none; backdrop-filter:blur(10px);
+      box-shadow:0 8px 24px rgba(0,0,0,.2); transition:transform .18s ease, background .18s ease;
+    }
+    .admin-entry:hover { transform:translateY(-2px); background:rgba(8,17,23,.72); }
+    .admin-entry img { width:40px; height:40px; object-fit:contain; }
+    .admin-entry span { font-size:13px; font-weight:700; letter-spacing:.04em; }
+    .main-action { display:flex; flex-direction:column; align-items:center; gap:18px; width:min(100%, 440px); text-align:center; }
+    .main-action button { appearance:none; border:0; background:transparent; color:inherit; padding:0; cursor:pointer; display:grid; place-items:center; width:min(70vw, 280px); aspect-ratio:1; border-radius:50%; filter:drop-shadow(0 16px 28px rgba(0,0,0,.42)); transition:transform .2s ease, filter .2s ease; }
+    .main-action button:hover { transform:scale(1.035); filter:drop-shadow(0 20px 34px rgba(0,0,0,.55)); }
+    .main-action button:active { transform:scale(.97); }
+    .main-action button:focus-visible, .admin-entry:focus-visible, .back:focus-visible { outline:3px solid #f5d58a; outline-offset:5px; }
+    .main-action img { width:100%; height:100%; object-fit:contain; }
+    .main-action h1 { margin:0; font-size:clamp(20px, 4.5vw, 30px); font-weight:800; letter-spacing:.12em; text-transform:uppercase; text-shadow:0 3px 14px rgba(0,0,0,.75); }
+    .main-action p { margin:0; color:rgba(255,255,255,.84); font-size:14px; letter-spacing:.04em; text-shadow:0 2px 8px rgba(0,0,0,.8); }
+    .panel { display:none; width:min(100%, 520px); padding:34px 26px; text-align:center; border:1px solid rgba(255,255,255,.22); border-radius:22px; background:rgba(7,16,22,.76); backdrop-filter:blur(14px); box-shadow:0 20px 60px rgba(0,0,0,.35); }
+    .panel.active { display:block; }
+    .panel h2 { margin:0 0 12px; font-size:clamp(24px, 6vw, 34px); }
+    .panel p { margin:0 0 24px; color:rgba(255,255,255,.78); line-height:1.6; }
+    .back { border:1px solid rgba(255,255,255,.38); border-radius:12px; padding:12px 20px; background:rgba(255,255,255,.1); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+    @media (max-width:480px) { .admin-entry { gap:6px; padding:7px 10px 7px 7px; } .admin-entry img { width:34px; height:34px; } .admin-entry span { font-size:12px; } .main-action { gap:14px; } }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition:none !important; } }
+  </style>
+</head>
+<body>
+  <main class="screen" id="home">
+    <a class="admin-entry" href="#admin" id="adminEntry" aria-label="Admin paneline giriş">
+      <img src="./Admin.PNG" alt="" onerror="this.style.display='none'">
+      <span>ADMIN</span>
+    </a>
+    <section class="main-action" id="mainAction">
+      <button type="button" id="startPatrol" aria-label="Devriye başlat ve kullanıcı paneline gir">
+        <img src="./Devriyetuşu.PNG" alt="Devriye başlat" onerror="this.style.display='none'">
+      </button>
+      <h1>Devriye Kontrol Sistemi</h1>
+      <p>Devriye başlatmak için butona dokunun</p>
+    </section>
+    <section class="panel" id="userPanel" aria-labelledby="userTitle">
+      <h2 id="userTitle">Kullanıcı Paneli</h2>
+      <p>Devriye kullanıcı ekranı bu alanda oluşturulacak.</p>
+      <button class="back" type="button">Ana Sayfaya Dön</button>
+    </section>
+    <section class="panel" id="adminPanel" aria-labelledby="adminTitle">
+      <h2 id="adminTitle">Admin Paneli</h2>
+      <p>Yönetim ve sistem ayarları bu alanda oluşturulacak.</p>
+      <button class="back" type="button">Ana Sayfaya Dön</button>
+    </section>
+  </main>
+  <script>
+    const home = document.getElementById('home');
+    const mainAction = document.getElementById('mainAction');
+    const adminEntry = document.getElementById('adminEntry');
+    const userPanel = document.getElementById('userPanel');
+    const adminPanel = document.getElementById('adminPanel');
+    function showPanel(panel) {
+      mainAction.style.display = 'none';
+      adminEntry.style.display = 'none';
+      userPanel.classList.toggle('active', panel === 'user');
+      adminPanel.classList.toggle('active', panel === 'admin');
+      history.replaceState(null, '', panel === 'user' ? '#user' : '#admin');
+    }
+    function showHome() {
+      userPanel.classList.remove('active');
+      adminPanel.classList.remove('active');
+      mainAction.style.display = 'flex';
+      adminEntry.style.display = 'flex';
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    document.getElementById('startPatrol').addEventListener('click', () => showPanel('user'));
+    adminEntry.addEventListener('click', event => { event.preventDefault(); showPanel('admin'); });
+    document.querySelectorAll('.back').forEach(button => button.addEventListener('click', showHome));
+  </script>
+</body>
+</html>
