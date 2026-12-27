@@ -46,17 +46,6 @@ CREATE TABLE IF NOT EXISTS watch_assignments (
   FOREIGN KEY(user_id) REFERENCES users(id),
   FOREIGN KEY(site_id) REFERENCES watch_sites(id)
 );
-CREATE TABLE IF NOT EXISTS verifications (
-  id TEXT PRIMARY KEY,
-  site_id TEXT NOT NULL,
-  user_id TEXT NOT NULL,
-  verified_at TEXT NOT NULL,
-  idempotency_key TEXT NOT NULL UNIQUE,
-  source_ip TEXT,
-  user_agent TEXT,
-  FOREIGN KEY(site_id) REFERENCES watch_sites(id),
-  FOREIGN KEY(user_id) REFERENCES users(id)
-);
 CREATE TABLE IF NOT EXISTS patrol_runs (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
@@ -95,9 +84,6 @@ CREATE TABLE IF NOT EXISTS incidents (
   FOREIGN KEY(user_id) REFERENCES users(id),
   FOREIGN KEY(site_id) REFERENCES watch_sites(id)
 );
-CREATE INDEX IF NOT EXISTS idx_verifications_site ON verifications(site_id, verified_at);
-CREATE INDEX IF NOT EXISTS idx_verifications_user ON verifications(user_id, verified_at);
-`);
 
 const watchSiteColumns = db.prepare(`PRAGMA table_info(watch_sites)`).all();
 if (!watchSiteColumns.some(column => column.name === "type")) {
