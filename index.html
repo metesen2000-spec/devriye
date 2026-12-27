@@ -1,98 +1,164 @@
 <!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101a22">
-  <meta name="description" content="Devriye Kontrol Sistemi">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" href="./icon.png.PNG">
-  <title>Devriye Kontrol Sistemi</title>
-  <style>
-    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100%; width: 100%; }
-    body { min-height: 100svh; overflow: hidden; background: #101a22; color: #fff; }
-    .screen {
-      min-height: 100svh; min-height: 100dvh; position: relative; isolation: isolate;
-      display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom));
-      background-image: url("./Arkaplan.PNG?v=20261229");
-      background-position: center; background-size: cover; background-repeat: no-repeat;
-    }
-    
-    .admin-entry {
-      position: absolute; z-index: 2; top: max(18px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right));
-      display:flex; align-items:center; gap:9px; padding:9px 13px 9px 9px; border:1px solid rgba(255,255,255,.28);
-      border-radius:14px; background:rgba(8,17,23,.48); color:#fff; text-decoration:none; backdrop-filter:blur(10px);
-      box-shadow:0 8px 24px rgba(0,0,0,.2); transition:transform .18s ease, background .18s ease;
-    }
-    .admin-entry:hover { transform:translateY(-2px); background:rgba(8,17,23,.72); }
-    .admin-entry img { width:40px; height:40px; object-fit:contain; }
-    .admin-entry span { font-size:13px; font-weight:700; letter-spacing:.04em; }
-    .main-action { display:flex; flex-direction:column; align-items:center; gap:18px; width:min(100%, 440px); text-align:center; }
-    .main-action button { appearance:none; border:0; background:transparent; color:inherit; padding:0; cursor:pointer; display:grid; place-items:center; width:min(70vw, 280px); aspect-ratio:1; border-radius:50%; filter:drop-shadow(0 16px 28px rgba(0,0,0,.42)); transition:transform .2s ease, filter .2s ease; }
-    .main-action button:hover { transform:scale(1.035); filter:drop-shadow(0 20px 34px rgba(0,0,0,.55)); }
-    .main-action button:active { transform:scale(.97); }
-    .main-action button:focus-visible, .admin-entry:focus-visible, .back:focus-visible { outline:3px solid #f5d58a; outline-offset:5px; }
-    .main-action img { width:100%; height:100%; object-fit:contain; }
-    .main-action h1 { margin:0; font-size:clamp(20px, 4.5vw, 30px); font-weight:800; letter-spacing:.12em; text-transform:uppercase; text-shadow:0 3px 14px rgba(0,0,0,.75); }
-    .main-action p { margin:0; color:rgba(255,255,255,.84); font-size:14px; letter-spacing:.04em; text-shadow:0 2px 8px rgba(0,0,0,.8); }
-    .panel { display:none; width:min(100%, 520px); padding:34px 26px; text-align:center; border:1px solid rgba(255,255,255,.22); border-radius:22px; background:rgba(7,16,22,.76); backdrop-filter:blur(14px); box-shadow:0 20px 60px rgba(0,0,0,.35); }
-    .panel.active { display:block; }
-    .panel h2 { margin:0 0 12px; font-size:clamp(24px, 6vw, 34px); }
-    .panel p { margin:0 0 24px; color:rgba(255,255,255,.78); line-height:1.6; }
-    .back { border:1px solid rgba(255,255,255,.38); border-radius:12px; padding:12px 20px; background:rgba(255,255,255,.1); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
-    @media (max-width:480px) { .admin-entry { gap:6px; padding:7px 10px 7px 7px; } .admin-entry img { width:34px; height:34px; } .admin-entry span { font-size:12px; } .main-action { gap:14px; } }
-    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition:none !important; } }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0E12">
+<meta name="description" content="Devriye Kontrol - Saha Operasyon">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" href="./icon.png.PNG">
+<title>Devriye Kontrol</title>
+<style>
+:root{color-scheme:dark;--bg:#0A0E12;--panel:#121920;--panel2:#18212a;--line:#29343e;--amber:#F5AE30;--white:#f6f7f8;--muted:#9aa5af;--blue:#3999e8;--red:#e05252;--green:#32c477;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--white)}body{min-height:100svh}button,input{font:inherit}button{cursor:pointer}.app{min-height:100svh;padding-bottom:calc(76px + env(safe-area-inset-bottom));background-color:var(--bg);background-image:linear-gradient(rgba(10,14,18,.94),rgba(10,14,18,.97)),url("./Arkaplan.PNG");background-position:center;background-size:cover;background-attachment:fixed}
+.topbar{height:62px;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(10,14,18,.94);backdrop-filter:blur(16px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;letter-spacing:.01em}.shield{width:28px;height:32px;color:var(--amber)}.exit{border:1px solid var(--line);background:#141b22;color:#d8dee4;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700}
+main{width:min(100%,560px);margin:0 auto;padding:22px 16px 30px}.eyebrow{color:var(--amber);font-size:10px;letter-spacing:.18em;font-weight:800}.page-title{font-size:25px;line-height:1.2;margin:7px 0 5px;font-weight:850;letter-spacing:-.035em}.subtitle{color:var(--muted);font-size:12px;letter-spacing:.12em;font-weight:700}
+.card{background:rgba(18,25,32,.96);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:18px;box-shadow:0 10px 30px rgba(0,0,0,.16)}.card h2{font-size:17px;margin:0 0 8px}.desc{color:var(--muted);font-size:13px;line-height:1.55;margin:0 0 18px}
+.field{display:block;margin:15px 0}.field span{display:block;font-size:12px;font-weight:700;color:#cbd2d8;margin-bottom:8px}.field input{width:100%;height:48px;border:1px solid #34414c;border-radius:12px;background:#0d1319;color:#fff;padding:0 13px;outline:none}.field input:focus{border-color:var(--amber);box-shadow:0 0 0 3px rgba(245,174,48,.12)}.primary{width:100%;min-height:50px;border:0;border-radius:13px;background:var(--amber);color:#17130b;font-size:14px;font-weight:900;letter-spacing:.02em}.primary:disabled{opacity:.65;cursor:wait}.manager-link{display:block;margin:16px auto 0;background:none;border:0;color:#b5c0ca;text-decoration:underline;text-underline-offset:3px;font-size:12px}
+.stats{color:var(--muted);font-size:12px;margin:5px 0 14px}.stats strong{color:#fff}.start-wide{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;font-size:16px;box-shadow:0 8px 24px rgba(245,174,48,.14)}
+.tabs{display:flex;gap:6px;padding:5px;background:#10171e;border:1px solid var(--line);border-radius:13px;margin:18px 0}.tab{flex:1;border:0;background:transparent;color:var(--muted);padding:10px 4px;border-radius:9px;font-size:12px;font-weight:800}.tab.active{background:#27313a;color:#fff;box-shadow:inset 0 0 0 1px #3b4650}
+.empty{padding:30px 18px;text-align:center;border:1px dashed #35414c;border-radius:15px;color:var(--muted);font-size:13px;line-height:1.6}.empty .empty-icon{font-size:28px;margin-bottom:10px;color:var(--amber)}
+.tour-item{border:1px solid var(--line);border-radius:14px;background:#131b22;padding:14px;margin:10px 0}.tour-item strong{font-size:14px}.tour-meta{font-size:11px;color:var(--muted);margin-top:6px}.pill{display:inline-flex;align-items:center;border-radius:999px;padding:5px 8px;font-size:9px;font-weight:900;letter-spacing:.08em;background:#25313b;color:#cbd5dd}.pill.live{background:rgba(50,196,119,.13);color:#6ee0a4}.pill.cancel{background:rgba(224,82,82,.13);color:#ff8b8b}
+.bottom-nav{position:fixed;z-index:22;bottom:0;left:0;right:0;height:calc(66px + env(safe-area-inset-bottom));padding:7px 20px env(safe-area-inset-bottom);display:flex;justify-content:center;gap:65px;border-top:1px solid rgba(255,255,255,.08);background:rgba(12,17,22,.97);backdrop-filter:blur(16px)}.nav-item{min-width:70px;border:0;background:none;color:#84909a;font-size:10px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.nav-item.active{color:var(--amber)}.nav-icon{font-size:19px;line-height:1}
+.overlay{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.68);display:none;align-items:flex-end;justify-content:center;padding:12px 10px env(safe-area-inset-bottom)}.overlay.show{display:flex}.sheet{width:min(100%,560px);max-height:92svh;overflow:auto;background:#121920;border:1px solid #34404a;border-radius:22px 22px 16px 16px;padding:20px 18px 18px;box-shadow:0 24px 70px #000}.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.sheet h2{font-size:19px;margin:0}.close{border:1px solid var(--line);background:#1b252e;color:#fff;border-radius:9px;width:34px;height:34px;font-size:19px}.zone-list{display:grid;gap:9px;margin:16px 0}.zone{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid #34414c;border-radius:13px;background:#0e151b;text-align:left;color:#fff}.zone.selected{border-color:var(--amber);background:rgba(245,174,48,.08)}.zone-dot{width:11px;height:11px;border-radius:50%;flex:none}.zone-copy{flex:1}.zone-copy strong{display:block;font-size:13px}.zone-copy small{color:var(--muted);font-size:11px}.zone-check{color:var(--amber);font-weight:900}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.toggle-row strong{font-size:13px}.toggle-row small{display:block;color:var(--muted);font-size:11px;margin-top:4px;line-height:1.4}.switch{width:46px;height:26px;position:relative;flex:none}.switch input{opacity:0;width:0;height:0}.slider{position:absolute;inset:0;border-radius:99px;background:#46515c;transition:.2s}.slider:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}.switch input:checked+.slider{background:#27895b}.switch input:checked+.slider:before{transform:translateX(20px)}
+.note-input{width:100%;min-height:76px;resize:vertical;border:1px solid #34414c;border-radius:12px;background:#0d1319;color:#fff;padding:12px;margin:8px 0 15px;outline:none}.sheet-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.secondary{min-height:48px;border:1px solid #3a4651;background:#1a242d;color:#e1e6ea;border-radius:12px;font-weight:800}
+.progress-wrap{margin:16px 0}.progress-label{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;font-weight:900;letter-spacing:.1em;margin-bottom:8px}.progress-track{height:8px;border-radius:99px;background:#28333d;overflow:hidden}.progress-fill{height:100%;background:var(--amber);border-radius:99px;transition:width .25s}
+.detail-line{font-size:12px;color:#c4cdd5;margin-top:9px}.detail-line b{color:#fff}.action-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0}.danger{border:1px solid rgba(224,82,82,.5);background:rgba(224,82,82,.1);color:#ff9292;border-radius:12px;min-height:45px;font-weight:800}.map-card{margin-top:16px;padding:14px 10px 12px}.map-title{font-size:14px;font-weight:850;margin:0 5px 3px}.map-sub{font-size:10px;color:var(--muted);margin:0 5px 10px}.map-svg{width:100%;height:auto;display:block;border-radius:12px;background:#0c1319}.map-svg text{font-family:inherit}.map-node circle{fill:#202d37;stroke:#d7e0e8;stroke-width:2}.map-node text{fill:#fff;font-size:11px;font-weight:900;text-anchor:middle;dominant-baseline:central}.map-node.done circle{fill:#168451;stroke:#6be0a2}.map-node.done text{fill:#fff}.map-legend{display:flex;gap:14px;flex-wrap:wrap;padding:10px 5px 0;font-size:10px;color:var(--muted)}.legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.points-head{display:flex;align-items:center;justify-content:space-between;margin:19px 2px 9px}.points-head h3{font-size:15px;margin:0}.points-head span{font-size:10px;color:var(--muted)}.point-row{display:flex;align-items:center;gap:10px;padding:11px 10px;background:#121a21;border:1px solid #28343e;border-radius:12px;margin:8px 0}.point-num{width:27px;height:27px;flex:none;border-radius:50%;display:grid;place-items:center;background:#26323c;color:#fff;font-size:11px;font-weight:900}.point-num.done{background:#168451;color:#fff}.point-copy{flex:1;min-width:0}.point-copy strong{display:block;font-size:12px}.point-copy small{display:block;color:var(--muted);font-size:10px;margin-top:3px}.point-copy .checked{color:#6be0a2}.point-copy .no-location{color:#f2bf61}.check-btn{border:1px solid rgba(245,174,48,.45);background:rgba(245,174,48,.1);color:#ffc45b;border-radius:9px;padding:8px 9px;font-size:10px;font-weight:900;white-space:nowrap}.check-btn:disabled{opacity:.5}.time-stamp{display:block;color:#9daab4;font-size:10px;margin-top:4px}.toast{position:fixed;z-index:60;left:50%;bottom:calc(82px + env(safe-area-inset-bottom));transform:translate(-50%,12px);opacity:0;pointer-events:none;max-width:calc(100% - 32px);background:#e9f8ef;color:#143d28;padding:12px 15px;border-radius:12px;font-size:12px;font-weight:800;box-shadow:0 10px 30px #0008;transition:.2s;text-align:center}.toast.show{opacity:1;transform:translate(-50%,0)}
+.spinner{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:7px}@keyframes spin{to{transform:rotate(360deg)}}
+@media(min-width:560px){main{padding-top:28px}.overlay{align-items:center}.sheet{border-radius:20px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
 </head>
 <body>
-  <main class="screen" id="home">
-    <a class="admin-entry" href="#admin" id="adminEntry" aria-label="Admin paneline giriş">
-      <img src="./Admin.PNG?v=20261228" alt="" onerror="this.style.display='none'">
-      <span>ADMIN</span>
-    </a>
-    <section class="main-action" id="mainAction">
-      <button type="button" id="startPatrol" aria-label="Devriye başlat ve kullanıcı paneline gir">
-        <img src="./Devriyetuşu.PNG?v=20261228" alt="Devriye başlat" onerror="this.style.display='none'">
-      </button>
-      <h1>Devriye Kontrol Sistemi</h1>
-      <p>Devriye başlatmak için butona dokunun</p>
-    </section>
-    <section class="panel" id="userPanel" aria-labelledby="userTitle">
-      <h2 id="userTitle">Kullanıcı Paneli</h2>
-      <p>Devriye kullanıcı ekranı bu alanda oluşturulacak.</p>
-      <button class="back" type="button">Ana Sayfaya Dön</button>
-    </section>
-    <section class="panel" id="adminPanel" aria-labelledby="adminTitle">
-      <h2 id="adminTitle">Admin Paneli</h2>
-      <p>Yönetim ve sistem ayarları bu alanda oluşturulacak.</p>
-      <button class="back" type="button">Ana Sayfaya Dön</button>
-    </section>
-  </main>
-  <script>
-    const home = document.getElementById('home');
-    const mainAction = document.getElementById('mainAction');
-    const adminEntry = document.getElementById('adminEntry');
-    const userPanel = document.getElementById('userPanel');
-    const adminPanel = document.getElementById('adminPanel');
-    function showPanel(panel) {
-      mainAction.style.display = 'none';
-      adminEntry.style.display = 'none';
-      userPanel.classList.toggle('active', panel === 'user');
-      adminPanel.classList.toggle('active', panel === 'admin');
-      history.replaceState(null, '', panel === 'user' ? '#user' : '#admin');
-    }
-    function showHome() {
-      userPanel.classList.remove('active');
-      adminPanel.classList.remove('active');
-      mainAction.style.display = 'flex';
-      adminEntry.style.display = 'flex';
-      history.replaceState(null, '', location.pathname + location.search);
-    }
-    document.getElementById('startPatrol').addEventListener('click', () => showPanel('user'));
-    adminEntry.addEventListener('click', event => { event.preventDefault(); showPanel('admin'); });
-    document.querySelectorAll('.back').forEach(button => button.addEventListener('click', showHome));
-  </script>
+<div class="app">
+<header class="topbar"><div class="brand"><svg class="shield" viewBox="0 0 32 36" fill="none" aria-hidden="true"><path d="M16 2 28 7v9c0 8-5 14-12 18C9 30 4 24 4 16V7l12-5Z" stroke="currentColor" stroke-width="2.2"/><path d="m10 17 4 4 8-9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Devriye Kontrol</div><button class="exit" id="exitBtn" type="button">Çıkış</button></header>
+<main id="appMain"></main>
+<nav class="bottom-nav" id="bottomNav" hidden><button class="nav-item active" data-nav="tour"><span class="nav-icon">◉</span>Tur</button><button class="nav-item" data-nav="notifications"><span class="nav-icon">♧</span>Bildirim</button></nav>
+</div>
+<div class="overlay" id="tourOverlay" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><section class="sheet">
+<div class="sheet-head"><h2 id="sheetTitle">Yeni devriye turu</h2><button class="close" id="closeSheet" aria-label="Kapat">×</button></div>
+<p class="desc">Kuşağı seçin; tur, o kuşaktaki aktif noktaları sırayla kapsar.</p>
+<div class="zone-list" id="zoneList">
+<button class="zone selected" data-zone="inner"><span class="zone-dot" style="background:var(--blue)"></span><span class="zone-copy"><strong>İç Kuşak</strong><small>5 nokta</small></span><span class="zone-check">✓</span></button>
+<button class="zone" data-zone="outer"><span class="zone-dot" style="background:var(--red)"></span><span class="zone-copy"><strong>Dış Kuşak</strong><small>5 nokta</small></span><span class="zone-check"></span></button>
+<button class="zone" data-zone="all"><span class="zone-dot" style="background:var(--amber)"></span><span class="zone-copy"><strong>Tam Saha</strong><small>10 nokta</small></span><span class="zone-check"></span></button>
+</div>
+<div class="toggle-row"><div><strong>Konum doğrulama</strong><small>Her noktada GPS konumu alınır, noktaya uzaklık kaydedilir.</small></div><label class="switch"><input id="gpsToggle" type="checkbox" checked><span class="slider"></span></label></div>
+<label class="field"><span>Tur notu (opsiyonel)</span><textarea class="note-input" id="tourNote" placeholder="Örn. gece vardiyası devir teslim turu"></textarea></label>
+<div class="sheet-actions"><button class="primary" id="confirmStart">Turu başlat</button><button class="secondary" id="cancelStart">Vazgeç</button></div>
+</section></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(() => {
+'use strict';
+const STORE='devriyeKontrol.v2';
+const POINTS=[
+ {code:'IC-01',name:'Ana Şantiye',zone:'inner',map:1},
+ {code:'IC-02',name:'Kırma Ünitesi',zone:'inner',map:2},
+ {code:'IC-03',name:'Kantar',zone:'inner',map:3},
+ {code:'IC-04',name:'İÇ-04',zone:'inner',map:4},
+ {code:'IC-05',name:'İÇ-05',zone:'inner',map:5},
+ {code:'DIS-01',name:'Kuzey Kapısı',zone:'outer',map:6},
+ {code:'DIS-02',name:'Doğu Hendek',zone:'outer',map:7},
+ {code:'DIS-03',name:'DIŞ-03',zone:'outer',map:8},
+ {code:'DIS-04',name:'DIŞ-04',zone:'outer',map:9},
+ {code:'DIS-05',name:'DIŞ-05',zone:'outer',map:10}
+];
+const ORDER=['IC-01','DIS-01','IC-02','DIS-02','IC-03','DIS-03','IC-04','DIS-04','IC-05','DIS-05'];
+const $=id=>document.getElementById(id);
+let db=load(),tab='active',selectedZone='inner',busyCode=null,toastTimer=null;
+function load(){try{return JSON.parse(localStorage.getItem(STORE))||{profile:null,tours:[]}}catch(e){return{profile:null,tours:[]}}}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){notify('Kayıt yapılamadı. Cihaz depolama alanını kontrol edin.');}}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function notify(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800)}
+function time(iso){return new Date(iso).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}
+function ago(iso){const m=Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/60000));return m<1?'şimdi':m+' dk önce'}
+function activeTour(){return db.tours.find(t=>t.status==='active')}
+function profileLine(){const p=db.profile;return p?esc(p.rank+' '+p.name+' · '+p.serial):''}
+function render(){
+ const main=$('appMain'),nav=$('bottomNav'),exit=$('exitBtn'),p=db.profile,active=activeTour();
+ if(!p){nav.hidden=true;exit.hidden=true;main.innerHTML=loginView();return}
+ exit.hidden=false;nav.hidden=false;
+ if(active){main.innerHTML=activeView(active);bindActive();return}
+ if(tab==='notifications'){main.innerHTML='<div class="eyebrow">SAHA OPERASYON</div><h1 class="page-title">Bildirimler</h1><div class="card"><div class="empty"><div class="empty-icon">♧</div>Şu anda bildiriminiz yok.</div></div>';bindNav();return}
+ main.innerHTML=dashboardView();bindDashboard();bindNav();
+}
+function loginView(){return '<div class="eyebrow">DEVRİYE KONTROL / SAHA OPERASYON</div><h1 class="page-title">Sahaya giriş</h1><div class="subtitle">PERSONEL KİMLİK BİLGİLERİ</div><section class="card"><h2>Devriye girişi</h2><p class="desc">Rütbe, ad soyad ve sicil numaranızı yazın; turlarınız ve bildirimleriniz bu bilgiyle kaydedilir.</p><form id="loginForm"><label class="field"><span>Rütbe</span><input name="rank" required autocomplete="organization-title" placeholder="Örn. Güvenlik Görevlisi"></label><label class="field"><span>Ad soyad</span><input name="name" required autocomplete="name" placeholder="Örn. Ahmet Yılmaz"></label><label class="field"><span>Sicil no</span><input name="serial" required inputmode="numeric" pattern="[0-9]+" autocomplete="off" placeholder="Örn. 1042"></label><button class="primary" type="submit">Giriş yap</button></form><button class="manager-link" type="button" id="managerLink">Yönetici misiniz?</button></section>'}
+function dashboardView(){
+ const tours=db.tours,now=tours.filter(t=>t.status==='active').length,history=tours.filter(t=>t.status==='completed').length;
+ let list=tours.filter(t=>tab==='all'||(tab==='active'?t.status==='active':t.status==='completed')).sort((a,b)=>new Date(b.startedAt)-new Date(a.startedAt));
+ let body=list.length?list.map(t=>'<button class="tour-item" data-open-tour="'+esc(t.id)+'" style="width:100%;text-align:left;color:inherit"><div style="display:flex;justify-content:space-between;gap:8px"><strong>'+esc(t.zoneName)+'</strong><span class="pill '+(t.status==='active'?'live':t.status==='cancelled'?'cancel':'')+'">'+(t.status==='active'?'DEVAM EDİYOR':t.status==='completed'?'TAMAMLANDI':'İPTAL EDİLDİ')+'</span></div><div class="tour-meta">'+new Date(t.startedAt).toLocaleDateString('tr-TR')+' · '+time(t.startedAt)+' · '+Object.keys(t.checks||{}).length+'/'+t.pointCodes.length+' nokta</div></button>').join(''):'<div class="empty"><div class="empty-icon">⌖</div>Bu görünümde turunuz yok. Yeni bir devriye turu başlatın; noktalar sırayla kontrol edilir ve kayıt altına alınır.</div>';
+ return '<div class="eyebrow">DEVRİYE KONTROL / SAHA OPERASYON</div><h1 class="page-title">Devriye turum</h1><div class="stats"><strong>'+now+' anlık tur</strong> · <strong>'+history+' geçmiş tur</strong></div><button class="primary start-wide" id="openSheet"><span style="font-size:20px">＋</span> Tur başlat</button><div class="tabs"><button class="tab '+(tab==='active'?'active':'')+'" data-tab="active">Anlık</button><button class="tab '+(tab==='history'?'active':'')+'" data-tab="history">Geçmiş</button><button class="tab '+(tab==='all'?'active':'')+'" data-tab="all">Tümü</button></div>'+body;
+}
+function activeView(t){
+ const done=Object.keys(t.checks||{}).length,total=t.pointCodes.length,pct=total?done/total*100:0;
+ const zonePoints=ORDER.filter(code=>t.pointCodes.includes(code)).map(code=>POINTS.find(p=>p.code===code));
+ return '<button id="backTours" style="border:0;background:none;color:var(--amber);font-weight:800;padding:0 0 14px">← Turlar</button><div><span class="pill">'+esc(t.zoneName.toUpperCase())+'</span> <span class="pill live">DEVAM EDİYOR</span></div><h1 class="page-title" style="margin-top:10px">Aktif devriye</h1><div class="detail-line">'+profileLine()+'</div><div class="detail-line" style="color:'+(t.gps?'#73c6ff':'#9aa5af')+'">● KONUM DOĞRULAMA '+(t.gps?'AÇIK':'KAPALI')+'</div><section class="card progress-wrap"><div class="progress-label"><span>İLERLEME</span><strong>'+done+'/'+total+'</strong></div><div class="progress-track"><div class="progress-fill" style="width:'+pct+'%"></div></div><div class="detail-line">BAŞLANGIÇ <b>'+time(t.startedAt)+'</b> · '+ago(t.startedAt)+'</div>'+(t.note?'<div class="detail-line">NOT: '+esc(t.note)+'</div>':'')+'<div class="action-row"><button class="primary" id="finishTour">Turu bitir</button><button class="danger" id="cancelTour">İptal et</button></div></section><section class="card map-card"><h2 class="map-title">Tur güzergâhı</h2><p class="map-sub">Şematik yerleşim · gerçek koordinat içermez</p>'+mapSvg(t)+'<div class="map-legend"><span><i class="legend-dot" style="background:var(--blue)"></i>İÇ KUŞAK</span><span><i class="legend-dot" style="background:var(--red)"></i>DIŞ KUŞAK</span><span><i class="legend-dot" style="background:var(--green)"></i>Kontrol edildi</span></div></section><div class="points-head"><h3>Kontrol noktaları</h3><span>'+esc(t.zoneName)+' · sırayla kontrol edin</span></div>'+zonePoints.map((p)=>pointRow(p,t)).join('');
+}
+function mapSvg(t){
+ const coords={1:[151,155],2:[207,185],3:[172,239],4:[112,208],5:[231,270],6:[55,78],7:[303,115],8:[305,315],9:[180,375],10:[52,310]};
+ const lines=[[1,2,3,4,5,1],[6,7,8,9,10,6]];
+ let paths=lines.map((a,i)=>'<polyline points="'+a.map(n=>coords[n].join(',')).join(' ')+'" fill="none" stroke="'+(i?'#e05252':'#3999e8')+'" stroke-width="2.5" stroke-dasharray="'+(i?'7 6':'none')+'" opacity=".9"/>').join('');
+ const dotted='<path d="M55 78 Q90 120 151 155 T207 185 T303 115 M52 310 Q90 275 112 208 T172 239 T231 270 T305 315" fill="none" stroke="#9aa5af" stroke-width="1.5" stroke-dasharray="2 7" opacity=".65"/>';
+ const trees=[[28,150],[320,185],[35,250],[280,55],[330,370],[85,365],[265,215],[18,350]];
+ const treeSvg=trees.map(([x,y])=>'<g transform="translate('+x+' '+y+')" opacity=".8"><path d="M0 -8 7 4H-7Z" fill="#496b54"/><path d="M0 -3 5 7H-5Z" fill="#385441"/></g>').join('');
+ const nodes=Object.entries(coords).map(([n,[x,y]])=>{const code=POINTS.find(p=>p.map===Number(n)).code,checked=!!(t.checks&&t.checks[code]);return '<g class="map-node '+(checked?'done':'')+'" transform="translate('+x+' '+y+')"><circle r="13"/><text y="1">'+(checked?'✓':n)+'</text></g>'}).join('');
+ return '<svg class="map-svg" viewBox="0 0 360 440" role="img" aria-label="İç ve dış kuşak şematik haritası"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#29343e" stroke-width=".6"/></pattern></defs><rect width="360" height="440" fill="#0d151b"/><rect width="360" height="440" fill="url(#grid)"/><path d="M40 55 170 25 330 75 340 340 245 405 35 365 15 190Z" fill="rgba(224,82,82,.035)" stroke="#e05252" stroke-width="2.5" stroke-dasharray="8 6"/><text x="180" y="42" fill="#ed7777" font-size="10" font-weight="900" text-anchor="middle" letter-spacing="2">DIŞ KUŞAK</text><path d="M95 125 155 100 250 135 275 245 220 315 105 285 75 205Z" fill="rgba(57,153,232,.08)" stroke="#3999e8" stroke-width="2.5"/><text x="175" y="118" fill="#70baff" font-size="10" font-weight="900" text-anchor="middle" letter-spacing="2">İÇ KUŞAK</text><path d="M25 120 60 95 85 125 76 260 42 290 18 250Z" fill="#59616a" opacity=".8"/><path d="M30 130 62 110 78 135 68 250 43 273 25 240Z" fill="#777f87" opacity=".5"/><path d="M20 170 70 145M22 195 72 175M24 220 70 205" stroke="#aeb5bb" stroke-width="2" opacity=".45"/><text x="51" y="300" fill="#c4cbd1" font-size="9" font-weight="800" text-anchor="middle">KAYA OCAĞI</text>'+paths+dotted+treeSvg+nodes+'<g transform="translate(326 24)"><path d="M0 18V0M0 0-5 7M0 0 5 7" stroke="#fff" stroke-width="1.5" fill="none"/><text x="0" y="29" fill="#fff" font-size="9" text-anchor="middle">K</text></g><text x="10" y="428" fill="#9aa5af" font-size="8" font-weight="700" letter-spacing=".7">ŞEMATİK GÖRÜNÜM · GERÇEK KOORDİNAT İÇERMEZ</text></svg>';
+}
+function pointRow(p,t){
+ const c=t.checks&&t.checks[p.code],isBusy=busyCode===p.code;
+ return '<div class="point-row"><div class="point-num '+(c?'done':'')+'">'+(c?'✓':p.map)+'</div><div class="point-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+(c?' · <span class="checked">kontrol edildi</span>':'')+'</small>'+(c?'<span class="time-stamp">'+time(c.checkedAt)+(c.location?' · Konum alındı':' · <span class="no-location">Konum yok</span>')+'</span>':'')+'</div><button class="check-btn" data-check="'+p.code+'" '+(c||isBusy?'disabled':'')+'>'+(isBusy?'<span class="spinner"></span>':c?'Tamam':'Kontrol et')+'</button></div>';
+}
+function bindDashboard(){
+ $('openSheet').addEventListener('click',openSheet);
+ document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;render()}));
+ document.querySelectorAll('[data-open-tour]').forEach(b=>b.addEventListener('click',()=>{const t=db.tours.find(x=>x.id===b.dataset.openTour);if(t&&t.status==='active')render()}));
+}
+function bindNav(){document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{if(activeTour())return;tab=b.dataset.nav==='notifications'?'notifications':'active';render()}))}
+function bindActive(){
+ $('backTours').addEventListener('click',()=>{tab='active';render()});
+ $('finishTour').addEventListener('click',()=>{const t=activeTour();if(!t)return;t.status='completed';t.finishedAt=new Date().toISOString();save();notify('Devriye turu tamamlandı.');render()});
+ $('cancelTour').addEventListener('click',()=>{const t=activeTour();if(!t)return;t.status='cancelled';t.cancelledAt=new Date().toISOString();save();notify('Devriye turu iptal edildi.');render()});
+ document.querySelectorAll('[data-check]').forEach(b=>b.addEventListener('click',()=>checkPoint(b.dataset.check)));
+}
+function openSheet(){$('tourOverlay').classList.add('show')}
+function closeSheet(){$('tourOverlay').classList.remove('show')}
+function startTour(){
+ const p=db.profile,zone=selectedZone,zoneName=zone==='inner'?'İç Kuşak':zone==='outer'?'Dış Kuşak':'Tam Saha';
+ const pointCodes=ORDER.filter(code=>zone==='all'||POINTS.find(x=>x.code===code).zone===zone);
+ const t={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())),rank:p.rank,name:p.name,serial:p.serial,zone,zoneName,pointCodes,gps:$('gpsToggle').checked,note:$('tourNote').value.trim(),startedAt:new Date().toISOString(),status:'active',checks:{}};
+ db.tours.push(t);save();closeSheet();notify('Devriye turu başlatıldı.');render();
+}
+async function checkPoint(code){
+ const t=activeTour();if(!t||t.checks[code]||busyCode)return;
+ busyCode=code;render();
+ let location=null;
+ if(t.gps){
+  try{location=await getLocation()}catch(e){location=null}
+ }
+ const current=activeTour();if(!current)return;
+ current.checks[code]={checkedAt:new Date().toISOString(),location:location?{latitude:location.coords.latitude,longitude:location.coords.longitude,accuracy:location.coords.accuracy}:null,distanceMeters:null};
+ busyCode=null;save();render();
+ const p=POINTS.find(x=>x.code===code);
+ notify(location?p.name+' kaydedildi.':' '+p.name+' kaydedildi · konum alınamadı');
+}
+function getLocation(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('no geolocation'));navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:7000,maximumAge:0})})}
+function bindLogin(){
+ $('loginForm').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget);db.profile={rank:String(f.get('rank')).trim(),name:String(f.get('name')).trim(),serial:String(f.get('serial')).trim()};save();tab='active';render()});
+ $('managerLink').addEventListener('click',()=>{});
+}
+function openSheetBindings(){}
+$('appMain').addEventListener('submit',e=>{if(e.target.id==='loginForm')bindLogin()});
+$('exitBtn').addEventListener('click',()=>{db.profile=null;save();tab='active';render()});
+$('closeSheet').addEventListener('click',closeSheet);$('cancelStart').addEventListener('click',closeSheet);
+$('tourOverlay').addEventListener('click',e=>{if(e.target===$('tourOverlay'))closeSheet()});
+document.querySelectorAll('[data-zone]').forEach(b=>b.addEventListener('click',()=>{selectedZone=b.dataset.zone;document.querySelectorAll('[data-zone]').forEach(x=>{x.classList.toggle('selected',x.dataset.zone===selectedZone);x.querySelector('.zone-check').textContent=x.dataset.zone===selectedZone?'✓':''})}));
+$('confirmStart').addEventListener('click',()=>{const b=$('confirmStart');if(b.disabled)return;b.disabled=true;b.innerHTML='<span class="spinner"></span>Başlatılıyor';setTimeout(()=>{startTour();b.disabled=false;b.textContent='Turu başlat'},220)});
+render();
+})();
+</script>
 </body>
 </html>
