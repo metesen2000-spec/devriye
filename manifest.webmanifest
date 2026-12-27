@@ -8,5 +8,12 @@
   "orientation": "portrait",
   "background_color": "#f1ede4",
   "theme_color": "#242520",
-  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+  "icons": [
+    {
+      "src": "./icon.png.PNG",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }
