@@ -484,65 +484,6 @@ async function handleApi(req, res, url) {
     return json(res, 200, { incident: db.prepare(`SELECT * FROM incidents WHERE id=?`).get(incidentMatch[1]) });
   }
 
-  if (url.pathname === "/api/verifications" && method === "POST") {
-    const actor = requireAuth(req, res);
-    if (!actor || actor.role !== "user") return;
-    const body = await readBody(req);
-    const token = String(body.token || "").trim();
-    const idempotencyKey = String(body.idempotency_key || "").trim();
-    if (!token || !idempotencyKey) return json(res, 400, { error: "QR tokeni ve işlem anahtarı gereklidir." });
-    const site = db.prepare(`SELECT * FROM watch_sites WHERE qr_token=? AND active=1`).get(token);
-    if (!site) return json(res, 404, { error: "Geçersiz veya pasif QR kodu." });
-
-    const existingKey = db.prepare(`SELECT * FROM verifications WHERE idempotency_key=?`).get(idempotencyKey);
-    if (existingKey) return json(res, 200, { ok: true, duplicate: true, verification: existingKey });
-    const existingRecent = db.prepare(`
-      SELECT * FROM verifications
-      WHERE site_id=? AND user_id=? AND verified_at>=?
-      ORDER BY verified_at DESC LIMIT 1
-    `).get(site.id, actor.id, new Date(Date.now() - 5 * 60 * 1000).toISOString());
-    if (existingRecent) return json(res, 200, { ok: true, duplicate: true, verification: existingRecent });
-
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    try {
-      db.prepare(`
-        INSERT INTO verifications(id,site_id,user_id,verified_at,idempotency_key,source_ip,user_agent)
-        VALUES(?,?,?,?,?,?,?)
-      `).run(id, site.id, actor.id, now, idempotencyKey,
-        req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket.remoteAddress || "",
-        req.headers["user-agent"] || "");
-    } catch (error) {
-      if (String(error.message).includes("UNIQUE")) {
-        const existing = db.prepare(`SELECT * FROM verifications WHERE idempotency_key=?`).get(idempotencyKey);
-        return json(res, 200, { ok: true, duplicate: true, verification: existing });
-      }
-      throw error;
-    }
-    return json(res, 201, { ok: true, duplicate: false, verification: db.prepare(`SELECT * FROM verifications WHERE id=?`).get(id) });
-  }
-
-  if (url.pathname === "/api/verifications" && method === "GET") {
-    const actor = requireAuth(req, res);
-    if (!actor) return;
-    if (actor.role === "admin") {
-      const rows = db.prepare(`
-        SELECT v.*,u.name AS user_name,s.name AS site_name
-        FROM verifications v JOIN users u ON u.id=v.user_id JOIN watch_sites s ON s.id=v.site_id
-        ORDER BY v.verified_at DESC
-      `).all();
-      return json(res, 200, { verifications: rows });
-    }
-    const rows = db.prepare(`
-      SELECT v.*,u.name AS user_name,s.name AS site_name
-      FROM verifications v JOIN users u ON u.id=v.user_id JOIN watch_sites s ON s.id=v.site_id
-      JOIN watch_assignments a ON a.site_id=s.id AND a.user_id=?
-      WHERE v.user_id=?
-      ORDER BY v.verified_at DESC
-    `).all(actor.id, actor.id);
-    return json(res, 200, { verifications: rows });
-  }
-
   json(res, 404, { error: "API endpoint bulunamadı." });
 }
 
