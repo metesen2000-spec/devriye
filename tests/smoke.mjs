@@ -47,7 +47,12 @@ for (const feature of [
   "function historicalView(t)",
   "function bindHistorical()",
   "function safePercent(v)",
-  "function codeExists(b,code,exceptId)"
+  "function codeExists(b,code,exceptId)",
+  "if(activeTour())return notify(",
+  "new Set(pointKeys).size!==pointKeys.length",
+  "window.addEventListener('storage'",
+  "if(!save()){db.tours.pop();return}",
+  "if(!save()){delete current.checks[code];render();return}"
 ]) {
   assert.ok(script.includes(feature), `Kritik işlev eksik: ${feature}`);
 }
