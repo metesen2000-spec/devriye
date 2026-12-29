@@ -1,0 +1,114 @@
+import {test,expect} from "@playwright/test";
+
+async function chooseRole(page,role){
+ await page.goto("/");
+ await page.locator('#view .role-card[data-role="'+role+'"]').click();
+ await expect(page.locator("body")).toHaveAttribute("data-current-role",role);
+}
+async function adminWatch(page){
+ await chooseRole(page,"admin");
+ await page.locator('#bottom-nav [data-tab="home"]').click();
+ await page.locator('[data-tab-go="watch"]').click();
+ await expect(page.getByRole("heading",{name:"Nöbet Sistemi"})).toBeVisible();
+}
+test("dört bina ve üç kışla verisi yüklenir; iç/dış PNG haritası yalnız IndexedDB'de saklanır",async({page})=>{
+ await chooseRole(page,"admin");
+ await page.locator('#bottom-nav [data-tab="buildings"]').click();
+ await expect(page.locator(".building-list .record-row")).toHaveCount(4);
+ await page.locator('#bottom-nav [data-tab="home"]').click();
+ await page.locator('[data-tab-go="watch"]').click();
+ await expect(page.locator("#watch-barracks-select option")).toHaveCount(3);
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC","base64");
+ await page.locator("#watch-map-upload").setInputFiles({name:"inner-demo.png",mimeType:"image/png",buffer:png});
+ await expect(page.locator("#watch-map-img")).toHaveAttribute("src",/^blob:/);
+ const stored=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("maps","readonly"),r=tx.objectStore("maps").get("k1-inner");r.onsuccess=()=>resolve(!!r.result?.blob);r.onerror=()=>reject(r.error)};
+ }));
+ expect(stored).toBe(true);
+ await page.reload();
+ await chooseRole(page,"admin");
+ await page.locator('#bottom-nav [data-tab="home"]').click();
+ await page.locator('[data-tab-go="watch"]').click();
+ await expect(page.locator("#watch-map-img")).toHaveAttribute("src",/^blob:/);
+});
+test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
+ await adminWatch(page);
+ const answers=["Test Nöbet Yeri","NY-TEST-01","35 SMD 2344-2946"];
+ page.on("dialog",dialog=>dialog.accept(answers.shift()??""));
+ await page.locator("#watch-add-site").click();
+ const image=page.locator("#watch-map-img"),box=await image.boundingBox();
+ if(!box)throw new Error("Nöbet haritası boyutlandırılamadı.");
+ await page.mouse.click(box.x+box.width*.12,box.y+box.height*.12);
+ const row=page.locator(".point-item").filter({hasText:"Test Nöbet Yeri"});
+ await expect(row).toBeVisible();
+ await expect(row).toContainText("35SMD23442946");
+ page.once("dialog",dialog=>dialog.accept("35 SMD 2344-2946"));
+ await row.locator("[data-edit-watch-mgrs]").click();
+ await expect(page.locator(".point-item").filter({hasText:"Test Nöbet Yeri"})).toContainText("35SMD23442946");
+ page.once("dialog",dialog=>dialog.accept());
+ await row.locator("[data-delete-watch-site]").click();
+ await expect(page.getByText("Test Nöbet Yeri")).toHaveCount(0);
+});
+test("aylık devriye görevi oluşturulur, düzenlenir ve personele yansır",async({page})=>{
+ await adminWatch(page);
+ const times=await page.evaluate(()=>{
+  const pad=n=>String(n).padStart(2,"0"),start=new Date(Date.now()+5*60000),end=new Date(Date.now()+55*60000);
+  const date=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  const time=d=>pad(d.getHours())+":"+pad(d.getMinutes());
+  return {date:date(start),start:time(start),end:time(end),month:date(start).slice(0,7)};
+ });
+ await page.locator("#monthly-month").fill(times.month);
+ await page.locator('input[name="date"]').fill(times.date);
+ await page.locator('input[name="startTime"]').fill(times.start);
+ await page.locator('input[name="endTime"]').fill(times.end);
+ await page.locator("#monthly-patrol-form button[type=submit]").click();
+ const row=page.locator(".record-row").filter({hasText:"Devriye · Kışla 1"}).first();
+ await expect(row).toBeVisible();
+ await row.locator("[data-edit-monthly-task]").click();
+ const updatedStart=await page.evaluate(()=>{
+  const pad=n=>String(n).padStart(2,"0"),d=new Date(Date.now()+15*60000);
+  return pad(d.getHours())+":"+pad(d.getMinutes());
+ });
+ const updatedEnd=await page.evaluate(()=>{
+  const pad=n=>String(n).padStart(2,"0"),d=new Date(Date.now()+65*60000);
+  return pad(d.getHours())+":"+pad(d.getMinutes());
+ });
+ await page.locator('input[name="startTime"]').fill(updatedStart);
+ await page.locator('input[name="endTime"]').fill(updatedEnd);
+ await page.locator("#monthly-patrol-form button[type=submit]").click();
+ await expect(page.locator(".record-row").filter({hasText:"Devriye · Kışla 1"}).first()).toContainText(updatedStart);
+ await page.getByRole("button",{name:"Rol değiştir"}).click();
+ await chooseRole(page,"staff");
+ await expect(page.getByText("Devriye · Kışla 1")).toBeVisible();
+});
+test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işaretlenir",async({page,context})=>{
+ await context.grantPermissions(["geolocation"]);
+ await context.setGeolocation({latitude:0,longitude:0,accuracy:4});
+ await chooseRole(page,"staff");
+ await page.locator('#bottom-nav [data-tab="patrol"]').click();
+ await page.locator("[data-open-watch-map]").click();
+ await expect(page.getByText("Nöbet Haritası")).toBeVisible();
+ await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible({timeout:10000});
+ await expect(page.locator(".staff-watch-marker.checked")).toHaveCount(1);
+ const count=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("watchLogs","readonly"),r=tx.objectStore("watchLogs").getAll();r.onsuccess=()=>resolve(r.result.length);r.onerror=()=>reject(r.error)};
+ }));
+ expect(count).toBeGreaterThan(0);
+});
+test("GPS hata payı yüksekse elle teyit ister; nöbet eksikliği sorun akışına düşer",async({page,context})=>{
+ await context.grantPermissions(["geolocation"]);
+ await context.setGeolocation({latitude:0,longitude:0,accuracy:22});
+ page.once("dialog",dialog=>dialog.accept());
+ await chooseRole(page,"staff");
+ await page.locator('#bottom-nav [data-tab="patrol"]').click();
+ await page.locator("[data-open-watch-map]").click();
+ await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible({timeout:10000});
+ await page.locator("[data-watch-issue]").first().click();
+ await page.locator("#watch-issue-description").fill("Nöbet yerinde örnek eksiklik.");
+ await page.locator("[data-save-watch-issue]").click();
+ await expect(page.locator("#toast")).toContainText("sorun kaydına aktarıldı");
+ await page.getByRole("button",{name:"Rol değiştir"}).click();
+ await chooseRole(page,"admin");
+ await page.locator('#bottom-nav [data-tab="issues"]').click();
+ await expect(page.getByText("Nöbet yeri eksikliği")).toBeVisible();
+});
