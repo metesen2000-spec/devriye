@@ -132,7 +132,15 @@ export const demoPoints=[
   {id:"k1-o-01",barracksId:"k1",zone:"outer",name:"Dış çevre kontrolü",code:"DK-01",x:51,y:73,mgrs:"",nfcTagId:"",qrToken:"DEMO-DK-01",active:true,order:1}
 ];
 export async function seedDemo(db){
-  if(await db.get("settings","seed-v4"))return;
+  if(await db.get("settings","seed-v4")){
+    const zeroMgrs=positionToMgrs10m(0,0);
+    for(const store of ["points","watchSites"]){
+      for(const item of await db.all(store)){
+        if(item.demo!==false&&item.mgrs===zeroMgrs&&/^(k1-[io]-0[12]|watch-k[123]-[io]1)$/.test(item.id)) await db.put(store,{...item,mgrs:""});
+      }
+    }
+    return;
+  }
   const now=Date.now();
   const iso=ms=>new Date(ms).toISOString();
   const staffId="demo-staff";
