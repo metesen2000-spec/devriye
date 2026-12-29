@@ -156,5 +156,6 @@ export async function seedDemo(db){
   await db.put("issues",{id:"demo-issue-01",title:"Örnek uygunsuzluk",description:"Demo kayıt: kontrol sorusu için takip gerektiren örnek bulgu.",status:"Açık",priority:"Orta",assigneeId:"",createdAt:iso(now-90*60000),dueAt:iso(now+24*3600000),formId:form.id,formTitle:form.title,sourceQuestionId:"q1",triggerAnswer:"no",barracksId:"k1",demo:true});
   await db.put("incidentReports",{id:"demo-incident-01",createdBy:staffId,createdByName:"Demo Personel 01",createdAt:iso(now-50*60000),description:"Örnek olay tutanağı kaydı.",status:"Kaydedildi",latitude:null,longitude:null,accuracy:null,photoIds:[],demo:true});
   await db.put("watchSchedules",{id:"watch-schedule-demo",userId:staffId,barracksId:"k1",month:new Date(now).toISOString().slice(0,7),startsAt:iso(now-15*60000),endsAt:iso(now+8*3600000),startTime:"08:00",endTime:"16:00",siteIds:["watch-k1-i1","watch-k1-o1"],status:"planned",demo:true});
+  await db.put("settings",{id:"institution",name:"Demo Birlik",demo:true});
   await db.put("settings",{id:"seed-v4",createdAt:iso(now),demo:true,schemaVersion:4});
 }
