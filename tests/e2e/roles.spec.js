@@ -47,7 +47,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await noHorizontalOverflow(page);
   await snap(page,"04-personel-form");
 
-  await page.getByRole("button",{name:"← Form listesi"}).click();
+  await page.locator("[data-back-forms]").click();
   await page.getByRole("button",{name:"Sorunlar"}).click();
   await expect(page.getByRole("heading",{name:"Sorunlar"})).toBeVisible();
   await noHorizontalOverflow(page);
@@ -107,9 +107,14 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
 });
 
 test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunur",async({page})=>{
+  const pageErrors=[];
+  page.on("pageerror",error=>pageErrors.push(error.message));
   await page.goto("/");
   await page.getByRole("button",{name:/Yönetici/i}).click();
+  await expect(page.locator("body")).toHaveAttribute("data-role","admin");
+  await expect(page.locator("#bottom-nav button")).toHaveCount(5);
   await expect(page.getByRole("heading",{name:"Ana Sayfa"})).toBeVisible();
+  expect(pageErrors,"Yönetici rolüne geçerken JavaScript hatası olmamalı").toEqual([]);
   await page.locator("#bottom-nav").getByRole("button",{name:"Binalar"}).click();
   await page.getByRole("button",{name:/Kontrol noktası oluştur/i}).click();
   const promptAnswers=["E2E Test Noktası","E2E-01"];
