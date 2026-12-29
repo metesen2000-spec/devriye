@@ -86,6 +86,7 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("watchSites","readonly"),q=tx.objectStore("watchSites").getAll();q.onsuccess=()=>resolve(q.result.find(x=>x.name==="KONTROL-k1-inner-1")?.id);q.onerror=()=>reject(q.error)};
  }));
  const gpsAnswers=["39.123450","32.123450"];const gpsHandler=dialog=>dialog.accept(gpsAnswers.shift()??"");
+ await page.locator("#watch-barracks-select").selectOption("k1");
  page.on("dialog",gpsHandler);await page.locator('[data-edit-watch-gps="'+gpsSiteId+'"]').click();page.off("dialog",gpsHandler);
  await page.reload();
  await chooseRole(page,"admin");
@@ -187,7 +188,7 @@ test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işa
  await expect(page.getByRole("heading",{name:"Nöbet Haritası"})).toBeVisible();
  await page.screenshot({path:"test-results/screenshots/11-staff-watch-map-390.png",fullPage:true});
  expect(await page.locator('.staff-watch-map img[src*="içkuşak.PNG"]').count()).toBe(1);
- expect(await page.locator('.staff-watch-map img[src*="dışkuşak.PNG"]').count()).toBe(0);
+ expect(await page.locator('.staff-watch-map img[src*="dışkuşak.PNG"]').count()).toBe(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=390)).toBe(true);
  await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible({timeout:10000});
  await expect(page.locator(".staff-watch-marker.checked")).toHaveCount(1);
