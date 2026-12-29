@@ -1,35 +1,31 @@
-# Devriye Kontrol Sistemi
+# Devriye — Saha Denetimi ve Devriye Yönetimi
 
-Mobil öncelikli, tarayıcı tabanlı devriye kontrol prototipi. GitHub Pages üzerinde statik PWA olarak çalışır.
+Mobil öncelikli, Türkçe PWA demo uygulaması. Tasarım dili koyu lacivert/siyah ve amber vurguludur.
 
-## Mevcut işlevler
-
-- Devriye başlangıç ekranı ve personel giriş formu
-- Kışla 1, 2 ve 3 için depoda bulunan harita görselleri
-- İç kuşak / dış kuşak kontrol noktaları
-- Nokta ekleme, düzenleme, silme ve harita üzerinde konumlandırma
-- Devriye başlatma, kontrol noktası işaretleme, tamamlama ve iptal
-- Geçmiş devriye kayıtlarını ve kontrol zamanlarını görüntüleme
-- İsteğe bağlı GPS konum kaydı
-- Aynı tarayıcıdaki sekmeler arasında yerel kayıt güncellemesi
+## Aşama 1 kapsamı
+- Yönetici ve saha personeli için ayrı demo görünümü ve beş öğeli alt menüler.
+- Üç kışla haritası: harita.PNG, harita2.PNG ve harita3.PNG.
+- İç/dış kuşak haritaları: içkuşak.PNG ve dışkuşak.PNG.
+- Yönetici harita üzerinde nokta ekleyebilir, silebilir ve işaretleri sürükleyebilir.
+- IndexedDB şeması sürümlüdür; örnek kullanıcı, görev, rota, form sürümü ve nokta kayıtları içerir.
+- Ekran verisi DevriyeRepository katmanından okunur.
+- Service worker uygulama kabuğu ve PNG görsellerini önbelleğe alır.
+- Playwright Chromium E2E testi 390 x 844 görünümünde iki rolün ekranlarını açar ve ekran görüntüsü üretir.
 
 ## Çalıştırma
+Node.js 22 ve npm gerekir:
+1. npm install
+2. npx playwright install chromium
+3. npm run test
 
-Uygulama statik dosyalardan oluşur. `index.html` dosyasını HTTPS üzerinden sunan bir statik barındırma ortamında yayınlayın. PWA kurulumu için `manifest.webmanifest` ve ikon dosyası birlikte tutulmalıdır.
+Yerel statik sunucu: python3 -m http.server 4173
 
-## Veri saklama sınırı
+## Demo ve güvenlik sınırları
+Bu sürüm gerçek kimlik doğrulaması veya sunucu tarafı rol yetkilendirmesi sağlamaz. Rol seçimi yalnızca demo içindir. IndexedDB yalnızca kullanılan tarayıcı/cihaz içinde kayıt tutar. Cihazlar arasında ortak veri aktarımı sağlamaz.
 
-Bu sürüm devriye, personel oturumu ve kışla noktalarını kullanıcının tarayıcısındaki `localStorage` alanında saklar. Kayıtlar başka cihazlara veya personele otomatik aktarılmaz. Tarayıcı verilerinin temizlenmesi kayıt kaybına neden olabilir. Aynı cihazdaki sekmeler arası eşitleme, merkezi sunucu senkronizasyonu değildir.
+NFC, QR okuma, MGRS/GPS doğrulaması, fotoğraf damgası, sorun iş akışı, analitik ve PDF sonraki aşamalarda uygulanacaktır. Demo verileri dışında gerçek kişi, tesis veya operasyonel konum bilgisi girmeyin. AI fotoğraf analizi bu kapsamda değildir.
 
-## Güvenlik ve kullanım sınırı
-
-**Bu sürüm gerçek birlik operasyonlarında veya hassas personel/tesis verileriyle kullanılmaya hazır değildir.**
-
-- Yönetici doğrulaması istemci tarafındadır; güvenli kimlik doğrulama veya yetkilendirme sağlamaz.
-- Tarayıcıda saklanan veriler cihaz erişimi olan kişilerce incelenebilir veya değiştirilebilir.
-- Depo herkese açık olduğu sürece depo içindeki harita ve görseller herkes tarafından indirilebilir.
-- Gerçek kullanım öncesinde depo ve yayın erişimi kurum politikasına uygun biçimde sınırlandırılmalı; sunucu taraflı kimlik doğrulama, rol tabanlı erişim, merkezi veri tabanı, denetim kayıtları, yedekleme ve güvenli dağıtım altyapısı kurulmalıdır.
-
-## Otomatik kontroller
-
-Her `main` değişikliğinde GitHub Actions, JavaScript sözdizimini, PWA manifestini, gerekli görsel dosyalarını ve temel arayüz işaretleyicilerini doğrular.
+## Test kapsamı
+- Statik dosya/manifest/varlık doğrulaması: tests/smoke.mjs
+- Rol ve ekran gezinmesi, 390 px taşma kontrolü, IndexedDB nokta kalıcılığı, ekran görüntüsü: tests/e2e/roles.spec.js
+- Gerçek iPhone Safari, gerçek NFC donanımı, kamera/GPS izinleri ve saha uçak modu fiziksel cihaz testleri değildir.
