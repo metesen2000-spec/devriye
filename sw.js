@@ -1,4 +1,4 @@
-const CACHE = "devriye-phase3-v8";
+const CACHE = "devriye-phase3-v9";
 const CORE = [
  "./","./index.html","./legacy.html","./manifest.webmanifest","./src/app.js","./src/db.js","./src/repository.js","./src/geo.js","./src/field-rules.js","./src/field-services.js","./src/vendor/jsQR.js","./src/vendor/mgrs.esm.js","./src/vendor/qrcode.js","./src/vendor/qrcode_UTF8.js","./src/styles.css",
  "./Arkaplan.PNG","./harita.PNG","./harita2.PNG","./harita3.PNG","./içkuşak.PNG","./dışkuşak.PNG","./icon.png.PNG"
