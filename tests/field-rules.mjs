@@ -2,7 +2,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
-const context={TextDecoder,URL,Uint8Array,ArrayBuffer,DataView,Math,Number,String,RegExp,Error,Object,console};
+const context={TextDecoder,TextEncoder,URL,Uint8Array,ArrayBuffer,DataView,Math,Number,String,RegExp,Error,Object,console};
 context.self=context;
 vm.runInNewContext(fs.readFileSync("vendor/mgrs.min.js","utf8"),context,{filename:"vendor/mgrs.min.js"});
 globalThis.mgrs=context.mgrs;
