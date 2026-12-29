@@ -49,3 +49,26 @@ test("Zorunlu form alanları, ağırlıklı skor ve tetikleyici cevap",()=>{
 test("NFC yalnız desteklenen güvenli bağlamda etkin kabul edilir",()=>{
  assert.equal(rules.isNdefSupported(),false);
 });
+
+test("görev zaman penceresi başlangıç, aktif ve kaçırıldı durumlarını ayırır",()=>{
+ const task={startsAt:"2026-12-29T10:00:00.000Z",dueAt:"2026-12-29T11:00:00.000Z"};
+ assert.equal(rules.taskWindowStatus(task,Date.parse("2026-12-29T09:59:59.000Z")),"upcoming");
+ assert.equal(rules.taskWindowStatus(task,Date.parse("2026-12-29T10:30:00.000Z")),"active");
+ assert.equal(rules.taskWindowStatus(task,Date.parse("2026-12-29T11:00:01.000Z")),"missed");
+ assert.equal(rules.taskWindowStatus({startsAt:"bad",dueAt:"bad"},Date.now()),"invalid");
+});
+test("sorun durum geçişleri gerekçe zorunluluğu ve gecikme etiketi uygular",()=>{
+ const opened={id:"i-1",status:"Açık",dueAt:"2026-12-30T00:00:00.000Z"};
+ const working=rules.transitionIssue(opened,"start",{now:"2026-12-29T12:00:00.000Z"});
+ assert.equal(working.status,"İşleniyor");
+ const solved=rules.transitionIssue(working,"resolve",{now:"2026-12-29T12:30:00.000Z"});
+ assert.equal(solved.status,"Çözüldü");
+ assert.throws(()=>rules.transitionIssue(solved,"reject",{reason:""}),/Ret gerekçesi zorunludur/);
+ const rejected=rules.transitionIssue(solved,"reject",{reason:"Kanıt yetersiz",now:"2026-12-29T13:00:00.000Z"});
+ assert.equal(rejected.status,"İşleniyor");
+ assert.equal(rejected.rejectionReason,"Kanıt yetersiz");
+ assert.throws(()=>rules.transitionIssue(opened,"verify"),/Geçersiz sorun durum geçişi/);
+ const verified=rules.transitionIssue(solved,"verify",{now:"2026-12-29T14:00:00.000Z"});
+ assert.equal(rules.displayIssueStatus({...verified,dueAt:"2026-12-28T00:00:00.000Z"},Date.parse("2026-12-29T15:00:00.000Z")),"Doğrulandı");
+ assert.equal(rules.displayIssueStatus({...working,dueAt:"2026-12-28T00:00:00.000Z"},Date.parse("2026-12-29T15:00:00.000Z")),"Gecikmiş");
+});
