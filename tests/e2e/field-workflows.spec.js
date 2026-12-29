@@ -135,3 +135,42 @@ test("form ekranı açık/koyu temayı cihazda saklar",async({page})=>{
  await staff(page);
  expect(await page.locator("html").getAttribute("data-theme")).toBe("light");
 });
+
+
+test("Uçak modunda form ve olay tutanağı kaydı yenilemeden sonra korunur",async({page,context})=>{
+ await context.grantPermissions([]);
+ await staff(page);
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+ await context.setOffline(true);
+ await page.locator('#bottom-nav [data-tab="forms"]').click();
+ await page.locator("#view [data-open-form]").first().click();
+ await page.locator('input[name="answer-q1"][value="no"]').check();
+ await page.locator('input[name="answer-q2"][value="yes"]').check();
+ await page.locator('textarea[name="answer-q3"]').fill("Uçak modu kayıt testi");
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ZQAAAABJRU5ErkJggg==","base64");
+ await page.locator('[data-form-photo="q4"]').setInputFiles({name:"offline.png",mimeType:"image/png",buffer:png});
+ await page.locator('#field-form button[type="submit"]').click();
+ await expect(page.locator("#toast")).toContainText("1 uygunsuzluk kaydı açıldı");
+ await page.locator('#bottom-nav [data-tab="patrol"]').click();
+ await page.locator("[data-new-incident]").click();
+ await page.locator("#incident-description").fill("Uçak modu olay tutanağı");
+ await page.locator("[data-save-incident]").click();
+ await expect(page.locator("#toast")).toContainText("tutanak konum olmadan cihazda kaydedildi");
+ await page.reload();
+ await staff(page);
+ await page.locator('#bottom-nav [data-tab="patrol"]').click();
+ await page.locator("[data-incident-history]").click();
+ await expect(page.getByText("Uçak modu olay tutanağı")).toBeVisible();
+ const counts=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+   const db=req.result,tx=db.transaction(["records","issues","incidentReports","media"],"readonly");
+   Promise.all(["records","issues","incidentReports","media"].map(name=>new Promise((res,rej)=>{const q=tx.objectStore(name).getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})))
+    .then(([records,issues,incidents,media])=>resolve({records:records.length,issues:issues.length,incidents:incidents.length,media:media.length}))
+    .catch(reject);
+  };
+ }));
+ expect(counts.records).toBeGreaterThan(0);
+ expect(counts.issues).toBeGreaterThan(0);
+ expect(counts.incidents).toBeGreaterThan(0);
+ expect(counts.media).toBeGreaterThan(0);
+});
