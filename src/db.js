@@ -166,8 +166,8 @@ export async function seedDemo(db){
   ]};
   await db.bulkPut("users",[
     {id:"demo-admin",role:"admin",displayName:"Demo Yönetici",phone:"",active:true},
-    {id:staffId,role:"staff",displayName:"Demo Personel 01",phone:"",active:true},
-    ...Array.from({length:5},(_,i)=>({id:"demo-staff-"+String(i+2).padStart(2,"0"),role:"staff",displayName:"Demo Personel "+String(i+2).padStart(2,"0"),phone:"",active:true}))
+    {id:staffId,role:"staff",displayName:"Demo Personel 01",phone:"",barracksIds:["k1"],active:true},
+    ...Array.from({length:5},(_,i)=>({id:"demo-staff-"+String(i+2).padStart(2,"0"),role:"staff",displayName:"Demo Personel "+String(i+2).padStart(2,"0"),phone:"",barracksIds:["k1"],active:true}))
   ]);
   await db.bulkPut("barracks",demoBarracks);
   await db.bulkPut("buildings",[
