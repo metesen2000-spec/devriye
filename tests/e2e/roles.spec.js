@@ -79,7 +79,6 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
 
   await page.getByRole("button",{name:"Binalar"}).click();
   await expect(page.getByRole("heading",{name:"Harita yönetimi"})).toBeVisible();
-  await expect(page.locator(".main-map img")).toHaveJSProperty("naturalWidth",expect.any(Number));
   await page.waitForFunction(()=>document.querySelector(".main-map img")?.naturalWidth>0);
   await noHorizontalOverflow(page);
   await snap(page,"10-yonetici-binalar");
