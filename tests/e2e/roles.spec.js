@@ -58,7 +58,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await page.locator("#view [data-open-form]").first().click();
   await expect(page.locator("body")).toHaveAttribute("data-form","form-demo-hygiene");
   await expect(page.locator("#view .page-title")).toContainText("Mutfak Hijyen Denetimi");
-  await expect(page.locator(".question-preview")).toHaveCount(4);
+  await expect(page.locator(".question-field")).toHaveCount(4);
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
   await snap(page,"04-personel-form");
@@ -145,12 +145,12 @@ test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunu
   expect(pageErrors,"Yönetici rolüne geçerken JavaScript hatası olmamalı").toEqual([]);
   await page.locator("#bottom-nav").getByRole("button",{name:"Binalar"}).click();
   await page.getByRole("button",{name:/Kontrol noktası oluştur/i}).click();
-  const promptAnswers=["E2E Test Noktası","E2E-01"];
+  const promptAnswers=["E2E Test Noktası","E2E-01","35 SMD 2344-2946"];
   page.on("dialog",dialog=>dialog.accept(promptAnswers.shift()??""));
   const img=page.locator("#map-frame img");
   const box=await img.boundingBox();
   if(!box)throw new Error("Harita görseli boyutlandırılamadı.");
-  await page.mouse.click(box.x+box.width*.5,box.y+box.height*.5);
+  await page.mouse.click(box.x+box.width*.12,box.y+box.height*.12);
   await expect(page.getByText("E2E Test Noktası")).toBeVisible();
   await page.reload();
   await page.getByRole("button",{name:/Yönetici/i}).click();

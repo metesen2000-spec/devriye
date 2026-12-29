@@ -22,10 +22,13 @@ jobs:
           node --check src/app.js
           node --check src/db.js
           node --check src/repository.js
+          node --check src/geo.js
           node --check sw.js
           node --check playwright.config.js
       - name: Statik kontroller
         run: npm run test:static
+      - name: MGRS ve GPS birim testleri
+        run: npm run test:unit
       - name: 390 px iki rol E2E testleri ve ekran görüntüleri
         run: npm run test:e2e
       - name: Ekran görüntüsü ve test raporu

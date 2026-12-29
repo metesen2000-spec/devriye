@@ -1,12 +1,13 @@
 import {DevriyeDB,seedDemo} from "./db.js";
 import {DevriyeRepository} from "./repository.js";
+import {assessGpsForGrid,positionToMgrs10m,parseMgrs10m} from "./geo.js";
 
 const $=id=>document.getElementById(id);
 const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",
-  user:null,barracks:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],
-  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null
+  user:null,barracks:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],
+  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null
 };
 let toastTimer=null,operationPending=false;
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -19,12 +20,12 @@ function activePatrol(userId){return state.patrols.find(p=>p.userId===userId&&p.
 function assignedTasks(userId){return state.tasks.filter(t=>t.assignedTo===userId).sort((a,b)=>a.startsAt.localeCompare(b.startsAt))}
 async function refresh(){
   const repo=new DevriyeRepository(db);
-  const [users,barracks,points,routes,tasks,forms,formVersions,records,issues,patrols]=await Promise.all([
+  const [users,barracks,points,routes,tasks,forms,formVersions,records,issues,patrols,events,incidentReports]=await Promise.all([
     db.all("users"),repo.listBarracks(),db.all("points"),db.all("routes"),db.all("tasks"),
-    repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols()
+    repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols(),db.all("events"),db.all("incidentReports")
   ]);
   state.barracks=barracks;state.points=points;state.routes=routes;state.tasks=tasks;
-  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;
+  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;
   state.user=users.find(u=>u.id===(state.role==="admin"?state.adminId:state.staffId))||null;
 }
 function render(){
@@ -105,14 +106,32 @@ function pointList(points,patrol){
  }).join("")+'</div>';
 }
 function staffPatrolView(){
+ if(state.incidentMode==="new")return incidentFormView();
+ if(state.incidentMode==="history")return incidentHistoryView();
  const active=activePatrol(state.staffId),history=state.patrols.filter(p=>p.userId===state.staffId&&p.status!=="active");
  const patrol=state.patrolView==="active"?active:history[0]||null;
  const points=patrol?patrol.pointIds.map(id=>state.points.find(p=>p.id===id)).filter(Boolean):[];
  const done=patrol?Object.keys(patrol.checks||{}).length:0;
+ const readings=state.events.filter(e=>e.type==="patrol.point.checked"&&(!patrol||e.patrolId===patrol.id)).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
+ const gps=state.gps?("±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5)):"Henüz konum alınmadı";
  return pageHeading("SAHA PERSONELİ","Devriye","Atanan rota ve geçmiş kayıtları.")+
  '<div class="tabs"><button class="tab '+(state.patrolView==="active"?"active":"")+'" data-patrol-view="active" type="button">Devriye</button><button class="tab '+(state.patrolView==="history"?"active":"")+'" data-patrol-view="history" type="button">Geçmiş</button></div>'+
- (patrol?'<section class="card"><div class="task-top"><span class="tag '+(active?"green":"muted")+'">'+(active?"DEVAM EDİYOR":"GEÇMİŞ KAYIT")+'</span><span class="tag">'+done+"/"+points.length+'</span></div><h2>'+esc(patrol.routeName||"Devriye rotası")+'</h2><p class="subtitle">'+esc(state.barracks.find(b=>b.id===patrol.barracksId)?.name||"")+' · Başlangıç '+localTime(patrol.startedAt)+'</p><div class="progress-track"><div class="progress-fill" style="width:'+(points.length?done/points.length*100:0)+'%"></div></div>'+pointList(points,patrol)+'</section>':state.patrolView==="history"?emptyState("Geçmiş devriye yok","Tamamlanan devriyeler burada listelenir."):emptyState("Aktif devriye bulunmuyor","Bugün ekranından atanmış bir çevre turu başlatabilirsiniz."))+
+ (patrol?'<section class="card"><div class="task-top"><span class="tag '+(active?"green":"muted")+'">'+(active?"DEVAM EDİYOR":"GEÇMİŞ KAYIT")+'</span><span class="tag">'+done+"/"+points.length+'</span></div><h2>'+esc(patrol.routeName||"Devriye rotası")+'</h2><p class="subtitle">'+esc(state.barracks.find(b=>b.id===patrol.barracksId)?.name||"")+' · Başlangıç '+localTime(patrol.startedAt)+'</p><div class="progress-track"><div class="progress-fill" style="width:'+(points.length?done/points.length*100:0)+'%"></div></div>'+pointList(points,patrol)+'</section>'+
+ '<section class="card scan-card"><div class="eyebrow">KONTROL NOKTASI</div><h2>DEVRİYE NOKTASI OKUTUN</h2><p class="subtitle">Sıradaki nokta: '+esc(points.find(p=>!patrol.checks?.[p.id])?.name||"Rota tamamlandı")+'</p><div class="gps-panel"><strong>GPS: '+(state.gps?"Aktif":"Bekliyor")+'</strong><small>'+esc(gps)+'</small><button class="button secondary full" data-refresh-gps type="button">GPS durumunu yenile</button></div><div class="scan-actions"><button class="button primary" data-qr-scan type="button">QR okut</button><button class="button secondary" data-nfc-scan type="button">NFC kart okut</button><button class="button secondary" data-manual-code type="button">Elle kod gir</button></div><div id="qr-reader" class="qr-reader" hidden><video id="qr-video" autoplay playsinline></video><button class="button secondary full" data-stop-qr type="button">Okuyucuyu kapat</button></div></section>':
+ state.patrolView==="history"?emptyState("Geçmiş devriye yok","Tamamlanan devriyeler burada listelenir."):emptyState("Aktif devriye bulunmuyor","Bugün ekranından atanmış bir çevre turu başlatabilirsiniz."))+
+ '<div class="nav-grid"><button class="nav-card" data-new-incident type="button"><strong>▣ Olay Tutanağı</strong><small>Yeni olay kaydı oluştur</small></button><button class="nav-card" data-incident-history type="button"><strong>▤ Geçmiş Tutanaklar</strong><small>Kaydedilmiş tutanakları görüntüle</small></button></div>'+
+ '<section class="card"><h2>Bugünkü Okumalar</h2>'+(readings.length?readings.map(e=>'<div class="record-row"><strong>'+esc(e.pointName||"Kontrol noktası")+'</strong><small>'+localTime(e.occurredAt)+' · '+esc(e.methodLabel||e.method||"")+' · ±'+Math.round(e.accuracy||0)+' m</small></div>').join(""):emptyState("Bugün henüz okuma yok","Nokta doğrulandığında burada görünecek."))+'</section>'+
  (state.patrolView==="history"&&history.length>1?'<section class="card"><h2>Diğer devriyeler</h2>'+history.slice(1).map(h=>'<div class="record-row"><strong>'+esc(h.routeName)+'</strong><small>'+localDate(h.startedAt)+' · '+localTime(h.startedAt)+'</small></div>').join("")+'</section>':"");
+}
+function incidentFormView(){
+ return pageHeading("SAHA PERSONELİ","Olay Tutanağı","Saat ve konum otomatik kaydedilir.")+
+ '<button class="text-button" data-incident-back type="button">← Devriyeye dön</button><section class="card"><label class="field"><span>Açıklama</span><textarea id="incident-description" rows="4" maxlength="2000" placeholder="Olayı ve alınan ilk tedbirleri açıklayın."></textarea></label><label class="field"><span>Fotoğraf</span><input id="incident-photo" type="file" accept="image/*" capture="environment"></label><p class="footer-note">Fotoğraf cihazda saklanır. Konum izni verilmezse tutanak konum bilgisi olmadan kaydedilir.</p><button class="button primary full" data-save-incident type="button">Tutanağı kaydet</button></section>';
+}
+function incidentHistoryView(){
+ const reports=state.incidentReports.filter(r=>r.createdBy===state.staffId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ return pageHeading("SAHA PERSONELİ","Geçmiş Tutanaklar",reports.length+" kayıt")+
+ '<button class="text-button" data-incident-back type="button">← Devriyeye dön</button>'+
+ (reports.length?reports.map(r=>'<section class="card"><span class="tag amber">'+esc(r.status||"Kaydedildi")+'</span><h2>'+localDate(r.createdAt)+' · '+localTime(r.createdAt)+'</h2><p class="subtitle">'+esc(r.description)+'</p><small class="muted">'+(r.latitude!=null?r.latitude.toFixed(5)+", "+r.longitude.toFixed(5)+" · ±"+Math.round(r.accuracy||0)+" m":"Konum kaydedilmedi")+'</small></section>').join(""):emptyState("Tutanak bulunmuyor","Yeni olay tutanağı oluşturduğunuzda burada listelenir."));
 }
 function staffFormsView(){
  const assigned=assignedTasks(state.staffId).filter(t=>t.kind==="form"&&t.status!=="completed");
@@ -125,9 +144,15 @@ function formPreviewView(formId){
  const form=state.forms.find(x=>x.id===formId);
  if(!form)return emptyState("Form bulunamadı","Form görevi artık mevcut değil.");
  const questions=state.formVersions.filter(x=>x.formId===formId).sort((a,b)=>b.version-a.version)[0]?.questions||[];
- return '<button class="text-button" data-back-forms type="button">← Form listesi</button>'+pageHeading("FORM ÖNİZLEME",esc(form.title),"Sürüm "+form.currentVersion+" · Demo form şeması")+
- '<section class="card">'+questions.map(q=>'<div class="question-preview"><strong>'+q.number+'. '+esc(q.label)+(q.required?' <span class="required">*</span>':"")+'</strong><small>'+esc(q.type==="yesno"?"Evet / Hayır":q.type==="text"?"Metin yanıtı":"Fotoğraf")+'</small></div>').join("")+
- '<div class="notice">Bu Aşama 1 görünümü form şemasını doğrular; cevap kaydı ve fotoğraf damgası Aşama 2 işlevidir.</div></section>';
+ return '<button class="text-button" data-back-forms type="button">← Form listesi</button>'+pageHeading("SAHA PERSONELİ · FORM",esc(form.title),"Sürüm "+form.currentVersion+" · Zorunlu soruları yanıtlayın")+
+ '<form id="field-form" class="card">'+questions.map(q=>{
+  const required=q.required?' <span class="required">*</span>':"";
+  if(q.type==="yesno")return '<fieldset class="question-field"><legend>'+q.number+'. '+esc(q.label)+required+'</legend><div class="answer-actions"><label><input type="radio" name="answer-'+q.id+'" value="yes" '+(q.required?"required":"")+'> Evet</label><label><input type="radio" name="answer-'+q.id+'" value="no"> Hayır</label></div></fieldset>';
+  if(q.type==="text")return '<label class="field question-field"><span>'+q.number+'. '+esc(q.label)+required+'</span><textarea name="answer-'+q.id+'" rows="3" '+(q.required?"required":"")+'></textarea></label>';
+  if(q.type==="photo")return '<label class="field question-field"><span>'+q.number+'. '+esc(q.label)+required+'</span><input type="file" accept="image/*" capture="environment" data-form-photo="'+q.id+'" '+(q.required?"required":"")+'><small class="muted">Fotoğrafa tarih, saat, koordinat ve GPS hata payı damgalanır.</small><div class="photo-preview" data-photo-preview="'+q.id+'"></div></label>';
+  return "";
+ }).join("")+
+ '<div class="form-score-note">Uygunsuz cevaplar otomatik sorun kaydı oluşturur. Puan soru ağırlıklarına göre hesaplanır.</div><button class="button primary full" type="submit">Formu kaydet ve gönder</button></form>';
 }
 function staffIssuesView(){
  const issues=state.issues.filter(i=>i.assigneeId===state.staffId);
@@ -179,24 +204,229 @@ function adminAnalyticsView(){
  return pageHeading("YÖNETİCİ · HESABIM","Analitik","Demo veri kapsamı")+
  '<section class="card"><div class="stat-row"><div class="stat"><strong>'+state.records.length+'</strong><span>Kayıt</span></div><div class="stat"><strong>'+state.issues.length+'</strong><span>Sorun</span></div><div class="stat"><strong>'+state.tasks.length+'</strong><span>Görev</span></div></div><p class="subtitle">Skorlar ve dönem grafikleri Aşama 4 iş kurallarıyla üretilecek. Şu an hesaplanmış analitik sonucu gösterilmemektedir.</p></section>';
 }
+function pointQrDataUrl(point){
+ if(!window.qrcode)throw new Error("QR üretici yüklenemedi.");
+ const qr=window.qrcode(0,"M");qr.addData(point.qrToken||point.code);qr.make();return qr.createDataURL(5,10);
+}
 function adminBuildingsView(){
  const b=activeBarracks();
  if(!b)return pageHeading("YÖNETİCİ · BİNALAR","Binalar")+emptyState("Bina tanımlı değil","Demo veri tabanında bina bulunamadı.");
- const points=pointsFor(b.id,state.zone);
+ const points=pointsFor(b.id,state.zone),qrPoint=state.points.find(p=>p.id===state.qrPointId);
+ let qrPanel="";
+ if(qrPoint){try{qrPanel='<section class="card qr-print" id="qr-print"><div class="eyebrow">KONTROL NOKTASI QR</div><h2>'+esc(qrPoint.name)+'</h2><img id="point-qr" class="point-qr" src="'+pointQrDataUrl(qrPoint)+'" alt="'+esc(qrPoint.name)+' QR kodu"><p class="subtitle">'+esc(qrPoint.code)+' · '+esc(qrPoint.mgrs||"MGRS tanımsız")+'</p><button class="button primary full" data-print-qr type="button">QR kodunu yazdır</button><button class="text-button full" data-close-qr type="button">Kapat</button></section>'}catch(error){qrPanel='<div class="notice">'+esc(error.message)+'</div>'}}
  return pageHeading("YÖNETİCİ · BİNALAR","Harita yönetimi","Kışla ve kuşak kontrol noktaları.")+
  '<label class="field"><span>Kışla seç</span><select id="barracks-select">'+state.barracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
  '<section class="card"><h2>'+esc(b.name)+' · Genel harita</h2><div class="map-frame main-map"><img src="'+esc(b.map)+'" alt="'+esc(b.name)+' genel haritası"></div></section>'+
  '<div class="tabs"><button class="tab '+(state.zone==="inner"?"active":"")+'" data-zone="inner" type="button">İç Kuşak</button><button class="tab '+(state.zone==="outer"?"active":"")+'" data-zone="outer" type="button">Dış Kuşak</button></div>'+
  '<section class="card"><h2>'+esc(b.name)+' · '+(state.zone==="inner"?"İç Kuşak":"Dış Kuşak")+'</h2><div class="map-frame admin-map" id="map-frame"><img src="'+esc(state.zone==="inner"?b.innerMap:b.outerMap)+'" alt="'+esc(state.zone==="inner"?"İç Kuşak":"Dış Kuşak")+' haritası">'+points.map(p=>'<button class="map-marker admin-marker" data-point="'+p.id+'" style="--x:'+p.x+'%;--y:'+p.y+'%" title="'+esc(p.name)+'" type="button">'+esc(p.code.slice(-2))+'</button>').join("")+'</div><button class="button primary full" id="add-point" type="button" '+(operationPending?"disabled":"")+' style="margin-top:13px">'+(state.addPoint?"Haritada yer seçin":"＋ Kontrol noktası oluştur")+'</button><p class="footer-note">Yeni nokta eklemek için haritada yer seçin. Var olan işaretleri sürükleyerek konumlarını düzenleyebilirsiniz.</p></section>'+
- '<div class="points-head"><h2>Nöbet yerleri</h2><span class="tag">'+points.length+' NOKTA</span></div>'+
- (points.length?'<div class="point-list">'+points.map(p=>'<div class="point-item"><span class="point-bullet">'+esc(p.code.slice(-2))+'</span><div class="point-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · Haritada %'+Number(p.x).toFixed(1)+', %'+Number(p.y).toFixed(1)+'</small></div><button class="icon-button small" data-delete-point="'+p.id+'" type="button" aria-label="'+esc(p.name)+' sil">×</button></div>').join("")+'</div>':emptyState("Bu kuşakta nöbet yeri yok","Haritada konum seçerek ilk noktayı tanımlayın."));
+ '<div class="points-head"><h2>Kontrol noktaları</h2><span class="tag">'+points.length+' NOKTA</span></div>'+
+ (points.length?'<div class="point-list">'+points.map(p=>'<div class="point-item"><span class="point-bullet">'+esc(p.code.slice(-2))+'</span><div class="point-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · '+esc(p.mgrs||"MGRS tanımsız")+'</small><div class="point-actions"><button class="text-button" data-show-qr="'+p.id+'" type="button">QR üret</button><button class="text-button" data-register-nfc="'+p.id+'" type="button">Kart okut/kaydet</button><button class="text-button" data-write-nfc="'+p.id+'" type="button">Karta kod yaz</button><button class="text-button" data-edit-mgrs="'+p.id+'" type="button">MGRS düzenle</button></div></div><button class="icon-button small" data-delete-point="'+p.id+'" type="button" aria-label="'+esc(p.name)+' sil">×</button></div>').join("")+'</div>':emptyState("Bu kuşakta kontrol noktası yok","Haritada konum seçerek ilk noktayı tanımlayın."))+qrPanel;
 }
 function bindStaff(){
  document.querySelectorAll("[data-start-task]").forEach(button=>button.addEventListener("click",()=>startPatrol(button.dataset.startTask)));
- document.querySelectorAll("[data-open-patrol]").forEach(button=>button.addEventListener("click",()=>{state.tab="patrol";state.patrolView="active";render()}));
+ document.querySelectorAll("[data-open-patrol]").forEach(button=>button.addEventListener("click",()=>{state.tab="patrol";state.patrolView="active";state.incidentMode=null;render()}));
  document.querySelectorAll("#view [data-open-form]").forEach(button=>button.addEventListener("click",()=>{state.tab="forms";state.selectedFormId=button.dataset.openForm;render()}));
- document.querySelectorAll("[data-back-forms]").forEach(button=>button.addEventListener("click",()=>{state.selectedFormId=null;render()}));
- document.querySelectorAll("[data-patrol-view]").forEach(button=>button.addEventListener("click",()=>{state.patrolView=button.dataset.patrolView;render()}));
+ document.querySelectorAll("[data-back-forms]").forEach(button=>button.addEventListener("click",()=>{state.selectedFormId=null;state.pendingPhotos={};render()}));
+ document.querySelectorAll("[data-patrol-view]").forEach(button=>button.addEventListener("click",()=>{state.patrolView=button.dataset.patrolView;state.incidentMode=null;render()}));
+ document.querySelectorAll("[data-refresh-gps]").forEach(button=>button.addEventListener("click",refreshGps));
+ document.querySelectorAll("[data-manual-code]").forEach(button=>button.addEventListener("click",()=>{const code=window.prompt("Kontrol noktası kodunu girin:");if(code!==null)handlePointCode(code,"Elle kod")}));
+ document.querySelectorAll("[data-qr-scan]").forEach(button=>button.addEventListener("click",startQrScanner));
+ document.querySelectorAll("[data-stop-qr]").forEach(button=>button.addEventListener("click",stopQrScanner));
+ document.querySelectorAll("[data-nfc-scan]").forEach(button=>button.addEventListener("click",startNfcScanner));
+ document.querySelectorAll("[data-new-incident]").forEach(button=>button.addEventListener("click",()=>{state.incidentMode="new";render()}));
+ document.querySelectorAll("[data-incident-history]").forEach(button=>button.addEventListener("click",()=>{state.incidentMode="history";render()}));
+ document.querySelectorAll("[data-incident-back]").forEach(button=>button.addEventListener("click",()=>{state.incidentMode=null;render()}));
+ document.querySelectorAll("[data-save-incident]").forEach(button=>button.addEventListener("click",saveIncidentReport));
+ const incidentPhoto=$("incident-photo");if(incidentPhoto)incidentPhoto.addEventListener("change",()=>{state.incidentPhoto=incidentPhoto.files?.[0]||null});
+ document.querySelectorAll("[data-form-photo]").forEach(input=>input.addEventListener("change",()=>captureFormPhoto(input.dataset.formPhoto,input.files?.[0])));
+ const form=$("field-form");if(form)form.addEventListener("submit",event=>{event.preventDefault();submitFieldForm()});
+}
+async function registerNfcTag(pointId){
+ if(!("NDEFReader" in window))return toast("Bu cihaz/tarayıcı Web NFC desteklemiyor. Android Chrome veya QR/elle kod kullanın.");
+ const point=state.points.find(p=>p.id===pointId);if(!point)return;
+ try{
+  const reader=new NDEFReader();state.nfcReader=reader;
+  reader.onreading=async event=>{
+   const record=event.message.records.find(item=>item.recordType==="text"||item.recordType==="url");
+   if(!record)return toast("Kartta kaydedilebilir metin kaydı bulunamadı.");
+   const value=new TextDecoder(record.encoding||"utf-8").decode(record.data).trim();
+   if(!value)return toast("NFC kartı boş.");
+   point.nfcTagId=value;await db.put("points",point);await refresh();render();toast("NFC kartı bu kontrol noktasına kaydedildi.");
+   reader.onreading=null;
+  };
+  reader.onreadingerror=()=>toast("NFC kartı okunamadı.");
+  await reader.scan();toast("Kartı telefona yaklaştırın; kart içindeki metin kodu kaydedilecek.");
+ }catch(error){toast(error.name==="NotAllowedError"?"NFC izni reddedildi.":"NFC okuyucu başlatılamadı: "+error.message)}
+}
+async function writeNfcTag(pointId){
+ if(!("NDEFReader" in window))return toast("Bu cihaz/tarayıcı Web NFC desteklemiyor. Android Chrome gerekir.");
+ const point=state.points.find(p=>p.id===pointId);if(!point)return;
+ try{
+  const reader=new NDEFReader();await reader.write({records:[{recordType:"text",data:point.qrToken||point.code}]});
+  point.nfcTagId=point.qrToken||point.code;await db.put("points",point);await refresh();render();toast("NFC karta kontrol noktası kodu yazıldı ve kaydedildi.");
+ }catch(error){toast(error.name==="NotAllowedError"?"NFC yazma izni reddedildi.":"NFC karta yazılamadı: "+error.message)}
+}
+function getCurrentPosition(){
+ return new Promise((resolve,reject)=>{
+  if(!navigator.geolocation)return reject(new Error("Bu cihaz konum hizmeti sunmuyor."));
+  navigator.geolocation.getCurrentPosition(
+   position=>resolve({latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy,timestamp:position.timestamp}),
+   error=>reject(new Error(error.code===1?"Konum izni reddedildi. Tarayıcı ayarlarından konum izni verin.":error.code===2?"Konum alınamadı. GPS sinyalini kontrol edin.":"Konum isteği zaman aşımına uğradı.")),
+   {enableHighAccuracy:true,timeout:15000,maximumAge:0}
+  );
+ });
+}
+async function refreshGps(){
+ try{state.gps=await getCurrentPosition();render();toast("GPS konumu güncellendi. Hata payı ±"+Math.round(state.gps.accuracy)+" m.")}
+ catch(error){state.gps=null;render();toast(error.message)}
+}
+function stopQrScanner(){
+ if(state.qrFrame)cancelAnimationFrame(state.qrFrame);
+ state.qrFrame=0;
+ if(state.qrStream){state.qrStream.getTracks().forEach(track=>track.stop());state.qrStream=null}
+ const reader=$("qr-reader");if(reader)reader.hidden=true;
+}
+async function startQrScanner(){
+ if(!window.jsQR)return toast("QR okuyucu dosyası yüklenemedi.");
+ if(!navigator.mediaDevices?.getUserMedia)return toast("Bu tarayıcı kamera erişimini desteklemiyor. Elle kod girişini kullanın.");
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"}}});
+  state.qrStream=stream;
+  const reader=$("qr-reader"),video=$("qr-video"),canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
+  reader.hidden=false;video.srcObject=stream;await video.play();
+  const scan=()=>{
+   if(!state.qrStream)return;
+   if(video.readyState>=2&&video.videoWidth){
+    canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+    const result=window.jsQR(pixels.data,pixels.width,pixels.height,{inversionAttempts:"attemptBoth"});
+    if(result?.data){stopQrScanner();handlePointCode(result.data,"QR");return}
+   }
+   state.qrFrame=requestAnimationFrame(scan);
+  };
+  state.qrFrame=requestAnimationFrame(scan);
+ }catch(error){stopQrScanner();toast(error.name==="NotAllowedError"?"Kamera izni reddedildi. Tarayıcı ayarlarından kamera izni verin.":"Kamera açılamadı: "+error.message)}
+}
+async function startNfcScanner(){
+ if(!("NDEFReader" in window))return toast("Bu cihaz/tarayıcı Web NFC desteklemiyor. QR veya elle kod girişini kullanın.");
+ try{
+  const reader=new NDEFReader();state.nfcReader=reader;
+  reader.onreading=event=>{
+   const record=event.message.records.find(item=>item.recordType==="text"||item.recordType==="url");
+   if(!record)return toast("NFC kartında okunabilir kontrol noktası kodu bulunamadı.");
+   const code=new TextDecoder(record.encoding||"utf-8").decode(record.data);
+   handlePointCode(code,"NFC");
+  };
+  reader.onreadingerror=()=>toast("NFC kartı okunamadı. Kartı tekrar yaklaştırın.");
+  await reader.scan();
+  toast("NFC hazır. Kontrol noktası kartını telefona yaklaştırın.");
+ }catch(error){toast(error.name==="NotAllowedError"?"NFC izni reddedildi.":"NFC başlatılamadı: "+error.message)}
+}
+async function handlePointCode(rawCode,method){
+ const patrol=activePatrol(state.staffId);
+ if(!patrol)return toast("Önce atanmış devriyeyi başlatın.");
+ const code=String(rawCode||"").trim();
+ const point=state.points.find(p=>[p.code,p.qrToken,p.nfcTagId].filter(Boolean).some(value=>String(value).toLocaleLowerCase("tr-TR")===code.toLocaleLowerCase("tr-TR")));
+ if(!point)return toast("Okutulan kod tanımlı bir kontrol noktasıyla eşleşmiyor.");
+ const next=patrol.pointIds.map(id=>state.points.find(p=>p.id===id)).find(p=>p&&!patrol.checks?.[p.id]);
+ if(!next)return toast("Bu devriyenin tüm noktaları tamamlandı.");
+ if(point.id!==next.id)return toast("Sıradaki kontrol noktası: "+next.name);
+ if(!point.mgrs)return toast("Bu kontrol noktası için yönetici MGRS koordinatı tanımlamalı.");
+ let position;
+ try{position=await getCurrentPosition();state.gps=position}
+ catch(error){toast(error.message+" Konum doğrulanmadan devriye kaydedilemez.");return}
+ let assessment;
+ try{assessment=assessGpsForGrid(point.mgrs,position,10)}
+ catch(error){toast("MGRS koordinatı geçersiz: "+error.message);return}
+ if(!assessment.inside)return toast(assessment.reason+" Beklenen kare: "+assessment.expected+" · Telefon: "+assessment.actual);
+ let gpsMethod="gps";
+ if(assessment.requiresManual){
+  if(!window.confirm(assessment.reason+"\nBildirilen konum kare içinde. Elle teyit ederek kaydedilsin mi?"))return;
+  gpsMethod="manual-gps-confirm";
+ }
+ const checkedAt=new Date().toISOString();
+ const methodLabel=method+" · "+(gpsMethod==="gps"?"GPS":"Elle GPS teyidi");
+ patrol.checks={...(patrol.checks||{}),[point.id]:{checkedAt,method:methodLabel,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,mgrs:assessment.actual}};
+ const completed=patrol.pointIds.every(id=>patrol.checks[id]);
+ if(completed){patrol.status="completed";patrol.completedAt=checkedAt}
+ try{
+  await db.put("patrols",patrol);
+  await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"patrol.point.checked",patrolId:patrol.id,pointId:point.id,pointName:point.name,method:methodLabel,methodLabel,occurredAt:checkedAt,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,mgrs:assessment.actual});
+  if(completed){const task=state.tasks.find(t=>t.id===patrol.taskId);if(task)await db.put("tasks",{...task,status:"completed",completedAt:checkedAt})}
+  await refresh();state.gps=position;
+  if(point.formId){state.tab="forms";state.selectedFormId=point.formId}else{state.tab="patrol";state.patrolView="active"}
+  render();toast(completed?"Devriye tamamlandı.":"Kontrol noktası doğrulandı.");
+ }catch(error){toast("Kontrol kaydı kaydedilemedi: "+error.message)}
+}
+async function stampPhoto(file,position){
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();
+  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("Fotoğraf açılamadı."));img.src=url});
+  const canvas=document.createElement("canvas"),scale=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const stamp=[new Date().toLocaleString("tr-TR"),position?position.latitude.toFixed(6)+", "+position.longitude.toFixed(6):"Konum alınamadı",position?"GPS hata payı ±"+Math.round(position.accuracy)+" m":"GPS hata payı: yok"];
+  const font=Math.max(14,Math.round(canvas.width*.018)),line=font*1.55,pad=font*.7,height=line*stamp.length+pad*2;
+  ctx.fillStyle="rgba(0,0,0,.72)";ctx.fillRect(0,canvas.height-height,canvas.width,height);
+  ctx.fillStyle="#fff";ctx.font="600 "+font+"px system-ui";stamp.forEach((text,index)=>ctx.fillText(text,pad,canvas.height-height+pad+font+index*line,canvas.width-pad*2));
+  return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Fotoğraf damgası oluşturulamadı.")),"image/jpeg",.88));
+ }finally{URL.revokeObjectURL(url)}
+}
+async function captureFormPhoto(questionId,file){
+ if(!file)return;
+ try{
+  let position=null;try{position=await getCurrentPosition()}catch(error){toast("Fotoğraf konumu eklenemedi: "+error.message)}
+  const blob=await stampPhoto(file,position),id=crypto.randomUUID(),createdAt=new Date().toISOString();
+  await db.put("media",{id,ownerId:state.staffId,createdAt,blob,type:"image/jpeg",name:file.name,metadata:position||null});
+  state.pendingPhotos[questionId]=id;
+  const preview=document.querySelector('[data-photo-preview="'+questionId+'"]');
+  if(preview){const url=URL.createObjectURL(blob);preview.innerHTML='<img alt="Damgalanmış fotoğraf önizlemesi" src="'+url+'">'}
+  toast("Fotoğraf damgalandı ve cihazda saklandı.");
+ }catch(error){toast("Fotoğraf işlenemedi: "+error.message)}
+}
+async function submitFieldForm(){
+ const formElement=$("field-form"),form=state.forms.find(x=>x.id===state.selectedFormId);
+ if(!formElement||!form)return;
+ const version=state.formVersions.filter(x=>x.formId===form.id).sort((a,b)=>b.version-a.version)[0];
+ if(!version)return toast("Form sürümü bulunamadı.");
+ const answers={},issues=[];let possible=0,earned=0;
+ for(const q of version.questions){
+  const control=formElement.elements.namedItem("answer-"+q.id);
+  let answer=null;
+  if(q.type==="yesno")answer=control?formElement.querySelector('input[name="answer-'+q.id+'"]:checked')?.value||null:null;
+  else if(q.type==="text")answer=control?.value?.trim()||null;
+  else if(q.type==="photo")answer=state.pendingPhotos[q.id]||null;
+  if(q.required&&!answer)return toast(q.number+". soru zorunludur.");
+  if(answer!==null){
+   answers[q.id]=answer;possible+=Number(q.weight||0);
+   const failed=q.type==="yesno"&&q.trigger&&answer===q.trigger;
+   if(!failed)earned+=Number(q.weight||0);
+   if(failed)issues.push({id:crypto.randomUUID(),title:q.label,description:"Tetikleyen cevap: "+(answer==="yes"?"Evet":"Hayır"),status:"Açık",priority:"Orta",assigneeId:"",createdAt:new Date().toISOString(),dueAt:new Date(Date.now()+24*3600000).toISOString(),formId:form.id,formTitle:form.title,formVersion:version.version,sourceQuestionId:q.id,triggerAnswer:answer,barracksId:assignedTasks(state.staffId).find(t=>t.formId===form.id)?.barracksId||"",recordId:null});
+  }
+ }
+ const score=possible?Math.round(earned/possible*100):0,createdAt=new Date().toISOString();
+ const recordId=crypto.randomUUID(),record={id:recordId,formId:form.id,formTitle:form.title,formVersion:version.version,createdBy:state.staffId,createdByName:state.user?.displayName||"Demo Personel",createdAt,answers,score,passed:score>=Number(form.passingScore||0),photoIds:Object.values(state.pendingPhotos),demo:true};
+ issues.forEach(issue=>issue.recordId=recordId);
+ try{
+  await db.put("records",record);if(issues.length)await db.bulkPut("issues",issues);
+  const task=assignedTasks(state.staffId).find(t=>t.kind==="form"&&t.formId===form.id);
+  if(task)await db.put("tasks",{...task,status:"completed",completedAt:createdAt});
+  state.pendingPhotos={};state.selectedFormId=null;await refresh();render();
+  toast(issues.length?issues.length+" uygunsuzluk kaydı açıldı. Form puanı: "+score:"Form kaydedildi. Puan: "+score);
+ }catch(error){toast("Form kaydedilemedi: "+error.message)}
+}
+async function saveIncidentReport(){
+ const description=$("incident-description")?.value.trim()||"";
+ if(!description)return toast("Olay açıklaması zorunludur.");
+ let position=null,locationWarning="";try{position=await getCurrentPosition()}catch(error){locationWarning=error.message}
+ const file=state.incidentPhoto||$("incident-photo")?.files?.[0]||null,photoIds=[];
+ try{
+  if(file){const blob=await stampPhoto(file,position),id=crypto.randomUUID();await db.put("media",{id,ownerId:state.staffId,createdAt:new Date().toISOString(),blob,type:"image/jpeg",name:file.name,metadata:position});photoIds.push(id)}
+  const createdAt=new Date().toISOString();
+  await db.put("incidentReports",{id:crypto.randomUUID(),createdBy:state.staffId,createdByName:state.user?.displayName||"Demo Personel",createdAt,description,status:"Kaydedildi",latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,photoIds,demo:true});
+  state.incidentPhoto=null;state.incidentMode="history";await refresh();render();toast(locationWarning?"Konum kaydedilemedi; tutanak konum olmadan cihazda kaydedildi.":"Olay tutanağı cihazda kaydedildi.");
+ }catch(error){toast("Tutanak kaydedilemedi: "+error.message)}
 }
 async function startPatrol(taskId){
  if(operationPending)return;
@@ -237,12 +467,15 @@ function bindAdmin(){
    const prefix=state.zone==="inner"?"IC":"DK";
    const code=window.prompt("Kontrol noktası kodu:",prefix+"-"+String(current.length+1).padStart(2,"0"));
    if(code===null)return;
+   const mgrs=window.prompt("MGRS koordinatı (10 m hassasiyet):","35 SMD 2344-2946");
+   if(mgrs===null)return;
+   try{parseMgrs10m(mgrs)}catch(error){return toast(error.message)}
    if(!name.trim()||!code.trim())return toast("Ad ve kod boş bırakılamaz.");
    if(state.points.some(p=>p.barracksId===state.barracksId&&p.code.toLocaleLowerCase("tr-TR")===code.trim().toLocaleLowerCase("tr-TR")))return toast("Bu kontrol noktası kodu zaten kullanılıyor.");
    if(operationPending)return;
    operationPending=true;
    try{
-    await db.put("points",{id:crypto.randomUUID(),barracksId:state.barracksId,zone:state.zone,name:name.trim(),code:code.trim(),x,y,mgrs:"",nfcTagId:"",qrToken:"DEMO-"+code.trim(),active:true,order:current.length+1});
+    await db.put("points",{id:crypto.randomUUID(),barracksId:state.barracksId,zone:state.zone,name:name.trim(),code:code.trim(),x,y,mgrs:parseMgrs10m(mgrs).canonical,nfcTagId:"",qrToken:"DEMO-"+code.trim(),active:true,order:current.length+1});
     state.addPoint=false;await refresh();render();toast("Kontrol noktası kaydedildi.");
    }catch(error){toast("Nokta kaydedilemedi: "+error.message)}
    finally{operationPending=false}
@@ -267,6 +500,16 @@ function bindAdmin(){
    pin.addEventListener("pointerup",finish);pin.addEventListener("pointercancel",finish);
   });
  }
+ document.querySelectorAll("[data-show-qr]").forEach(button=>button.addEventListener("click",()=>{state.qrPointId=button.dataset.showQr;render()}));
+ document.querySelectorAll("[data-close-qr]").forEach(button=>button.addEventListener("click",()=>{state.qrPointId=null;render()}));
+ document.querySelectorAll("[data-print-qr]").forEach(button=>button.addEventListener("click",()=>window.print()));
+ document.querySelectorAll("[data-edit-mgrs]").forEach(button=>button.addEventListener("click",async()=>{
+  const point=state.points.find(p=>p.id===button.dataset.editMgrs);if(!point)return;
+  const value=window.prompt("10 m hassasiyetli MGRS koordinatı:",point.mgrs||"");if(value===null)return;
+  try{point.mgrs=parseMgrs10m(value).canonical;await db.put("points",point);await refresh();render();toast("MGRS koordinatı kaydedildi.")}catch(error){toast(error.message)}
+ }));
+ document.querySelectorAll("[data-register-nfc]").forEach(button=>button.addEventListener("click",()=>registerNfcTag(button.dataset.registerNfc)));
+ document.querySelectorAll("[data-write-nfc]").forEach(button=>button.addEventListener("click",()=>writeNfcTag(button.dataset.writeNfc)));
  document.querySelectorAll("[data-delete-point]").forEach(button=>button.addEventListener("click",async()=>{
   if(operationPending)return;
   const point=state.points.find(p=>p.id===button.dataset.deletePoint);if(!point)return;

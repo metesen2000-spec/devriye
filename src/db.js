@@ -1,5 +1,7 @@
 const DB_NAME = "devriye-field-demo";
-const DB_VERSION = 2;
+import {positionToMgrs10m} from "./geo.js";
+
+const DB_VERSION = 3;
 const STORES = {
   users: [["role","role"],["active","active"]],
   barracks: [["active","active"]],
@@ -11,7 +13,10 @@ const STORES = {
   records: [["formId","formId"],["assignedTo","assignedTo"],["createdAt","createdAt"]],
   issues: [["status","status"],["assigneeId","assigneeId"],["dueAt","dueAt"]],
   patrols: [["userId","userId"],["status","status"],["startedAt","startedAt"]],
-  events: [["actorId","actorId"],["pointId","pointId"],["occurredAt","occurredAt"]],
+  events: [["actorId","actorId"],["pointId","pointId"],["occurredAt","occurredAt"],["patrolId","patrolId"]],
+  readings: [["patrolId","patrolId"],["pointId","pointId"],["checkedAt","checkedAt"]],
+  incidentReports: [["createdBy","createdBy"],["createdAt","createdAt"],["status","status"]],
+  media: [["ownerId","ownerId"],["createdAt","createdAt"]],
   settings: []
 };
 function requestResult(request) {
@@ -95,12 +100,12 @@ export const demoBarracks=[
   {id:"k3",name:"Kışla 3",map:"./harita3.PNG",innerMap:"./içkuşak.PNG",outerMap:"./dışkuşak.PNG",active:true}
 ];
 export const demoPoints=[
-  {id:"k1-i-01",barracksId:"k1",zone:"inner",name:"Ana giriş kontrolü",code:"IC-01",x:27,y:42,mgrs:"",nfcTagId:"",qrToken:"DEMO-IC-01",active:true,order:1},
-  {id:"k1-i-02",barracksId:"k1",zone:"inner",name:"İç kuşak kontrolü",code:"IC-02",x:68,y:28,mgrs:"",nfcTagId:"",qrToken:"DEMO-IC-02",active:true,order:2},
-  {id:"k1-o-01",barracksId:"k1",zone:"outer",name:"Dış çevre kontrolü",code:"DK-01",x:51,y:73,mgrs:"",nfcTagId:"",qrToken:"DEMO-DK-01",active:true,order:1}
+  {id:"k1-i-01",barracksId:"k1",zone:"inner",name:"Ana giriş kontrolü",code:"IC-01",x:27,y:42,mgrs:positionToMgrs10m(0,0),nfcTagId:"",qrToken:"DEMO-IC-01",active:true,order:1},
+  {id:"k1-i-02",barracksId:"k1",zone:"inner",name:"İç kuşak kontrolü",code:"IC-02",x:68,y:28,mgrs:positionToMgrs10m(0,0),nfcTagId:"",qrToken:"DEMO-IC-02",active:true,order:2},
+  {id:"k1-o-01",barracksId:"k1",zone:"outer",name:"Dış çevre kontrolü",code:"DK-01",x:51,y:73,mgrs:positionToMgrs10m(0,0),nfcTagId:"",qrToken:"DEMO-DK-01",active:true,order:1}
 ];
 export async function seedDemo(db){
-  if(await db.get("settings","seed-v2"))return;
+  if(await db.get("settings","seed-v3"))return;
   const now=Date.now();
   const iso=ms=>new Date(ms).toISOString();
   const staffId="demo-staff";
@@ -118,7 +123,8 @@ export async function seedDemo(db){
   ]};
   await db.bulkPut("users",[
     {id:"demo-admin",role:"admin",displayName:"Demo Yönetici",phone:"",active:true},
-    {id:staffId,role:"staff",displayName:"Demo Saha Personeli",phone:"",active:true}
+    {id:staffId,role:"staff",displayName:"Demo Personel 01",phone:"",active:true},
+    ...Array.from({length:5},(_,i)=>({id:"demo-staff-"+String(i+2).padStart(2,"0"),role:"staff",displayName:"Demo Personel "+String(i+2).padStart(2,"0"),phone:"",active:true}))
   ]);
   await db.bulkPut("barracks",demoBarracks);
   await db.bulkPut("points",demoPoints);
@@ -126,5 +132,8 @@ export async function seedDemo(db){
   await db.bulkPut("tasks",tasks);
   await db.put("forms",form);
   await db.put("formVersions",version);
-  await db.put("settings",{id:"seed-v2",createdAt:iso(now),demo:true,schemaVersion:2});
+  await db.put("records",{id:"demo-record-01",formId:form.id,formTitle:form.title,formVersion:1,createdBy:staffId,createdByName:"Demo Personel 01",createdAt:iso(now-2*3600000),answers:{q1:"yes",q2:"yes",q3:"Örnek kontrol kaydı"},score:100,passed:true,photoIds:[],demo:true});
+  await db.put("issues",{id:"demo-issue-01",title:"Örnek uygunsuzluk",description:"Demo kayıt: kontrol sorusu için takip gerektiren örnek bulgu.",status:"Açık",priority:"Orta",assigneeId:"",createdAt:iso(now-90*60000),dueAt:iso(now+24*3600000),formId:form.id,formTitle:form.title,sourceQuestionId:"q1",triggerAnswer:"no",barracksId:"k1",demo:true});
+  await db.put("incidentReports",{id:"demo-incident-01",createdBy:staffId,createdByName:"Demo Personel 01",createdAt:iso(now-50*60000),description:"Örnek olay tutanağı kaydı.",status:"Kaydedildi",latitude:null,longitude:null,accuracy:null,photoIds:[],demo:true});
+  await db.put("settings",{id:"seed-v3",createdAt:iso(now),demo:true,schemaVersion:3});
 }
