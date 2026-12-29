@@ -83,16 +83,16 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
   }
  }
  await page.locator("#watch-barracks-select").selectOption("k1");
- const gpsSiteId=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("watchSites","readonly"),q=tx.objectStore("watchSites").getAll();q.onsuccess=()=>resolve(q.result.find(x=>x.name==="KONTROL-k1-inner-1")?.id);q.onerror=()=>reject(q.error)};
- }));
- const gpsAnswers=["39.123450","32.123450"];const gpsHandler=dialog=>dialog.accept(gpsAnswers.shift()??"");
- await page.locator("#watch-barracks-select").selectOption("k1");
- page.on("dialog",gpsHandler);await page.locator('[data-edit-watch-gps="'+gpsSiteId+'"]').click();page.off("dialog",gpsHandler);
  await page.reload();
  await chooseRole(page,"admin");
  await page.locator('#bottom-nav [data-tab="home"]').click();
  await page.locator('[data-tab-go="watch"]').click();
+ await expect(page.locator("#watch-barracks-select")).toHaveValue("k1");
+ const gpsRow=page.locator(".point-item").filter({hasText:"KONTROL-k1-inner-1"});
+ await expect(gpsRow).toBeVisible();
+ const gpsAnswers=["39.123450","32.123450"];const gpsHandler=dialog=>dialog.accept(gpsAnswers.shift()??"");
+ page.on("dialog",gpsHandler);await gpsRow.locator("[data-edit-watch-gps]").click();page.off("dialog",gpsHandler);
+ await expect(page.locator("#toast")).toContainText("GPS koordinatları kaydedildi");
  const persisted=await page.evaluate(()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("watchSites","readonly"),r=tx.objectStore("watchSites").getAll();r.onsuccess=()=>resolve(r.result.filter(x=>x.name.startsWith("KONTROL-")).map(x=>({barracksId:x.barracksId,zone:x.zone,name:x.name,x:x.x,y:x.y,gpsLatitude:x.gpsLatitude,gpsLongitude:x.gpsLongitude})));r.onerror=()=>reject(r.error)};
  }));
@@ -134,11 +134,13 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  await expect(pin).toHaveAttribute("title","Nöbet Noktası Yenilendi");
  const pinBox=await pin.boundingBox();
  if(!pinBox)throw new Error("Nöbet yeri işareti bulunamadı.");
+ const beforePosition=await pin.evaluate(el=>({x:el.style.getPropertyValue("--x"),y:el.style.getPropertyValue("--y")}));
  await page.mouse.move(pinBox.x+pinBox.width/2,pinBox.y+pinBox.height/2);
  await page.mouse.down();
- await page.mouse.move(pinBox.x+pinBox.width/2+12,pinBox.y+pinBox.height/2+12);
+ await page.mouse.move(pinBox.x+pinBox.width/2+12,pinBox.y+pinBox.height/2+12,{steps:4});
+ await expect.poll(()=>pin.evaluate(el=>({x:el.style.getPropertyValue("--x"),y:el.style.getPropertyValue("--y")}))).not.toEqual(beforePosition);
  await page.mouse.up();
- await expect(page.locator("#toast")).toContainText("konumu kaydedildi");
+ await expect(page.locator("#toast")).toContainText("Nöbet yeri konumu kaydedildi");
  const moved=await page.evaluate(()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("watchSites","readonly"),r=tx.objectStore("watchSites").getAll();r.onsuccess=()=>resolve(r.result.find(x=>x.name==="Nöbet Noktası Yenilendi"));r.onerror=()=>reject(r.error)};
  }));
