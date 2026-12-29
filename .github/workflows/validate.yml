@@ -5,7 +5,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Depoyu al
         uses: actions/checkout@v4
@@ -22,17 +22,21 @@ jobs:
           node --check src/app.js
           node --check src/db.js
           node --check src/repository.js
+          node --check src/field-rules.js
+          node --check src/field-services.js
           node --check sw.js
           node --check playwright.config.js
       - name: Statik kontroller
         run: npm run test:static
-      - name: 390 px iki rol E2E testleri ve ekran görüntüleri
+      - name: Birim testleri — MGRS, NDEF, form ve skor
+        run: npm run test:unit
+      - name: 390 px mobil E2E, iki rol ve kabul testi
         run: npm run test:e2e
       - name: Ekran görüntüsü ve test raporu
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: devriye-phase1-mobile-screenshots
+          name: devriye-phase2-mobile-screenshots
           path: |
             test-results/screenshots/
             playwright-report/
