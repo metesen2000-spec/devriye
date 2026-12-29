@@ -38,8 +38,9 @@ assert.throws(()=>rules.normalizeMgrs("61 SMD 2344-2946"),/1–60/);
 assert.equal(rules.normalizeVerificationToken("DEVRIYE:AbC-123"),"abc-123");
 assert.equal(rules.normalizeVerificationToken("https://example.test/app/?verify=AbC-123"),"abc-123");
 
-const text= new TextEncoder().encode("enDEVRIYE:ABC123");
-const record={recordType:"text",data:new DataView(text.buffer)};
+const tokenBytes=new TextEncoder().encode("DEVRIYE:ABC123");
+const ndefBytes=new Uint8Array(3+tokenBytes.length);ndefBytes[0]=2;ndefBytes[1]=101;ndefBytes[2]=110;ndefBytes.set(tokenBytes,3);
+const record={recordType:"text",data:new DataView(ndefBytes.buffer)};
 assert.equal(rules.decodeNdefTextRecord(record),"abc123");
 
 const questions=[
