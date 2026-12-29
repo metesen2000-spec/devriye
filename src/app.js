@@ -137,9 +137,9 @@ function staffPatrolView(){
  '<section class="card"><h2>Bugünkü Okumalar</h2>'+(readings.length?readings.map(e=>'<div class="record-row"><strong>'+esc(e.pointName||"Kontrol noktası")+'</strong><small>'+localTime(e.occurredAt)+' · '+esc(e.methodLabel||e.method||"")+' · ±'+Math.round(e.accuracy||0)+' m</small></div>').join(""):emptyState("Bugün henüz okuma yok","Nokta doğrulandığında burada görünecek."))+'</section>'+
  (state.patrolView==="history"&&history.length>1?'<section class="card"><h2>Diğer devriyeler</h2>'+history.slice(1).map(h=>'<div class="record-row"><strong>'+esc(h.routeName)+'</strong><small>'+localDate(h.startedAt)+' · '+localTime(h.startedAt)+'</small></div>').join("")+'</section>':"");
 }
-function activeWatchSchedule(userId){
+function activeWatchSchedule(userId,barracksId=null){
  const now=Date.now();
- return state.watchSchedules.find(x=>x.userId===userId&&new Date(x.startsAt).getTime()<=now&&new Date(x.endsAt).getTime()>=now)||null;
+ return state.watchSchedules.find(x=>x.userId===userId&&(!barracksId||x.barracksId===barracksId)&&new Date(x.startsAt).getTime()<=now&&new Date(x.endsAt).getTime()>=now)||null;
 }
 function staffWatchView(){
  const now=new Date(),today=now.toDateString();
@@ -352,7 +352,7 @@ function bindStaff(){
  document.querySelectorAll("[data-open-watch-map]").forEach(button=>button.addEventListener("click",()=>{state.watchView=true;state.incidentMode=null;state.watchBarracksId=state.watchSchedules.find(x=>x.userId===state.staffId)?.barracksId||"k1";render()}));
  document.querySelectorAll("[data-close-watch-map]").forEach(button=>button.addEventListener("click",()=>{state.watchView=false;state.watchIssueSiteId=null;stopWatchGps();render()}));
  document.querySelectorAll("[data-watch-zone]").forEach(button=>button.addEventListener("click",()=>{state.watchZone=button.dataset.watchZone;render()}));
- const staffWatchBarracks=$("staff-watch-barracks");if(staffWatchBarracks)staffWatchBarracks.addEventListener("change",()=>{state.watchBarracksId=staffWatchBarracks.value;render()});
+ const staffWatchBarracks=$("staff-watch-barracks");if(staffWatchBarracks)staffWatchBarracks.addEventListener("change",()=>{if(!staffAllowedBarracks().some(item=>item.id===staffWatchBarracks.value))return toast("Bu kışla için yetkiniz yok.");state.watchBarracksId=staffWatchBarracks.value;render()});
  document.querySelectorAll("[data-watch-check]").forEach(button=>button.addEventListener("click",()=>checkWatchSite(button.dataset.watchCheck,"Elle kontrol")));
  document.querySelectorAll("[data-watch-issue]").forEach(button=>button.addEventListener("click",()=>{state.watchIssueSiteId=button.dataset.watchIssue;render()}));
  document.querySelectorAll("[data-cancel-watch-issue]").forEach(button=>button.addEventListener("click",()=>{state.watchIssueSiteId=null;render()}));
@@ -555,7 +555,7 @@ async function checkWatchSite(siteId,method="Elle kontrol",position=null){
  if(state.watchCheckPending[site.id])return toast("Bu nöbet yeri için kontrol işlemi zaten sürüyor.");
  state.watchCheckPending[site.id]=true;
  try{
-  const schedule=activeWatchSchedule(state.staffId);
+  const schedule=activeWatchSchedule(state.staffId,site.barracksId);
   if(!schedule||!schedule.siteIds?.includes(site.id))return toast("Bu nöbet yeri için etkin görevlendirmeniz bulunmuyor.");
   const today=new Date().toDateString();
   if(state.watchLogs.some(x=>x.siteId===site.id&&x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today))return toast("Bu nöbet yeri bugün zaten kontrol edilmiş.");
@@ -595,7 +595,7 @@ function startWatchGps(){
  state.watchGpsId=navigator.geolocation.watchPosition(async position=>{
   const current={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy,timestamp:position.timestamp};
   state.gps=current;state.watchGpsError=null;
-  const schedule=activeWatchSchedule(state.staffId);
+  const schedule=activeWatchSchedule(state.staffId,state.watchBarracksId);
   if(schedule&&!state.watchAutoCheckBusy){
    const sites=state.watchSites.filter(site=>site.barracksId===schedule.barracksId&&schedule.siteIds?.includes(site.id)&&site.active!==false);
    for(const site of sites){
