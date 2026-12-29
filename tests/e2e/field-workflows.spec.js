@@ -174,3 +174,19 @@ test("Uçak modunda form ve olay tutanağı kaydı yenilemeden sonra korunur",as
  expect(counts.incidents).toBeGreaterThan(0);
  expect(counts.media).toBeGreaterThan(0);
 });
+
+
+test("Form açık/koyu tema tercihini cihazda saklar ve yeniden açılışta uygular",async({page})=>{
+ await staff(page);
+ await page.locator('#bottom-nav [data-tab="forms"]').click();
+ await page.locator("#view [data-open-form]").first().click();
+ await page.locator("[data-theme-toggle]").click();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.dataset.theme)).toBe("light");
+ await page.reload();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.dataset.theme)).toBe("light");
+ await staff(page);
+ await page.locator('#bottom-nav [data-tab="forms"]').click();
+ await page.locator("#view [data-open-form]").first().click();
+ await page.locator("[data-theme-toggle]").click();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.dataset.theme)).toBe("dark");
+});
