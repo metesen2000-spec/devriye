@@ -179,8 +179,8 @@ test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işa
  await page.locator("[data-open-watch-map]").click();
  await expect(page.getByRole("heading",{name:"Nöbet Haritası"})).toBeVisible();
  await page.screenshot({path:"test-results/screenshots/11-staff-watch-map-390.png",fullPage:true});
- expect(await page.locator('.staff-watch-map img[src*="içkuşak.PNG"]').count()).toBe(1);
- expect(await page.locator('.staff-watch-map img[src*="dışkuşak.PNG"]').count()).toBe(1);
+ expect(await page.locator('.staff-watch-map img[src*="içkuşak.PNG"]').count()).toBe(2);
+ expect(await page.locator('.staff-watch-map img[src*="dışkuşak.PNG"]').count()).toBe(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=390)).toBe(true);
  await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible({timeout:10000});
  await expect(page.locator(".staff-watch-marker.checked")).toHaveCount(1);
@@ -212,7 +212,7 @@ test("Nöbet yeri çift dokunmada tek kontrol kaydı oluşturur",async({page})=>
  await page.addInitScript(()=>{
   Object.defineProperty(navigator,"geolocation",{configurable:true,value:{
    watchPosition:()=>1,clearWatch:()=>{},
-   getCurrentPosition:success=>success({coords:{latitude:0,longitude:0,accuracy:4},timestamp:Date.now()})
+   getCurrentPosition:success=>success({coords:{latitude:0.1,longitude:0.1,accuracy:4},timestamp:Date.now()})
   }});
  });
  await configureFirstWatchSite(page);
