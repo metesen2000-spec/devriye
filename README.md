@@ -1,31 +1,52 @@
-# Devriye — Saha Denetimi ve Devriye Yönetimi
+# Devriye — Saha Denetimi, Devriye ve Nöbet Yönetimi
 
-Mobil öncelikli, Türkçe PWA demo uygulaması. Tasarım dili koyu lacivert/siyah ve amber vurguludur.
+Türkçe, mobil öncelikli PWA demo uygulaması. Tasarım dili koyu lacivert/siyah zemin, amber vurgu ve büyük dokunma alanlarıdır. Örnek kurum, 3 demo kışla, 4 bina ve 6 saha personeli ilk açılışta IndexedDB'ye yüklenir.
 
-## Aşama 1 kapsamı
-- Yönetici ve saha personeli için ayrı demo görünümü ve beş öğeli alt menüler.
-- Üç kışla haritası: harita.PNG, harita2.PNG ve harita3.PNG.
-- İç/dış kuşak haritaları: içkuşak.PNG ve dışkuşak.PNG.
-- Yönetici harita üzerinde nokta ekleyebilir, silebilir ve işaretleri sürükleyebilir.
-- IndexedDB şeması sürümlüdür; örnek kullanıcı, görev, rota, form sürümü ve nokta kayıtları içerir.
-- Ekran verisi DevriyeRepository katmanından okunur.
-- Service worker uygulama kabuğu ve PNG görsellerini önbelleğe alır.
-- Playwright Chromium E2E testi 390 x 844 görünümünde iki rolün ekranlarını açar ve ekran görüntüsü üretir.
+## Uygulanan kapsam
 
-## Çalıştırma
+### Yönetici
+- Ana sayfa: açık/gecikmiş sorunlar ve son 7 gündeki kaçırılan görevler.
+- Sorun yönetimi: atama, İşleniyor, Çözüldü, Doğrulandı; ret gerekçesiyle İşleniyor durumuna dönüş; çözüm fotoğrafı.
+- Kayıtlar: cevaplar, fotoğraflar, dolduran, zaman ve form sürümü; yazdır/PDF, bulgu açma ve yerel paylaşım.
+- Ekip: kişi, tamamlandı/bekliyor/kaçırıldı sayacı ve görev ilerlemesi.
+- Binalar: üç kışla haritası, kontrol noktası ekleme/taşıma/silme, 10 m MGRS ve yazdırılabilir QR.
+- Nöbet Sistemi: kışla ve iç/dış kuşak seçimi; PNG harita yükleme; harita üzerinde nöbet yeri ekleme, taşıma, adlandırma, silme ve MGRS düzenleme.
+- Aylık devriye planı: personele rota, tarih ve saat aralığıyla görev atama ve düzenleme.
+
+### Saha personeli
+- Bugün, Form Doldur, Devriye, Sorunlar ve Hesabım ekranları.
+- QR kamera okuma, elle kod girişi ve destekleyen cihazlarda NFC NDEF okuma/yazma.
+- MGRS 10 m karesinde GPS doğrulaması; hata payı yüksekse açık elle teyit, kare dışındaysa ret.
+- Nokta okuma yöntemi, saat, koordinat ve GPS hata payının yerel kaydı.
+- Form zorunlulukları, ağırlıklı skor, tetikleyici cevaplardan otomatik sorun oluşturma ve fotoğraf damgası.
+- Olay tutanağı ve nöbet yeri eksiklik bildirimi.
+- Nöbet haritası, otomatik GPS işaretleme ve kontrol yöntemi kaydı.
+- Form ekranında cihazda saklanan açık/koyu tema tercihi.
+
+## Çalıştırma ve test
+
 Node.js 22 ve npm gerekir:
-1. npm install
-2. npx playwright install chromium
-3. npm run test
 
-Yerel statik sunucu: python3 -m http.server 4173
+1. `npm install`
+2. `npx playwright install chromium`
+3. `npm run test`
 
-## Demo ve güvenlik sınırları
-Bu sürüm gerçek kimlik doğrulaması veya sunucu tarafı rol yetkilendirmesi sağlamaz. Rol seçimi yalnızca demo içindir. IndexedDB yalnızca kullanılan tarayıcı/cihaz içinde kayıt tutar. Cihazlar arasında ortak veri aktarımı sağlamaz.
+Yerel statik sunucu: `python3 -m http.server 4173`
 
-NFC, QR okuma, MGRS/GPS doğrulaması, fotoğraf damgası, sorun iş akışı, analitik ve PDF sonraki aşamalarda uygulanacaktır. Demo verileri dışında gerçek kişi, tesis veya operasyonel konum bilgisi girmeyin. AI fotoğraf analizi bu kapsamda değildir.
+Testler:
+- `tests/smoke.mjs`: statik dosya, manifest, varlık ve temel kod envanteri.
+- `tests/*.test.mjs`: MGRS, NDEF, zorunlu form, skor, görev zaman penceresi ve sorun durum geçişi birim testleri.
+- `tests/e2e/`: iki rol, form, fotoğraf, QR/NFC, nöbet haritası, aylık görev, sorun ve kayıt akışları; 390 px Chromium görünümü ve ekran görüntüleri.
 
-## Test kapsamı
-- Statik dosya/manifest/varlık doğrulaması: tests/smoke.mjs
-- Rol ve ekran gezinmesi, 390 px taşma kontrolü, IndexedDB nokta kalıcılığı, ekran görüntüsü: tests/e2e/roles.spec.js
-- Gerçek iPhone Safari, gerçek NFC donanımı, kamera/GPS izinleri ve saha uçak modu fiziksel cihaz testleri değildir.
+## Veri ve güvenlik sınırları
+
+- Demo verileri ve kullanıcı yüklediği PNG haritalar/konumlar IndexedDB'de cihaz içinde tutulur. Harita yüklemeleri sunucuya gönderilmez.
+- Depodaki harita görselleri temsili demo varlıklarıdır; gerçek tesis haritası veya operasyonel koordinat eklenmemelidir.
+- Rol seçimi demo amaçlıdır; gerçek kimlik doğrulaması ve sunucu tarafı yetki denetimi henüz yoktur.
+- iPhone Safari Web NFC desteklemez; QR ve elle kod girişi alternatifleri bulunur. NFC, destekleyen güvenli bağlamlı cihazlarda NDEF ile çalışır.
+- Bu aşama Supabase veya cihazlar arası eşitleme sağlamaz. Aşama 5 için şema, RLS ve eşitleme kurulumu ayrıca hazırlanacaktır.
+- AI fotoğraf analizi veya istemciye gizli API anahtarı eklenmemiştir.
+
+## Henüz fiziksel cihazda doğrulanmayanlar
+
+Gerçek iPhone Safari, gerçek Android NFC kartları, fiziksel GPS hata payı ve uçak modunda cihazlar arası/uzun süreli saha testi GitHub Actions Chromium ortamında doğrulanamaz. Bu testler saha kabulünde ayrıca yapılmalıdır.
