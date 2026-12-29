@@ -76,7 +76,7 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
    const handler=dialog=>dialog.accept(prompts.shift()??"");
    page.on("dialog",handler);
    await page.locator(zone==="inner"?"#watch-add-inner":"#watch-add-outer").click();
-   const image=page.locator("#watch-map-img-"+zone),box=await image.boundingBox();
+   const image=page.locator("#watch-map-img-"+zone);await image.scrollIntoViewIfNeeded();const box=await image.boundingBox();
    if(!box)throw new Error("Kışla haritası boyutlandırılamadı.");
    const x=zone==="inner"?(index%2?0.28:0.38):(index%2?0.68:0.78);
    const y=zone==="inner"?(index%2?0.25:0.40):(index%2?0.62:0.76);
@@ -113,7 +113,7 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  const creationDialog=dialog=>dialog.accept(answers.shift()??"");
  page.on("dialog",creationDialog);
  await page.locator("#watch-add-inner").click();
- const image=page.locator("#watch-map-img-inner"),box=await image.boundingBox();
+ const image=page.locator("#watch-map-img-inner");await image.scrollIntoViewIfNeeded();const box=await image.boundingBox();
  if(!box)throw new Error("Nöbet haritası boyutlandırılamadı.");
  await page.mouse.click(box.x+box.width*.85,box.y+box.height*.85);
  const row=page.locator(".point-item").filter({hasText:"Test Nöbet Yeri"});
