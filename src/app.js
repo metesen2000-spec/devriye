@@ -401,7 +401,7 @@ function startWatchGps(){
   },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
  }catch(error){state.watchGpsError="GPS başlatılamadı: "+error.message}
 }
-async async function markWatchSite(site,method,providedPosition=null){
+async function markWatchSite(site,method,providedPosition=null){
  if(state.watchAutoCheckBusy)return;
  const schedule=activeWatchSchedule(state.staffId);if(!schedule||!schedule.siteIds?.includes(site.id))return toast("Bu nöbet yeri için etkin göreviniz bulunmuyor.");
  state.watchAutoCheckBusy=true;
