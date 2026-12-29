@@ -1,6 +1,8 @@
-const CACHE = "devriye-phase1-v2";
+const CACHE = "devriye-phase2-v1";
 const CORE = [
- "./","./index.html","./legacy.html","./manifest.webmanifest","./src/app.js","./src/db.js","./src/repository.js","./src/styles.css",
+ "./","./index.html","./legacy.html","./manifest.webmanifest",
+ "./src/app.js","./src/db.js","./src/repository.js","./src/field-rules.js","./src/field-services.js","./src/styles.css",
+ "./vendor/mgrs.min.js","./vendor/qrcode.js","./vendor/qrcode_UTF8.js","./vendor/THIRD-PARTY-NOTICES.md",
  "./Arkaplan.PNG","./harita.PNG","./harita2.PNG","./harita3.PNG","./içkuşak.PNG","./dışkuşak.PNG","./icon.png.PNG"
 ];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
