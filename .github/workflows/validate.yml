@@ -18,6 +18,8 @@ jobs:
           node-version: 22
       - name: Bağımlılıkları kur
         run: npm install --no-audit --no-fund
+      - name: Bağımlılık güvenlik denetimi
+        run: npm audit --audit-level=high
       - name: Chromium kur
         run: npx playwright install --with-deps chromium
       - name: JavaScript sözdizimini denetle
