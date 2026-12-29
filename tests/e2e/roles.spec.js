@@ -72,14 +72,24 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await noHorizontalOverflow(page);
   await snap(page,"08-yonetici-sorunlar");
 
-  await page.getByRole("button",{name:"Kayıtlar"}).click();
+  await page.locator("#bottom-nav").getByRole("button",{name:"Kayıtlar"}).click();
   await expect(page.getByRole("heading",{name:"Kayıtlar"})).toBeVisible();
   await noHorizontalOverflow(page);
   await snap(page,"09-yonetici-kayitlar");
 
-  await page.getByRole("button",{name:"Binalar"}).click();
+  await page.locator("#bottom-nav").getByRole("button",{name:"Binalar"}).click();
   await expect(page.getByRole("heading",{name:"Harita yönetimi"})).toBeVisible();
   await page.waitForFunction(()=>document.querySelector(".main-map img")?.naturalWidth>0);
+  for (const [id,filename] of [["k2","harita2.PNG"],["k3","harita3.PNG"],["k1","harita.PNG"]]) {
+    await page.locator("#barracks-select").selectOption(id);
+    await expect(page.locator(".main-map img")).toHaveAttribute("src","./"+filename);
+    await page.waitForFunction(()=>document.querySelector(".main-map img")?.naturalWidth>0);
+    await noHorizontalOverflow(page);
+    await snap(page,"kislalar-"+id);
+  }
+  await page.locator(".tabs").getByRole("button",{name:"Dış Kuşak"}).click();
+  await expect(page.locator("#map-frame img")).toHaveAttribute("src","./dışkuşak.PNG");
+  await page.locator(".tabs").getByRole("button",{name:"İç Kuşak"}).click();
   await noHorizontalOverflow(page);
   await snap(page,"10-yonetici-binalar");
 
@@ -88,6 +98,10 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await snap(page,"11-yonetici-hesabim");
   await page.getByRole("button",{name:/Ekip/i}).click();
   await expect(page.getByRole("heading",{name:"Ekip"})).toBeVisible();
+  await snap(page,"12-yonetici-ekip");
+  await page.getByRole("button",{name:/Analitik/i}).click();
+  await expect(page.getByRole("heading",{name:"Analitik"})).toBeVisible();
+  await snap(page,"13-yonetici-analitik");
   await page.getByRole("button",{name:"Rol değiştir"}).click();
   expect(pageErrors, "Yönetici ekranlarında JavaScript çalışma zamanı hatası oluşmamalı").toEqual([]);
 });
@@ -95,7 +109,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
 test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunur",async({page})=>{
   await page.goto("/");
   await page.getByRole("button",{name:/Yönetici/i}).click();
-  await page.getByRole("button",{name:"Binalar"}).click();
+  await page.locator("#bottom-nav").getByRole("button",{name:"Binalar"}).click();
   await page.getByRole("button",{name:/Kontrol noktası oluştur/i}).click();
   const promptAnswers=["E2E Test Noktası","E2E-01"];
   page.on("dialog",dialog=>dialog.accept(promptAnswers.shift()??""));
@@ -106,7 +120,7 @@ test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunu
   await expect(page.getByText("E2E Test Noktası")).toBeVisible();
   await page.reload();
   await page.getByRole("button",{name:/Yönetici/i}).click();
-  await page.getByRole("button",{name:"Binalar"}).click();
+  await page.locator("#bottom-nav").getByRole("button",{name:"Binalar"}).click();
   await expect(page.getByText("E2E Test Noktası")).toBeVisible();
 });
 
