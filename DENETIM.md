@@ -155,3 +155,37 @@ Aşama 1 onarım PR'ında rol/ekran iskeleti, IndexedDB demo verisi, haritalar v
 - Ekran görüntüsü + Playwright raporu artefaktı: [18178510953](https://github.com/metesen2000-spec/devriye/actions/runs/52599470497/artifacts/18178510953).
 - 44×44 px ölçüm yardımcısı testte görünür buton, input, select ve textarea alanlarını kontrol eder. Bu yalnız Chromium 390×844 doğrulamasıdır; gerçek iPhone cihaz ölçümü değildir.
 - Gerçek iPhone Safari/Web NFC, NFC etiket donanımı, canlı GPS/MGRS izinleri ve uçak modunda yeni form/olay kaydı test edilmemiştir; bu maddeler Tamam sayılmaz.
+
+
+## Aşama 3 ek denetimi — 29.12.2026
+
+Denetlenen dal: `phase-3-watch-scheduling`
+İlgili PR: [#9](https://github.com/metesen2000-spec/devriye/pull/9)
+Not: Aşağıdaki durumlar yalnızca bu aşamanın eklediği/iyileştirdiği kapsam içindir. CI tamamlanmadan test gerektiren maddeler Tamam olarak işaretlenmemiştir.
+
+| Gereksinim | Durum | Kanıt | Eksik |
+|---|---|---|---|
+| Yönetici sorun listesini açabilsin ve ayrıntıya gidebilsin. | Kısmi | `src/app.js` `adminIssuesView`, `adminIssueDetailView`; `tests/e2e/admin-issue-records.spec.js` | CI E2E sonucu bekleniyor |
+| Sorunu personele atayabilsin. | Kısmi | `src/app.js` `data-save-assignee` handler; IndexedDB `issues` deposu | Yetki kontrolü yalnız demo UI düzeyinde; gerçek kullanıcı güvenliği Supabase aşamasında |
+| Durum akışı Açık → İşleniyor → Çözüldü → Doğrulandı olsun. | Kısmi | `src/app.js` `data-issue-transition`, `data-issue-resolve` handler | CI E2E ve ret akışı sonucu bekleniyor |
+| Reddedilen sorun gerekçeyle İşleniyor durumuna dönsün. | Kısmi | `src/app.js` `data-issue-reject` handler; `rejectionReason` alanı | CI E2E sonucu bekleniyor |
+| Çözüm kanıtı fotoğrafı yerel saklansın. | Kısmi | `src/app.js` `data-issue-resolve`; `media` IndexedDB deposu | CI E2E ve cihaz kamera testi bekleniyor |
+| Yönetici form kaydında tüm cevapları ve form sürümünü görebilsin. | Kısmi | `src/app.js` `adminRecordDetailView`; `tests/e2e/admin-issue-records.spec.js` | CI E2E sonucu bekleniyor |
+| PDF rapor çıktısı alınabilsin. | Kısmi | `src/app.js` `data-record-pdf` yazdırma eylemi | Tarayıcı yazdırma penceresi üzerinden PDF; otomatik dosya üretimi henüz yok |
+| Merkeze gönder eylemi çalışsın. | Kısmi | `src/app.js` `data-record-send` paylaşım/pano eylemi | Harici merkez entegrasyonu veya teslim alındı teyidi yok; mevcut davranış gerçek gönderim iddiasında bulunmaz |
+| Ekipte altı personelin görev sayaçları ve ilerlemesi hesaplansın. | Kısmi | `src/app.js` `adminTeamView`; `src/db.js` demo kullanıcıları | CI E2E sonucu bekleniyor |
+| Ana sayfada açık/atanmamış/gecikmiş sorunlar ve son 7 gün kaçırılan kontroller hesaplansın. | Kısmi | `src/app.js` `adminHomeView` | Tarih sınırları ve CI testi bekleniyor |
+| Üç kışla için iç/dış kuşak PNG harita saklansın. | Kısmi | `src/app.js` `adminWatchView`, `bindWatchAdmin`; `src/db.js` `maps` deposu; `tests/e2e/watch-system.spec.js` | CI E2E ve gerçek iPhone depolama testi bekleniyor |
+| Nöbet yeri haritada oluşturma, taşıma, adlandırma, silme ve MGRS tanımlama. | Kısmi | `src/app.js` `bindWatchAdmin`; `watchSites` deposu; watch-system E2E | CI E2E sonucu bekleniyor |
+| Personel haritasında kontrol edilen nöbet yeri görsel olarak işaretlensin. | Kısmi | `src/app.js` `staffWatchView`; `watchLogs` deposu | CI E2E sonucu bekleniyor |
+| GPS otomatik işaretleme ve hata payı yüksekse elle teyit. | Kısmi | `src/app.js` `startWatchGps`, `markWatchSite`; `src/geo.js` | CI E2E sonucu ve gerçek cihaz GPS testi bekleniyor |
+| Nöbet yerindeki eksiklik sorun akışına aktarılsın. | Kısmi | `src/app.js` `saveWatchIssue`; `tests/e2e/watch-system.spec.js` | CI E2E sonucu bekleniyor |
+| Aylık devriye görevleri oluşturulup düzenlensin ve personele yansısın. | Kısmi | `src/app.js` `adminWatchView`, `bindWatchAdmin`; `watchSchedules` ve `tasks` depoları | CI E2E sonucu bekleniyor |
+| Haritalar ve konumlar cihaz dışına gönderilmesin. | Kısmi | `src/app.js` yerel IndexedDB `maps` deposuna yazma; dış harita servisi yok | Ağ trafiği/gerçek cihaz denetimi CI ile tam kanıtlanamaz |
+| Yeni şema v4 eski IndexedDB kayıtlarını koruyarak yükselsin. | Kısmi | `src/db.js` `DB_VERSION = 4`; upgrade store oluşturma mantığı | Eski v3 profili üzerinden tarayıcı migrasyon testi eklenmeli |
+
+### Aşama 3'te açıkça kalanlar
+- PDF'nin gerçek dosya olarak oluşturulup paylaşılması.
+- Merkez sistemine gönderim için hedef/entegrasyon tanımı bulunmadığından yalnızca yerel paylaşım/pano özeti vardır.
+- Web NFC ve GPS otomatik işaretleme gerçek cihazlarda (özellikle iPhone Safari) doğrulanmalıdır; iPhone'da Web NFC desteklenmez.
+- Demo rol seçimi gerçek kimlik doğrulaması veya veri güvenliği sağlamaz. Supabase/RLS aşaması gerekir.
