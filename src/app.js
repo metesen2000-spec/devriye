@@ -3,13 +3,15 @@ import {DevriyeRepository} from "./repository.js";
 import {assessGpsForGrid,positionToMgrs10m,parseMgrs10m} from "./geo.js";
 import {normalizeVerificationToken,validateFormAnswers,calculateWeightedScore,triggerQuestions,isNdefSupported,taskWindowStatus,transitionIssue,displayIssueStatus} from "./field-rules.js";
 import {readNfcToken,writeNfcToken} from "./field-services.js";
+import {calculateAnalytics} from "./analytics.js";
+import {buildTaskOccurrences,nextFormVersion} from "./definition-rules.js";
 
 const $=id=>document.getElementById(id);
 const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",
   user:null,users:[],media:[],institutionName:"Demo Birlik",theme:"dark",barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
-  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{}
+  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{},analyticsFormId:"all",analyticsDays:"30",definitionTab:"forms",definitionFormId:null,definitionQuestions:[],definitionRouteId:null,definitionRouteBarracksId:"k1",definitionTaskId:null
 };
 let toastTimer=null,operationPending=false;
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -215,7 +217,7 @@ function accountView(role){
  const user=state.user||{displayName:role==="admin"?"Demo Yönetici":"Demo Saha Personeli",phone:""};
  return pageHeading(role==="admin"?"YÖNETİCİ":"SAHA PERSONELİ","Hesabım","Demo oturumu")+
  '<section class="card"><div class="eyebrow">OTURUM BİLGİLERİ</div><h2>'+esc(user.displayName)+'</h2><p class="subtitle">'+esc(role==="admin"?"Yönetici":"Saha Personeli")+'</p><span class="tag amber">DEMO HESAP</span></section>'+
- (role==="admin"?'<div class="nav-grid"><button class="nav-card" data-admin-sub="team" type="button"><strong>♙ Ekip</strong><small>Personel görev durumu</small></button><button class="nav-card" data-admin-sub="analytics" type="button"><strong>▥ Analitik</strong><small>Faaliyet özeti</small></button></div>':"")+
+ (role==="admin"?'<div class="nav-grid"><button class="nav-card" data-admin-sub="team" type="button"><strong>♙ Ekip</strong><small>Personel görev durumu</small></button><button class="nav-card" data-admin-sub="analytics" type="button"><strong>▥ Analitik</strong><small>Hesaplanan performans göstergeleri</small></button><button class="nav-card" data-admin-sub="definitions" type="button"><strong>⚙ Tanımlar</strong><small>Form, rota ve görev oluşturma</small></button></div>':"")+
  '<p class="footer-note">Bu demo oturumu gerçek kullanıcı doğrulaması veya yetki sınırı sağlamaz.</p>';
 }
 function adminView(){
@@ -226,6 +228,7 @@ function adminView(){
  if(state.tab==="records")return adminRecordsView();
  if(state.tab==="team")return adminTeamView();
  if(state.tab==="analytics")return adminAnalyticsView();
+ if(state.tab==="definitions")return adminDefinitionsView();
  return adminHomeView();
 }
 function adminHomeView(){
