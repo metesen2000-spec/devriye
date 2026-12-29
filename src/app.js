@@ -33,6 +33,13 @@ async function refresh(){
     repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols(),db.all("events"),db.all("incidentReports"),db.all("media"),db.all("maps"),db.all("watchSites"),db.all("watchSchedules"),db.all("watchLogs"),db.all("settings")
   ]);
   state.users=users;state.barracks=barracks;state.buildings=buildings;state.points=points;state.routes=routes;state.tasks=tasks;
+  const refreshNow=Date.now();
+  for(const task of tasks){
+    if(task.status!=="completed"&&task.status!=="missed"&&taskWindowStatus(task,refreshNow)==="missed"){
+      const missed={...task,status:"missed",missedAt:new Date(refreshNow).toISOString()};
+      await db.put("tasks",missed);Object.assign(task,missed);
+    }
+  }
   state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;state.media=media;state.maps=maps;state.watchSites=watchSites;state.watchSchedules=watchSchedules;state.watchLogs=watchLogs;state.institutionName=settings.find(x=>x.id==="institution")?.name||"Demo Birlik";
   state.user=users.find(u=>u.id===(state.role==="admin"?state.adminId:state.staffId))||null;
 }
