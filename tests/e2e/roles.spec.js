@@ -111,10 +111,11 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await assertTouchTargets(page);
     await snap(page,"kislalar-"+id);
   }
-  await page.locator(".tabs").getByRole("button",{name:"Dış Kuşak"}).click();
-  await expect(page.locator("#watch-map-img")).toHaveAttribute("src","./harita.PNG");
-  await expect(page.locator("#watch-map-frame .watch-marker-icon")).toHaveCount(2);
-  await page.locator(".tabs").getByRole("button",{name:"İç Kuşak"}).click();
+  await page.locator(".tabs").getByRole("button",{name:"Dış Kontrol Noktaları"}).click();
+  await expect(page.locator("#map-frame img")).toHaveAttribute("src","./harita.PNG");
+  await expect(page.locator("#map-frame img[src*='kuşak.PNG'], #map-frame img[src*='kuşak.PNG']")).toHaveCount(0);
+  await page.locator(".tabs").getByRole("button",{name:"İç Kontrol Noktaları"}).click();
+  await expect(page.locator("#map-frame img")).toHaveAttribute("src","./harita.PNG");
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
   await snap(page,"10-yonetici-binalar");
