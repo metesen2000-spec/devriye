@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id);
 const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",
-  user:null,users:[],barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
+  user:null,users:[],media:[],barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
   barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchMapUrl:null
 };
 let toastTimer=null,operationPending=false;
@@ -20,12 +20,12 @@ function activePatrol(userId){return state.patrols.find(p=>p.userId===userId&&p.
 function assignedTasks(userId){return state.tasks.filter(t=>t.assignedTo===userId).sort((a,b)=>a.startsAt.localeCompare(b.startsAt))}
 async function refresh(){
   const repo=new DevriyeRepository(db);
-  const [users,barracks,buildings,points,routes,tasks,forms,formVersions,records,issues,patrols,events,incidentReports,maps,watchSites,watchSchedules,watchLogs]=await Promise.all([
+  const [users,barracks,buildings,points,routes,tasks,forms,formVersions,records,issues,patrols,events,incidentReports,media,maps,watchSites,watchSchedules,watchLogs]=await Promise.all([
     db.all("users"),repo.listBarracks(),db.all("buildings"),db.all("points"),db.all("routes"),db.all("tasks"),
     repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols(),db.all("events"),db.all("incidentReports"),db.all("media"),db.all("maps"),db.all("watchSites"),db.all("watchSchedules"),db.all("watchLogs")
   ]);
   state.users=users;state.barracks=barracks;state.buildings=buildings;state.points=points;state.routes=routes;state.tasks=tasks;
-  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;state.maps=maps;state.watchSites=watchSites;state.watchSchedules=watchSchedules;state.watchLogs=watchLogs;
+  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;state.media=media;state.maps=maps;state.watchSites=watchSites;state.watchSchedules=watchSchedules;state.watchLogs=watchLogs;
   state.user=users.find(u=>u.id===(state.role==="admin"?state.adminId:state.staffId))||null;
 }
 function render(){
