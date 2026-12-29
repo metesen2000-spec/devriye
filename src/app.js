@@ -17,6 +17,12 @@ const localDate=value=>new Date(value).toLocaleDateString("tr-TR",{day:"2-digit"
 const localTime=value=>new Date(value).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2800)}
 function activeBarracks(){return state.barracks.find(item=>item.id===state.barracksId)||state.barracks[0]||null}
+function staffAllowedBarracks(){
+ const ids=new Set(state.user?.barracksIds||[]);
+ state.tasks.filter(task=>task.assignedTo===state.staffId).forEach(task=>ids.add(task.barracksId));
+ state.watchSchedules.filter(schedule=>schedule.userId===state.staffId).forEach(schedule=>ids.add(schedule.barracksId));
+ return state.barracks.filter(barracks=>ids.has(barracks.id));
+}
 function pointsFor(barracksId,zone){return state.points.filter(p=>p.barracksId===barracksId&&p.zone===zone&&p.active!==false).sort((a,b)=>(a.order||0)-(b.order||0))}
 function activePatrol(userId){return state.patrols.find(p=>p.userId===userId&&p.status==="active")||null}
 function assignedTasks(userId){return state.tasks.filter(t=>t.assignedTo===userId).sort((a,b)=>a.startsAt.localeCompare(b.startsAt))}
