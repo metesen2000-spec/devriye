@@ -1,6 +1,8 @@
 import {DevriyeDB,seedDemo} from "./db.js";
 import {DevriyeRepository} from "./repository.js";
 import {assessGpsForGrid,positionToMgrs10m,parseMgrs10m} from "./geo.js";
+import {normalizeVerificationToken,validateFormAnswers,calculateWeightedScore,triggerQuestions,isNdefSupported} from "./field-rules.js";
+import {readNfcToken,writeNfcToken} from "./field-services.js";
 
 const $=id=>document.getElementById(id);
 const db=new DevriyeDB();
@@ -344,96 +346,21 @@ function bindStaff(){
  const form=$("field-form");if(form)form.addEventListener("submit",event=>{event.preventDefault();submitFieldForm()});
 }
 async function registerNfcTag(pointId){
- if(!("NDEFReader" in window))return toast("Bu cihaz/tarayıcı Web NFC desteklemiyor. Android Chrome veya QR/elle kod kullanın.");
+ if(!isNdefSupported())return toast("Bu cihaz/tarayıcı Web NFC desteklemiyor. Android Chrome veya QR/elle kod kullanın.");
  const point=state.points.find(p=>p.id===pointId);if(!point)return;
  try{
-  const reader=new NDEFReader();state.nfcReader=reader;
-  reader.onreading=async event=>{
-   const record=event.message.records.find(item=>item.recordType==="text"||item.recordType==="url");
-   if(!record)return toast("Kartta kaydedilebilir metin kaydı bulunamadı.");
-   const value=new TextDecoder(record.encoding||"utf-8").decode(record.data).trim();
-   if(!value)return toast("NFC kartı boş.");
-   point.nfcTagId=value;await db.put("points",point);await refresh();render();toast("NFC kartı bu kontrol noktasına kaydedildi.");
-   reader.onreading=null;
-  };
-  reader.onreadingerror=()=>toast("NFC kartı okunamadı.");
-  await reader.scan();toast("Kartı telefona yaklaştırın; kart içindeki metin kodu kaydedilecek.");
- }catch(error){toast(error.name==="NotAllowedError"?"NFC izni reddedildi.":"NFC okuyucu başlatılamadı: "+error.message)}
+  const value=await readNfcToken(30000);
+  if(!value)throw new Error("Kartta kaydedilebilir metin kaydı bulunamadı.");
+  point.nfcTagId=normalizeVerificationToken(value);await db.put("points",point);await refresh();render();toast("NFC kartı bu kontrol noktasına kaydedildi.");
+ }catch(error){toast("NFC kartı kaydedilemedi: "+error.message)}
 }
 async function writeNfcTag(pointId){
- if(!("NDEFReader" in window))return toast("Bu cihaz/tarayıcı Web NFC desteklemiyor. Android Chrome gerekir.");
+ if(!isNdefSupported())return toast("Bu cihaz/tarayıcı Web NFC desteklemiyor. Android Chrome gerekir.");
  const point=state.points.find(p=>p.id===pointId);if(!point)return;
  try{
-  const reader=new NDEFReader();await reader.write({records:[{recordType:"text",data:point.qrToken||point.code}]});
-  point.nfcTagId=point.qrToken||point.code;await db.put("points",point);await refresh();render();toast("NFC karta kontrol noktası kodu yazıldı ve kaydedildi.");
- }catch(error){toast(error.name==="NotAllowedError"?"NFC yazma izni reddedildi.":"NFC karta yazılamadı: "+error.message)}
-}
-function stopWatchGps(){
- if(state.watchGpsId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(state.watchGpsId);state.watchGpsId=null}
- state.watchAutoCheckBusy=false;state.watchManualPromptedSite=null;
-}
-function startWatchGps(){
- if(state.watchGpsId!==null)return;
- if(!navigator.geolocation){state.watchGpsError="Bu cihaz konum hizmeti sunmuyor.";return}
- try{
-  state.watchGpsId=navigator.geolocation.watchPosition(async raw=>{
-   const position={latitude:raw.coords.latitude,longitude:raw.coords.longitude,accuracy:raw.coords.accuracy,timestamp:raw.timestamp};
-   state.gps=position;state.watchGpsError=null;
-   const gpsLabel=document.querySelector(".gps-panel small");if(gpsLabel)gpsLabel.textContent="±"+Math.round(position.accuracy)+" m · "+position.latitude.toFixed(5)+", "+position.longitude.toFixed(5);
-   const schedule=activeWatchSchedule(state.staffId);
-   if(!schedule||state.watchAutoCheckBusy)return;
-   const today=new Date().toDateString(),logs=state.watchLogs.filter(x=>x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today);
-   const sites=state.watchSites.filter(site=>schedule.siteIds.includes(site.id)&&!logs.some(log=>log.siteId===site.id));
-   for(const site of sites){
-    let assessment;try{assessment=assessGpsForGrid(site.mgrs,position,10)}catch{continue}
-    if(!assessment.inside)continue;
-    if(assessment.requiresManual){
-     if(state.watchManualPromptedSite===site.id)continue;
-     state.watchManualPromptedSite=site.id;
-     if(!window.confirm(site.name+" için GPS hata payı ±"+Math.round(position.accuracy)+" m. Konum bildirilen MGRS karesi içinde. Elle teyit ederek işaretlensin mi?"))continue;
-     await markWatchSite(site,"Elle GPS teyidi",position);break;
-    }
-    await markWatchSite(site,"GPS otomatik",position);break;
-   }
-  },error=>{
-   state.watchGpsError=error.code===1?"Konum izni reddedildi. Tarayıcı ayarlarından konum izni verin.":"GPS konumu alınamadı.";
-   const label=document.querySelector(".gps-panel small");if(label)label.textContent=state.watchGpsError;
-  },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
- }catch(error){state.watchGpsError="GPS başlatılamadı: "+error.message}
-}
-async function markWatchSite(site,method,providedPosition=null){
- if(state.watchAutoCheckBusy)return;
- const schedule=activeWatchSchedule(state.staffId);if(!schedule||!schedule.siteIds?.includes(site.id))return toast("Bu nöbet yeri için etkin göreviniz bulunmuyor.");
- state.watchAutoCheckBusy=true;
- try{
-  const position=providedPosition||await getCurrentPosition();state.gps=position;
-  const assessment=assessGpsForGrid(site.mgrs,position,10);
-  if(!assessment.inside)return toast(assessment.reason);
-  let finalMethod=method;
-  if(assessment.requiresManual&&method!=="Elle GPS teyidi"){
-   if(!window.confirm(assessment.reason+" Elle teyit ederek işaretlensin mi?"))return;
-   finalMethod="Elle GPS teyidi";
-  }
-  const checkedAt=new Date().toISOString();
-  await db.put("watchLogs",{id:crypto.randomUUID(),userId:state.staffId,userName:state.user?.displayName||"Demo Personel",siteId:site.id,siteName:site.name,scheduleId:schedule.id,barracksId:site.barracksId,zone:site.zone,checkedAt,method:finalMethod,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,mgrs:assessment.actual});
-  await refresh();render();toast(site.name+" doğrulandı · "+finalMethod);
- }catch(error){toast(error.message||"Nöbet yeri doğrulanamadı.")}
- finally{state.watchAutoCheckBusy=false}
-}
-async function checkWatchSite(siteId,method){
- const site=state.watchSites.find(x=>x.id===siteId);if(!site)return;
- await markWatchSite(site,method);
-}
-async function saveWatchIssue(){
- const site=state.watchSites.find(x=>x.id===state.watchIssueSiteId),description=$("watch-issue-description")?.value.trim()||"";
- if(!site||!description)return toast("Eksiklik açıklaması zorunludur.");
- let position=null,locationWarning="";try{position=await getCurrentPosition()}catch(error){locationWarning=error.message}
- const file=state.watchIssuePhoto||$("watch-issue-photo")?.files?.[0]||null;
- try{
-  let photoIds=[];if(file){const blob=await stampPhoto(file,position),id=crypto.randomUUID();await db.put("media",{id,ownerId:state.staffId,createdAt:new Date().toISOString(),blob,type:"image/jpeg",name:file.name,metadata:position});photoIds=[id]}
-  await db.put("issues",{id:crypto.randomUUID(),title:"Nöbet yeri eksikliği · "+site.name,description,status:"Açık",priority:"Orta",assigneeId:"",createdAt:new Date().toISOString(),dueAt:new Date(Date.now()+24*3600000).toISOString(),barracksId:site.barracksId,sourceType:"watch-site",sourceSiteId:site.id,sourceSiteName:site.name,createdBy:state.staffId,photoIds,evidenceIds:photoIds});
-  state.watchIssueSiteId=null;state.watchIssuePhoto=null;await refresh();render();toast(locationWarning?"Konum eklenemedi; eksiklik konum olmadan kaydedildi.":"Nöbet yeri eksikliği sorun kaydına aktarıldı.");
- }catch(error){toast("Eksiklik kaydedilemedi: "+error.message)}
+  await writeNfcToken(point.qrToken||point.code);
+  point.nfcTagId=normalizeVerificationToken(point.qrToken||point.code);await db.put("points",point);await refresh();render();toast("NFC karta kontrol noktası kodu yazıldı ve kaydedildi.");
+ }catch(error){toast("NFC karta yazılamadı: "+error.message)}
 }
 function getCurrentPosition(){
  return new Promise((resolve,reject)=>{
@@ -477,55 +404,9 @@ async function startQrScanner(){
  }catch(error){stopQrScanner();toast(error.name==="NotAllowedError"?"Kamera izni reddedildi. Tarayıcı ayarlarından kamera izni verin.":"Kamera açılamadı: "+error.message)}
 }
 async function startNfcScanner(){
- if(!("NDEFReader" in window))return toast("Bu cihaz/tarayıcı Web NFC desteklemiyor. QR veya elle kod girişini kullanın.");
- try{
-  const reader=new NDEFReader();state.nfcReader=reader;
-  reader.onreading=event=>{
-   const record=event.message.records.find(item=>item.recordType==="text"||item.recordType==="url");
-   if(!record)return toast("NFC kartında okunabilir kontrol noktası kodu bulunamadı.");
-   const code=new TextDecoder(record.encoding||"utf-8").decode(record.data);
-   handlePointCode(code,"NFC");
-  };
-  reader.onreadingerror=()=>toast("NFC kartı okunamadı. Kartı tekrar yaklaştırın.");
-  await reader.scan();
-  toast("NFC hazır. Kontrol noktası kartını telefona yaklaştırın.");
- }catch(error){toast(error.name==="NotAllowedError"?"NFC izni reddedildi.":"NFC başlatılamadı: "+error.message)}
-}
-async function handlePointCode(rawCode,method){
- const patrol=activePatrol(state.staffId);
- if(!patrol)return toast("Önce atanmış devriyeyi başlatın.");
- const code=String(rawCode||"").trim();
- const point=state.points.find(p=>[p.code,p.qrToken,p.nfcTagId].filter(Boolean).some(value=>String(value).toLocaleLowerCase("tr-TR")===code.toLocaleLowerCase("tr-TR")));
- if(!point)return toast("Okutulan kod tanımlı bir kontrol noktasıyla eşleşmiyor.");
- const next=patrol.pointIds.map(id=>state.points.find(p=>p.id===id)).find(p=>p&&!patrol.checks?.[p.id]);
- if(!next)return toast("Bu devriyenin tüm noktaları tamamlandı.");
- if(point.id!==next.id)return toast("Sıradaki kontrol noktası: "+next.name);
- if(!point.mgrs)return toast("Bu kontrol noktası için yönetici MGRS koordinatı tanımlamalı.");
- let position;
- try{position=await getCurrentPosition();state.gps=position}
- catch(error){toast(error.message+" Konum doğrulanmadan devriye kaydedilemez.");return}
- let assessment;
- try{assessment=assessGpsForGrid(point.mgrs,position,10)}
- catch(error){toast("MGRS koordinatı geçersiz: "+error.message);return}
- if(!assessment.inside)return toast(assessment.reason+" Beklenen kare: "+assessment.expected+" · Telefon: "+assessment.actual);
- let gpsMethod="gps";
- if(assessment.requiresManual){
-  if(!window.confirm(assessment.reason+"\nBildirilen konum kare içinde. Elle teyit ederek kaydedilsin mi?"))return;
-  gpsMethod="manual-gps-confirm";
- }
- const checkedAt=new Date().toISOString();
- const methodLabel=method+" · "+(gpsMethod==="gps"?"GPS":"Elle GPS teyidi");
- patrol.checks={...(patrol.checks||{}),[point.id]:{checkedAt,method:methodLabel,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,mgrs:assessment.actual}};
- const completed=patrol.pointIds.every(id=>patrol.checks[id]);
- if(completed){patrol.status="completed";patrol.completedAt=checkedAt}
- try{
-  await db.put("patrols",patrol);
-  await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"patrol.point.checked",patrolId:patrol.id,pointId:point.id,pointName:point.name,method:methodLabel,methodLabel,occurredAt:checkedAt,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,mgrs:assessment.actual});
-  if(completed){const task=state.tasks.find(t=>t.id===patrol.taskId);if(task)await db.put("tasks",{...task,status:"completed",completedAt:checkedAt})}
-  await refresh();state.gps=position;
-  if(point.formId){state.tab="forms";state.selectedFormId=point.formId}else{state.tab="patrol";state.patrolView="active"}
-  render();toast(completed?"Devriye tamamlandı.":"Kontrol noktası doğrulandı.");
- }catch(error){toast("Kontrol kaydı kaydedilemedi: "+error.message)}
+ if(!isNdefSupported())return toast("Bu cihaz/tarayıcı Web NFC desteklemiyor. QR veya elle kod girişini kullanın.");
+ try{toast("NFC kartını telefona yaklaştırın.");const token=await readNfcToken(30000);await handlePointCode(token,"NFC")}
+ catch(error){toast("NFC okunamadı: "+error.message)}
 }
 async function stampPhoto(file,position){
  const url=URL.createObjectURL(file);
