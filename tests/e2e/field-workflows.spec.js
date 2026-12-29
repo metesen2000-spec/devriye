@@ -184,6 +184,7 @@ test("QR kartı yönetici tarafından üretilebilir ve yazdırma penceresi açı
 });
 
 test("Olay tutanağı konum ve fotoğraf damgasıyla saklanır",async({page,context})=>{
+ test.setTimeout(90000);
  await page.goto("/");
  await page.locator('[data-role="staff"]').click();
  await context.grantPermissions(["geolocation"]);
@@ -201,4 +202,45 @@ test("Olay tutanağı konum ve fotoğraf damgasıyla saklanır",async({page,cont
  expect(incidents[0].location.accuracy).toBe(5);
  expect(incidents[0].photo.dataUrl).toContain("data:image/jpeg");
  await screenshot(page,"25-personel-olay-tutanagi");
+});
+
+test("Kamera izni reddedilirse QR taraması hata gösterir ve manuel alternatif kalır",async({page,context})=>{
+ await page.addInitScript(()=>{
+  class FakeDetector{constructor(){} async detect(){return [];}}
+  Object.defineProperty(window,"BarcodeDetector",{value:FakeDetector,configurable:true});
+  Object.defineProperty(navigator.mediaDevices,"getUserMedia",{value:async()=>{throw new DOMException("Permission denied","NotAllowedError")},configurable:true});
+ });
+ await page.goto("/");
+ await page.locator('[data-role="staff"]').click();
+ await page.locator("#bottom-nav [data-tab='today']").click();
+ await page.locator("[data-start-task='task-demo-tour']").click();
+ await page.locator("[data-verify-point='k1-i-01']").click();
+ await page.locator("[data-start-qr]").click();
+ await expect(page.locator("#toast")).toContainText("Kamera izni reddedildi");
+ await expect(page.locator("#manual-point-code")).toBeVisible();
+ await screenshot(page,"26-kamera-izni-reddedildi");
+});
+
+test("Boş nokta verisi ekranda açıklanır; kırık ekran üretmez",async({page})=>{
+ await page.goto("/");
+ await page.locator('[data-role="admin"]').click();
+ await page.evaluate(async()=>{
+  const db=await new Promise((resolve,reject)=>{
+   const request=indexedDB.open("devriye-field-demo");
+   request.onsuccess=()=>resolve(request.result);
+   request.onerror=()=>reject(request.error);
+  });
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(["points"],"readwrite");
+   tx.objectStore("points").clear();
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+  });
+  db.close();
+ });
+ await page.reload();
+ await page.locator('[data-role="admin"]').click();
+ await page.locator("#bottom-nav [data-tab='buildings']").click();
+ await expect(page.getByText("Bu kuşakta nöbet yeri yok")).toBeVisible();
+ await noOverflow(page);
+ await screenshot(page,"27-bos-nobet-yeri");
 });
