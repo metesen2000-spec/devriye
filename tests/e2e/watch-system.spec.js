@@ -1,4 +1,7 @@
 import {test,expect} from "@playwright/test";
+import * as mgrs from "../../src/vendor/mgrs.esm.js";
+
+const TEST_MGRS=mgrs.forward([0,0],4);
 import fs from "node:fs";
 fs.mkdirSync("test-results/screenshots",{recursive:true});
 
@@ -12,6 +15,13 @@ async function adminWatch(page){
  await page.locator('#bottom-nav [data-tab="home"]').click();
  await page.locator('[data-tab-go="watch"]').click();
  await expect(page.getByRole("heading",{name:"Nöbet Sistemi"})).toBeVisible();
+}
+async function configureFirstWatchSite(page){
+ await adminWatch(page);
+ page.once("dialog",dialog=>dialog.accept(TEST_MGRS));
+ await page.locator('[data-edit-watch-mgrs="watch-k1-i1"]').click();
+ await page.getByRole("button",{name:"Rol değiştir"}).click();
+ await chooseRole(page,"staff");
 }
 test("dört bina ve üç kışla verisi yüklenir; iç/dış PNG haritası yalnız IndexedDB'de saklanır",async({page})=>{
  await chooseRole(page,"admin");
@@ -106,7 +116,7 @@ test("aylık devriye görevi oluşturulur, düzenlenir ve personele yansır",asy
 test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işaretlenir",async({page,context})=>{
  await context.grantPermissions(["geolocation"]);
  await context.setGeolocation({latitude:0,longitude:0,accuracy:4});
- await chooseRole(page,"staff");
+ await configureFirstWatchSite(page);
  await page.locator('#bottom-nav [data-tab="patrol"]').click();
  await page.locator("[data-open-watch-map]").click();
  await expect(page.getByRole("heading",{name:"Nöbet Haritası"})).toBeVisible();
@@ -122,8 +132,8 @@ test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işa
 test("GPS hata payı yüksekse elle teyit ister; nöbet eksikliği sorun akışına düşer",async({page,context})=>{
  await context.grantPermissions(["geolocation"]);
  await context.setGeolocation({latitude:0,longitude:0,accuracy:22});
+ await configureFirstWatchSite(page);
  page.once("dialog",dialog=>dialog.accept());
- await chooseRole(page,"staff");
  await page.locator('#bottom-nav [data-tab="patrol"]').click();
  await page.locator("[data-open-watch-map]").click();
  await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible({timeout:10000});
@@ -145,7 +155,7 @@ test("Nöbet yeri çift dokunmada tek kontrol kaydı oluşturur",async({page})=>
    getCurrentPosition:success=>success({coords:{latitude:0,longitude:0,accuracy:4},timestamp:Date.now()})
   }});
  });
- await chooseRole(page,"staff");
+ await configureFirstWatchSite(page);
  await page.locator('#bottom-nav [data-tab="patrol"]').click();
  await page.locator("[data-open-watch-map]").click();
  const button=page.locator("[data-watch-check]").first();
