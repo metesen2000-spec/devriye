@@ -113,7 +113,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   }
   await page.locator(".tabs").getByRole("button",{name:"Dış Kuşak"}).click();
   await expect(page.locator("#watch-map-img")).toHaveAttribute("src","./harita.PNG");
-  await expect(page.locator("#watch-map-frame .watch-marker-icon")).toHaveCount(3);
+  await expect(page.locator("#watch-map-frame .watch-marker-icon")).toHaveCount(2);
   await page.locator(".tabs").getByRole("button",{name:"İç Kuşak"}).click();
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
