@@ -27,6 +27,7 @@ assert.match(app,/captureFormPhoto/);
 assert.match(app,/incidentFormView/);
 assert.match(app,/adminWatchView/);
 assert.match(app,/function watchMapSource\(barracksId\)/);
+assert.doesNotMatch(app,/function watchMapSource\(barracksId,zone\)/);
 assert.match(app,/içkuşak\.PNG/);
 assert.match(app,/dışkuşak\.PNG/);
 assert.doesNotMatch(app,/id="watch-map-upload"/);
