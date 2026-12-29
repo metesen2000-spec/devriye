@@ -146,7 +146,7 @@ function staffWatchView(){
  const marker=site=>{const log=logs.find(x=>x.siteId===site.id);return '<span class="map-marker staff-watch-marker '+(log?"checked":"unchecked")+'" style="--x:'+site.x+'%;--y:'+site.y+'%" title="'+esc(site.name)+'">'+esc(site.code.slice(-2))+'</span>'};
  const mapCard=(zone,items)=>{
   const title=zone==="inner"?"İç Kuşak":"Dış Kuşak",done=items.filter(site=>logs.some(log=>log.siteId===site.id)).length;
-  return '<section class="card"><div class="task-top"><h2>'+esc(b.name)+' · '+title+'</h2><span class="tag">'+done+'/'+items.length+' KONTROL</span></div><div class="map-frame staff-watch-map"><img class="watch-background-map" src="'+esc(watchMapSource(b.id,zone))+'" alt="'+esc(b.name)+' '+title+' haritası">'+items.map(marker).join("")+'</div><p class="footer-note">Soluk işaret kontrol bekliyor; canlı işaret kontrol edildi.</p></section>';
+  return '<section class="card"><div class="task-top"><h2>'+esc(b.name)+' · '+title+'</h2><span class="tag">'+done+'/'+items.length+' KONTROL</span></div><div class="map-frame staff-watch-map"><img id="staff-watch-map-base-'+zone+'" class="watch-base-map" src="'+esc(b.map||"./harita.PNG")+'" alt="'+esc(b.name)+' ana haritası"><img id="staff-watch-map-img-'+zone+'" class="watch-zone-overlay" src="'+esc(watchMapSource(b.id,zone))+'" alt="'+title+' kuşak katmanı">'+items.map(marker).join("")+'</div><p class="footer-note">Soluk işaret kontrol bekliyor; canlı işaret kontrol edildi.</p></section>';
  };
  return pageHeading("SAHA PERSONELİ","Nöbet Haritası","İç ve dış kuşak haritalarında atanmış nöbet yerlerini kontrol edin.")+
  '<button class="text-button" data-close-watch-map type="button">← Devriyeye dön</button><div class="gps-panel"><strong>GPS: '+(state.watchGpsError?"İzin/hata":"İzleniyor")+'</strong><small>'+(state.gps?"±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5):esc(state.watchGpsError||"Nöbet haritası açıkken konum otomatik izlenir."))+'</small></div>'+
@@ -308,7 +308,7 @@ function adminWatchView(){
  const marker=p=>'<button class="map-marker admin-marker '+(p.zone==="inner"?"inner":"outer")+'" data-watch-site="'+p.id+'" style="--x:'+p.x+'%;--y:'+p.y+'%" type="button" title="'+esc(p.name)+'">'+esc(p.code.slice(-2))+'</button>';
  const mapCard=(zone,items)=>{
   const title=zone==="inner"?"İç Kuşak":"Dış Kuşak",addId=zone==="inner"?"watch-add-inner":"watch-add-outer";
-  return '<section class="card watch-map-card"><div class="task-top"><h2>'+esc(b.name)+' · '+title+'</h2><span class="tag amber">'+items.length+' NOKTA</span></div><div class="map-frame admin-map" id="watch-map-frame-'+zone+'" data-watch-map-frame="'+zone+'"><img id="watch-map-img-'+zone+'" class="watch-background-map" src="'+esc(watchMapSource(b.id,zone))+'" alt="'+esc(b.name)+' '+title+' haritası">'+items.map(marker).join("")+'</div><label class="field"><span>'+title+' PNG haritası (yalnız bu cihazda saklanır)</span><input id="watch-map-upload-'+zone+'" data-watch-map-upload="'+zone+'" type="file" accept="image/png,.png"></label><button class="button '+(zone==="inner"?"primary":"secondary")+' full" id="'+addId+'" type="button">＋ '+title+' nöbet yeri ekle</button><p class="footer-note">'+(state.watchAddPoint&&state.watchAddZone===zone?"Nöbet yeri eklemek için haritada konum seçin.":"Haritada noktaya dokunarak ekleyin; işaretleri sürükleyerek taşıyın.")+'</p></section>';
+  return '<section class="card watch-map-card"><div class="task-top"><h2>'+esc(b.name)+' · '+title+'</h2><span class="tag amber">'+items.length+' NOKTA</span></div><div class="map-frame admin-map" id="watch-map-frame-'+zone+'" data-watch-map-frame="'+zone+'"><img id="watch-map-base-'+zone+'" class="watch-base-map" src="'+esc(b.map||"./harita.PNG")+'" alt="'+esc(b.name)+' ana haritası"><img id="watch-map-img-'+zone+'" class="watch-zone-overlay" src="'+esc(watchMapSource(b.id,zone))+'" alt="'+title+' kuşak katmanı">'+items.map(marker).join("")+'</div><label class="field"><span>'+title+' PNG haritası (yalnız bu cihazda saklanır)</span><input id="watch-map-upload-'+zone+'" data-watch-map-upload="'+zone+'" type="file" accept="image/png,.png"></label><button class="button '+(zone==="inner"?"primary":"secondary")+' full" id="'+addId+'" type="button">＋ '+title+' nöbet yeri ekle</button><p class="footer-note">'+(state.watchAddPoint&&state.watchAddZone===zone?"Nöbet yeri eklemek için haritada konum seçin.":"Haritada noktaya dokunarak ekleyin; işaretleri sürükleyerek taşıyın.")+'</p></section>';
  };
  return pageHeading("YÖNETİCİ","Nöbet Sistemi","Üç kışlanın iç ve dış kuşak PNG haritalarını yönetin; nöbet noktalarını harita üzerinde tanımlayın.")+'<button class="text-button" data-watch-back type="button">← Ana Sayfa</button>'+
  '<label class="field"><span>Kışla seç</span><select id="watch-barracks-select">'+state.barracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
@@ -801,7 +801,7 @@ function bindWatchAdmin(){
   const zone=frame.dataset.watchMapFrame;
   frame.addEventListener("click",async event=>{
    if(!state.watchAddPoint||zone!==state.watchAddZone||event.target.closest("[data-watch-site]"))return;
-   const image=frame.querySelector(".watch-background-map"),rect=image.getBoundingClientRect();
+   const image=frame.querySelector(".watch-base-map"),rect=image.getBoundingClientRect();
    const x=Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100)),y=Math.max(0,Math.min(100,(event.clientY-rect.top)/rect.height*100));
    const current=state.watchSites.filter(p=>p.barracksId===state.watchBarracksId),zoneSites=current.filter(p=>p.zone===zone);
    const name=window.prompt("Nöbet yeri adı:");if(name===null)return;
@@ -824,7 +824,7 @@ function bindWatchAdmin(){
    pin.addEventListener("pointerdown",event=>{event.preventDefault();dragging=true;pin.setPointerCapture(event.pointerId)});
    pin.addEventListener("pointermove",event=>{
     if(!dragging)return;
-    const image=frame.querySelector(".watch-background-map"),rect=image.getBoundingClientRect();
+    const image=frame.querySelector(".watch-base-map"),rect=image.getBoundingClientRect();
     pin.dataset.x=Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100));
     pin.dataset.y=Math.max(0,Math.min(100,(event.clientY-rect.top)/rect.height*100));
     pin.style.setProperty("--x",pin.dataset.x+"%");pin.style.setProperty("--y",pin.dataset.y+"%");
