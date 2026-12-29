@@ -139,7 +139,7 @@ function staffPatrolView(){
 }
 function activeWatchSchedule(userId,barracksId=null){
  const now=Date.now();
- return state.watchSchedules.find(x=>x.userId===userId&&(!barracksId||x.barracksId===barracksId)&&new Date(x.startsAt).getTime()<=now&&new Date(x.endsAt).getTime()>=now)||null;
+ return state.watchSchedules.find(x=>x.userId===userId&&x.status!=="cancelled"&&(!barracksId||x.barracksId===barracksId)&&new Date(x.startsAt).getTime()<=now&&new Date(x.endsAt).getTime()>=now)||null;
 }
 function staffWatchView(){
  const now=new Date(),today=now.toDateString();
