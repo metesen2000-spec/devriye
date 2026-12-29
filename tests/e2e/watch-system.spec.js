@@ -136,3 +136,30 @@ test("GPS hata payı yüksekse elle teyit ister; nöbet eksikliği sorun akış�
  await page.locator('#bottom-nav [data-tab="issues"]').click();
  await expect(page.getByText("Nöbet yeri eksikliği")).toBeVisible();
 });
+
+
+test("Nöbet yeri çift dokunmada tek kontrol kaydı oluşturur",async({page})=>{
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,"geolocation",{configurable:true,value:{
+   watchPosition:()=>1,clearWatch:()=>{},
+   getCurrentPosition:success=>success({coords:{latitude:0,longitude:0,accuracy:4},timestamp:Date.now()})
+  }});
+ });
+ await chooseRole(page,"staff");
+ await page.locator('#bottom-nav [data-tab="patrol"]').click();
+ await page.locator("[data-open-watch-map]").click();
+ const button=page.locator("[data-watch-check]").first();
+ await expect(button).toBeVisible();
+ await button.evaluate(element=>{
+  element.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+  element.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+ });
+ await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible();
+ const logs=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+   const tx=req.result.transaction("watchLogs","readonly"),q=tx.objectStore("watchLogs").getAll();
+   q.onsuccess=()=>resolve(q.result.filter(item=>item.userId==="demo-staff").length);q.onerror=()=>reject(q.error);
+  };
+ }));
+ expect(logs).toBe(1);
+});
