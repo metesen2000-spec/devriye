@@ -1,7 +1,7 @@
-const CACHE = "devriye-phase3-v7";
+const CACHE = "devriye-phase3-v8";
 const CORE = [
  "./","./index.html","./legacy.html","./manifest.webmanifest","./src/app.js","./src/db.js","./src/repository.js","./src/geo.js","./src/field-rules.js","./src/field-services.js","./src/vendor/jsQR.js","./src/vendor/mgrs.esm.js","./src/vendor/qrcode.js","./src/vendor/qrcode_UTF8.js","./src/styles.css",
- "./Arkaplan.PNG","./harita.PNG","./harita2.PNG","./harita3.PNG","./icon.png.PNG"
+ "./Arkaplan.PNG","./harita.PNG","./harita2.PNG","./harita3.PNG","./içkuşak.PNG","./dışkuşak.PNG","./icon.png.PNG"
 ];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
