@@ -47,7 +47,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await expect(page.locator(".question-preview")).toHaveCount(4);
   await noHorizontalOverflow(page);
   await snap(page,"04-personel-form");
-  console.log("FORM_PREVIEW_DOM",await page.locator("#view").innerHTML());
+  console.log("FORM_PREVIEW_DIAGNOSTIC",JSON.stringify({role:await page.locator("body").getAttribute("data-role"),tab:await page.locator("body").getAttribute("data-tab"),form:await page.locator("body").getAttribute("data-form"),view:await page.locator("#view").innerHTML(),consoleMessages}));
   await expect(page.locator("#view [data-back-forms]")).toBeVisible();
   await page.locator("#view [data-back-forms]").click();
   await page.getByRole("button",{name:"Sorunlar"}).click();
@@ -109,11 +109,13 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
 });
 
 test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunur",async({page})=>{
-  const pageErrors=[];
+  const pageErrors=[];const consoleMessages=[];
   page.on("pageerror",error=>pageErrors.push(error.message));
+  page.on("console",message=>consoleMessages.push(message.text()));
   await page.goto("/");
   await page.locator('[data-role="admin"]').click();
-  console.log("ADMIN_ROLE_DIAGNOSTIC",JSON.stringify({body:await page.locator("body").getAttribute("data-role"),toast:await page.locator("#toast").textContent(),view:await page.locator("#view").innerText(),consoleMessages}));
+  await expect(page.locator("body")).toHaveAttribute("data-role","admin");
+  console.log("ADMIN_ROLE_DIAGNOSTIC",JSON.stringify({body:await page.locator("body").getAttribute("data-role"),tab:await page.locator("body").getAttribute("data-tab"),toast:await page.locator("#toast").textContent(),view:await page.locator("#view").innerText(),consoleMessages}));
   await expect(page.locator("body")).toHaveAttribute("data-role","admin");
   await expect(page.locator("#bottom-nav button")).toHaveCount(5);
   await expect(page.getByRole("heading",{name:"Ana Sayfa"})).toBeVisible();
