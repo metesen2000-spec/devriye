@@ -142,12 +142,17 @@ function activeWatchSchedule(userId){
  return state.watchSchedules.find(x=>x.userId===userId&&new Date(x.startsAt).getTime()<=now&&new Date(x.endsAt).getTime()>=now)||null;
 }
 function staffWatchView(){
- const schedule=activeWatchSchedule(state.staffId)||state.watchSchedules.find(x=>x.userId===state.staffId&&new Date(x.startsAt).toDateString()===new Date().toDateString());
- const barracksId=state.watchBarracksId||schedule?.barracksId||"k1",b=state.barracks.find(x=>x.id===barracksId)||state.barracks[0];
- const sites=state.watchSites.filter(x=>x.barracksId===b.id&&x.active!==false).sort((a,b)=>a.order-b.order);
+ const now=new Date(),today=now.toDateString();
+ const todaySchedules=state.watchSchedules.filter(item=>item.userId===state.staffId&&new Date(item.startsAt).toDateString()===today&&item.status!=="cancelled");
+ const allowedBarracks=staffAllowedBarracks();
+ if(!allowedBarracks.length)return pageHeading("SAHA PERSONELİ","Nöbet Haritası","Yetkili olduğunuz kışla bulunmuyor.")+emptyState("Kışla yetkisi tanımlı değil","Yönetici tarafından kışla görevlendirmesi yapılmalıdır.");
+ const selectedId=allowedBarracks.some(item=>item.id===state.watchBarracksId)?state.watchBarracksId:(todaySchedules[0]?.barracksId||allowedBarracks[0].id);
+ const b=allowedBarracks.find(item=>item.id===selectedId)||allowedBarracks[0];state.watchBarracksId=b.id;
+ const activeSchedule=todaySchedules.find(item=>item.barracksId===b.id&&new Date(item.startsAt)<=now&&new Date(item.endsAt)>=now)||null,isAssigned=!!activeSchedule;
+ const assignedSiteIds=new Set(todaySchedules.filter(item=>item.barracksId===b.id).flatMap(item=>item.siteIds||[]));
+ const sites=state.watchSites.filter(x=>x.barracksId===b.id&&x.active!==false&&assignedSiteIds.has(x.id)).sort((a,b)=>a.order-b.order);
  const innerSites=sites.filter(site=>site.zone==="inner"),outerSites=sites.filter(site=>site.zone==="outer");
- const today=new Date().toDateString(),logs=state.watchLogs.filter(x=>x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today);
- const activeSchedule=activeWatchSchedule(state.staffId),isAssigned=!!activeSchedule;
+ const logs=state.watchLogs.filter(x=>x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today);
  if(state.watchIssueSiteId)return watchIssueFormView();
  const marker=site=>{const log=logs.find(x=>x.siteId===site.id);return '<span class="map-marker staff-watch-marker '+(log?"checked":"unchecked")+'" style="--x:'+site.x+'%;--y:'+site.y+'%" title="'+esc(site.name)+'">'+esc(site.code.slice(-2))+'</span>'};
  const mapCard=(zone,items)=>{
@@ -156,7 +161,7 @@ function staffWatchView(){
  };
  return pageHeading("SAHA PERSONELİ","Nöbet Haritası","İç ve dış kuşak haritalarında atanmış nöbet yerlerini kontrol edin.")+
  '<button class="text-button" data-close-watch-map type="button">← Devriyeye dön</button><div class="gps-panel"><strong>GPS: '+(state.watchGpsError?"İzin/hata":"İzleniyor")+'</strong><small>'+(state.gps?"±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5):esc(state.watchGpsError||"Nöbet haritası açıkken konum otomatik izlenir."))+'</small></div>'+
- '<label class="field"><span>Kışla</span><select id="staff-watch-barracks">'+state.barracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
+ '<label class="field"><span>Kışla</span><select id="staff-watch-barracks">'+allowedBarracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
  mapCard("inner",innerSites)+mapCard("outer",outerSites)+
  '<section class="card"><div class="task-top"><h2>Nöbet yerleri</h2><span class="tag">'+sites.length+' NOKTA</span></div>'+(sites.length?sites.map(site=>{const log=logs.find(x=>x.siteId===site.id),assigned=activeSchedule?.siteIds?.includes(site.id);return '<div class="watch-site-row"><div><strong>'+esc(site.name)+'</strong><small>'+esc(site.code)+' · '+(site.zone==="inner"?"İç nöbet yeri":"Dış nöbet yeri")+' · '+esc(site.mgrs||"MGRS tanımsız")+'</small>'+(site.gpsLatitude!=null&&site.gpsLongitude!=null?'<small>GPS: '+Number(site.gpsLatitude).toFixed(6)+', '+Number(site.gpsLongitude).toFixed(6)+'</small>':"")+(log?'<small class="success-text">'+localTime(log.checkedAt)+' · '+esc(log.method)+' · '+esc(log.userName||state.user?.displayName||"")+'</small>':"")+'</div><div class="watch-site-actions">'+(log?'<span class="tag green">Kontrol edildi</span>':(assigned?'<button class="button primary" data-watch-check="'+site.id+'" type="button">Kontrol et</button>':'<span class="tag muted">Görev atanmadı</span>'))+'<button class="text-button" data-watch-issue="'+site.id+'" type="button">Eksiklik bildir</button></div></div>'}).join(""):emptyState("Nöbet yeri tanımlı değil","Yönetici haritaya nöbet yeri eklediğinde burada görünür."))+'</section>'+
  (isAssigned?'<section class="card"><h2>Görev saatleri</h2><p class="subtitle">'+localDate(activeSchedule.startsAt)+' · '+localTime(activeSchedule.startsAt)+' – '+localTime(activeSchedule.endsAt)+'</p></section>':emptyState("Bugün için nöbet görevi bulunmuyor","Haritayı görüntüleyebilirsiniz; kontrol kaydı için yönetici görevlendirmesi gerekir."));
