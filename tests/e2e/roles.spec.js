@@ -99,6 +99,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await page.getByRole("button",{name:/Ekip/i}).click();
   await expect(page.getByRole("heading",{name:"Ekip"})).toBeVisible();
   await snap(page,"12-yonetici-ekip");
+  await page.locator("#bottom-nav").getByRole("button",{name:"Hesabım"}).click();
   await page.getByRole("button",{name:/Analitik/i}).click();
   await expect(page.getByRole("heading",{name:"Analitik"})).toBeVisible();
   await snap(page,"13-yonetici-analitik");
