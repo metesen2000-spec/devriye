@@ -88,7 +88,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await assertTouchTargets(page);
   await snap(page,"07-yonetici-ana-sayfa");
 
-  await page.getByRole("button",{name:"Sorunlar"}).click();
+  await page.locator('#bottom-nav [data-tab="issues"]').click();
   await expect(page.getByRole("heading",{name:"Sorunlar"})).toBeVisible();
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
