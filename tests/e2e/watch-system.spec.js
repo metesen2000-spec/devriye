@@ -23,41 +23,32 @@ async function configureFirstWatchSite(page){
  await page.getByRole("button",{name:"Rol değiştir"}).click();
  await chooseRole(page,"staff");
 }
-test("üç kışlanın varsayılan haritası ve iç/dış işaret PNG'leri doğru atanır",async({page})=>{
- await chooseRole(page,"admin");
- await page.locator('#bottom-nav [data-tab="buildings"]').click();
- await expect(page.locator(".building-list .record-row")).toHaveCount(4);
- await page.locator('#bottom-nav [data-tab="home"]').click();
- await page.locator('[data-tab-go="watch"]').click();
+test("üç kışlanın iç/dış kuşak PNG haritaları yüklenir ve IndexedDB'de korunur",async({page})=>{
+ await adminWatch(page);
  await expect(page.locator("#watch-barracks-select option")).toHaveCount(3);
- for(const [id,map] of [["k1","./harita.PNG"],["k2","./harita2.PNG"],["k3","./harita3.PNG"]]){
+ for(const id of ["k1","k2","k3"]){
   await page.locator("#watch-barracks-select").selectOption(id);
-  await expect(page.locator("#watch-map-img")).toHaveAttribute("src",map);
+  await expect(page.locator("#watch-map-img-inner")).toHaveAttribute("src","./içkuşak.PNG");
+  await expect(page.locator("#watch-map-img-outer")).toHaveAttribute("src","./dışkuşak.PNG");
  }
- await expect(page.locator("#watch-map-upload")).toHaveCount(0);
- await expect(page.locator("#watch-add-inner")).toContainText("İç nöbet yeri ekle");
- await expect(page.locator("#watch-add-outer")).toContainText("Dış nöbet yeri ekle");
- const icons=page.locator("#watch-map-frame .watch-marker-icon");
- await expect(icons.first()).toBeVisible();
- await expect.poll(()=>icons.first().evaluate(img=>img.naturalWidth>0)).toBe(true);
  await page.locator("#watch-barracks-select").selectOption("k1");
- const assetInfo=await page.evaluate(async()=>{
-  const inspect=async selector=>{
-   const img=document.querySelector(selector);if(!img)throw new Error("İşaret PNG bulunamadı: "+selector);
-   await img.decode();const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
-   const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
-   const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;let transparent=0;
-   for(let i=3;i<data.length;i+=16)if(data[i]<250)transparent++;
-   return {width:img.naturalWidth,height:img.naturalHeight,transparentSamples:transparent};
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC","base64");
+ await page.locator("#watch-map-upload-inner").setInputFiles({name:"inner-demo.png",mimeType:"image/png",buffer:png});
+ await expect(page.locator("#watch-map-img-inner")).toHaveAttribute("src",/^blob:/);
+ await page.locator("#watch-map-upload-outer").setInputFiles({name:"outer-demo.png",mimeType:"image/png",buffer:png});
+ await expect(page.locator("#watch-map-img-outer")).toHaveAttribute("src",/^blob:/);
+ const stored=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+   const tx=req.result.transaction("maps","readonly"),q=tx.objectStore("maps").getAll();
+   q.onsuccess()=>resolve(q.result.filter(x=>x.barracksId==="k1").map(x=>({id:x.id,blob:!!x.blob,zone:x.zone})));
+   q.onerror=()=>reject(q.error);
   };
-  const map=document.querySelector("#watch-map-img");await map.decode();
-  return {map:{width:map.naturalWidth,height:map.naturalHeight},inner:await inspect('img[src*="içkuşak.PNG"]'),outer:await inspect('img[src*="dışkuşak.PNG"]')};
- });
- expect(assetInfo.map.width).toBe(1152);
- expect(assetInfo.inner.width).toBe(1024);expect(assetInfo.inner.height).toBe(1024);
- expect(assetInfo.outer.width).toBe(1024);expect(assetInfo.outer.height).toBe(1024);
- expect(assetInfo.inner.transparentSamples).toBeGreaterThan(0);
- expect(assetInfo.outer.transparentSamples).toBeGreaterThan(0);
+ }));
+ expect(stored).toEqual(expect.arrayContaining([{id:"k1-inner",blob:true,zone:"inner"},{id:"k1-outer",blob:true,zone:"outer"}]));
+ await page.reload();
+ await adminWatch(page);
+ await expect(page.locator("#watch-map-img-inner")).toHaveAttribute("src",/^blob:/);
+ await expect(page.locator("#watch-map-img-outer")).toHaveAttribute("src",/^blob:/);
  await page.screenshot({path:"test-results/screenshots/10-admin-watch-map-390.png",fullPage:true});
 });
 test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınlaştırmada yüzde koordinatları korunur",async({page})=>{
@@ -71,7 +62,7 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
    const handler=dialog=>dialog.accept(prompts.shift()??"");
    page.on("dialog",handler);
    await page.locator(zone==="inner"?"#watch-add-inner":"#watch-add-outer").click();
-   const image=page.locator("#watch-map-img"),box=await image.boundingBox();
+   const image=page.locator("#watch-map-img-"+zone),box=await image.boundingBox();
    if(!box)throw new Error("Kışla haritası boyutlandırılamadı.");
    const x=zone==="inner"?(index%2?0.28:0.38):(index%2?0.68:0.78);
    const y=zone==="inner"?(index%2?0.25:0.40):(index%2?0.62:0.76);
@@ -94,9 +85,10 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
   await page.locator("#watch-barracks-select").selectOption(barracks);
   for(const zone of ["inner","outer"])expect(persisted.filter(x=>x.barracksId===barracks&&x.zone===zone)).toHaveLength(2);
  }
- const before=await page.locator("#watch-map-frame [data-watch-site]").first().evaluate(el=>({x:el.style.getPropertyValue("--x"),y:el.style.getPropertyValue("--y")}));
- await page.locator("#watch-map-frame").evaluate(el=>{el.style.zoom="1.25"});
- const after=await page.locator("#watch-map-frame [data-watch-site]").first().evaluate(el=>({x:el.style.getPropertyValue("--x"),y:el.style.getPropertyValue("--y")}));
+ const innerFrame=page.locator("#watch-map-frame-inner");
+ const before=await innerFrame.locator("[data-watch-site]").first().evaluate(el=>({x:el.style.getPropertyValue("--x"),y:el.style.getPropertyValue("--y")}));
+ await innerFrame.evaluate(el=>{el.style.zoom="1.25"});
+ const after=await innerFrame.locator("[data-watch-site]").first().evaluate(el=>({x:el.style.getPropertyValue("--x"),y:el.style.getPropertyValue("--y")}));
  expect(after).toEqual(before);
  await page.screenshot({path:"test-results/screenshots/12-admin-watch-zoom-persistence-390.png",fullPage:true});
 });
@@ -106,8 +98,8 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  const answers=["Test Nöbet Yeri","NY-TEST-01","35 SMD 2344-2946"];
  const creationDialog=dialog=>dialog.accept(answers.shift()??"");
  page.on("dialog",creationDialog);
- await page.locator("#watch-add-site").click();
- const image=page.locator("#watch-map-img"),box=await image.boundingBox();
+ await page.locator("#watch-add-inner").click();
+ const image=page.locator("#watch-map-img-inner"),box=await image.boundingBox();
  if(!box)throw new Error("Nöbet haritası boyutlandırılamadı.");
  await page.mouse.click(box.x+box.width*.85,box.y+box.height*.85);
  const row=page.locator(".point-item").filter({hasText:"Test Nöbet Yeri"});
@@ -121,7 +113,7 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  page.once("dialog",dialog=>dialog.accept("35 SMD 2344-2946"));
  await renamedRow.locator("[data-edit-watch-mgrs]").click();
  await expect(page.locator(".point-item").filter({hasText:"Nöbet Noktası Yenilendi"})).toContainText("35SMD23442946");
- const pin=page.locator('#watch-map-frame [data-watch-site][title="Nöbet Noktası Yenilendi"]');
+ const pin=page.locator('#watch-map-frame-inner [data-watch-site][title="Nöbet Noktası Yenilendi"]');
  const pinBox=await pin.boundingBox();
  if(!pinBox)throw new Error("Nöbet yeri işareti bulunamadı.");
  await page.mouse.move(pinBox.x+pinBox.width/2,pinBox.y+pinBox.height/2);
