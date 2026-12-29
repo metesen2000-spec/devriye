@@ -66,17 +66,18 @@ main{width:min(100%,560px);margin:0 auto;padding:22px 16px 30px}.eyebrow{color:v
 (()=>{'use strict';
 const STORE='devriyeKontrol.v2',IDB='devriyeAssets.v1',STORE_ASSETS='maps';
 const $=id=>document.getElementById(id);
-let db=load(),assets={},screen=db.profile?'staff':'welcome',tab='active',managerSection='',selectedBarracks='k1',managerZone='inner',selectedZone='inner',addMode=false,busyCode=null,toastTimer=null,viewingTourId=null;
-function defaults(){return [{id:'k1',name:'Kışla 1',innerMapId:'k1-inner',outerMapId:'k1-outer',points:{inner:[],outer:[]}},{id:'k2',name:'Kışla 2',innerMapId:'k2-inner',outerMapId:'k2-outer',points:{inner:[],outer:[]}},{id:'k3',name:'Kışla 3',innerMapId:'k3-inner',outerMapId:'k3-outer',points:{inner:[],outer:[]}}]}
-function load(){try{const x=JSON.parse(localStorage.getItem(STORE))||{};x.profile=x.profile||null;x.tours=Array.isArray(x.tours)?x.tours:[];if(!Array.isArray(x.barracks)||x.barracks.length!==3)x.barracks=defaults();x.barracks.forEach(b=>{b.points=b.points||{inner:[],outer:[]};b.points.inner=b.points.inner||[];b.points.outer=b.points.outer||[]});return x}catch(e){return{profile:null,tours:[],barracks:defaults()}}}
+let db=load(),assets={},screen=db.profile?'staff':'welcome',tab='active',managerSection='',selectedBarracks='k1',managerZone='inner',selectedZone='inner',addMode=false,busyCode=null,toastTimer=null,viewingTourId=null,mapZoom=1;
+function defaults(){return [{id:'k1',name:'Kışla 1',points:{inner:[],outer:[]}},{id:'k2',name:'Kışla 2',points:{inner:[],outer:[]}},{id:'k3',name:'Kışla 3',points:{inner:[],outer:[]}}]}
+function normalizeBarracks(saved){const source=Array.isArray(saved)?saved:[],base=defaults();return base.map((d,i)=>{const old=source.find(x=>x&&x.id===d.id)||source[i]||{};const b={...d,...old,id:d.id,name:String(old.name||d.name),points:{inner:[],outer:[]}};for(const z of ['inner','outer'])b.points[z]=(Array.isArray(old.points&&old.points[z])?old.points[z]:[]).map((p,j)=>({...p,id:String(p.id||('migrated-'+d.id+'-'+z+'-'+j)),name:String(p.name||p.code||('Nöbet yeri '+(j+1))),code:String(p.code||((z==='inner'?'İÇ-':'DIŞ-')+String(j+1).padStart(2,'0'))),x:safePercent(p.x),y:safePercent(p.y),gps:p.gps&&Number.isFinite(Number(p.gps.latitude))&&Number.isFinite(Number(p.gps.longitude))?{latitude:Number(p.gps.latitude),longitude:Number(p.gps.longitude)}:null}));return b})}
+function load(){try{const x=JSON.parse(localStorage.getItem(STORE))||{};x.profile=x.profile||null;x.tours=Array.isArray(x.tours)?x.tours:[];x.barracks=normalizeBarracks(x.barracks);return x}catch(e){return{profile:null,tours:[],barracks:defaults()}}}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(db));return true}catch(e){notify('Kayıt yapılamadı. Cihaz depolama alanını kontrol edin; değişiklik kalıcı kaydedilmedi.');return false}} 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function notify(s){const el=$('toast');el.textContent=s;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800)}
 function time(v){return new Date(v).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 function barracks(){return db.barracks.find(x=>x.id===selectedBarracks)||db.barracks[0]}
-function mapId(b,z){return z==='inner'?b.innerMapId:b.outerMapId}
 function barracksMapSrc(b){return b.id==='k1'?'./harita.PNG':b.id==='k2'?'./harita2.PNG':'./harita3.PNG'}
-function zoneMapSrc(z){return z==='inner'?'./içkuşak.PNG':'./dışkuşak.PNG'}
+function markerSrc(z){return z==='inner'?'./içkuşak.PNG':'./dışkuşak.PNG'}
+function pointerPercent(e,stage){const r=stage.getBoundingClientRect(),scale=mapZoom,ox=r.width*(1-scale)/2,oy=r.height*(1-scale)/2;return{x:safePercent((e.clientX-r.left-ox)/(r.width*scale)*100),y:safePercent((e.clientY-r.top-oy)/(r.height*scale)*100)}}
 function pointsFor(b,z){return (b.points&&b.points[z])||[]}
 function safePercent(v){const n=Number(v);return Number.isFinite(n)?Math.max(0,Math.min(100,n)):50}
 function codeExists(b,code,exceptId){const key=String(code||'').trim().toLocaleLowerCase('tr-TR');return ['inner','outer'].some(z=>pointsFor(b,z).some(p=>p.id!==exceptId&&String(p.code||'').trim().toLocaleLowerCase('tr-TR')===key))}
