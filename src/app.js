@@ -852,7 +852,7 @@ function bindWatchAdmin(){
   });
  });
  document.querySelectorAll("[data-edit-watch-name]").forEach(button=>button.addEventListener("click",async()=>{const site=state.watchSites.find(x=>x.id===button.dataset.editWatchName);if(!site)return;const value=window.prompt("Nöbet yeri adı:",site.name);if(value===null)return;if(!value.trim())return toast("Nöbet yeri adı boş bırakılamaz.");site.name=value.trim();try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri adı güncellendi.")}catch(error){toast("Ad güncellenemedi: "+error.message)}}));
- document.querySelectorAll("[data-edit-watch-mgrs]").forEach(button=>button.addEventListener("click",async()=>{const site=state.watchSites.find(x=>x.id===button.dataset.editWatchMgrs);if(!site)return;const value=window.prompt("10 m hassasiyetli MGRS:",site.mgrs||"");if(value===null)return;try{site.mgrs=parseMgrs10m(value).canonical;await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri MGRS koordinatı kaydedildi.")}catch(error){toast(error.message)}}));
+ document.querySelectorAll("[data-edit-watch-mgrs]").forEach(button=>button.addEventListener("click",async()=>{const site=state.watchSites.find(x=>x.id===button.dataset.editWatchMgrs);if(!site)return;const value=window.prompt("10 m hassasiyetli MGRS:",site.mgrs||"");if(value===null)return;try{const parsed=parseMgrs10m(value);if(site.gpsLatitude!=null&&positionToMgrs10m(site.gpsLongitude,site.gpsLatitude)!==parsed.canonical)return toast("Mevcut GPS koordinatı yeni MGRS karesiyle uyuşmuyor.");site.mgrs=parsed.canonical;await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri MGRS koordinatı kaydedildi.")}catch(error){toast(error.message)}}));
 
  document.querySelectorAll("[data-edit-watch-gps]").forEach(button=>button.addEventListener("click",async()=>{
   const site=state.watchSites.find(x=>x.id===button.dataset.editWatchGps);if(!site)return;
@@ -860,6 +860,7 @@ function bindWatchAdmin(){
   const lon=window.prompt("GPS boylam (ondalık derece):",site.gpsLongitude??"");if(lon===null)return;
   const latitude=lat.trim()===""?null:Number(lat),longitude=lon.trim()===""?null:Number(lon);
   if((latitude===null)!==(longitude===null)||latitude!==null&&(!Number.isFinite(latitude)||latitude< -90||latitude>90||!Number.isFinite(longitude)||longitude< -180||longitude>180))return toast("GPS enlem ve boylam geçerli, birlikte girilmelidir.");
+  if(latitude!==null&&(!site.mgrs||positionToMgrs10m(longitude,latitude)!==site.mgrs))return toast("GPS koordinatı tanımlı MGRS karesiyle uyuşmuyor.");
   site.gpsLatitude=latitude;site.gpsLongitude=longitude;
   try{await db.put("watchSites",site);await refresh();render();toast("GPS koordinatları ayrı alanlarda kaydedildi.")}catch(error){toast("GPS kaydedilemedi: "+error.message)}
  }));
