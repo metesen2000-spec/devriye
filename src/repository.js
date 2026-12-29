@@ -17,7 +17,12 @@ export class DevriyeRepository {
   listFormVersions(formId){return this.db.byIndex("formVersions","formId",formId).then(items=>items.sort((a,b)=>b.version-a.version));}
   listRecords(){return this.db.all("records");}
   listIssues(){return this.db.all("issues");}
+  listIncidents(userId){return this.db.all("incidents").then(items=>items.filter(x=>!userId||x.createdBy===userId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));}
+  listEvents(userId){return this.db.all("events").then(items=>items.filter(x=>!userId||x.actorId===userId).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt)));}
   listPatrols(userId){return this.db.all("patrols").then(items=>items.filter(x=>!userId||x.userId===userId).sort((a,b)=>b.startedAt.localeCompare(a.startedAt)));}
   savePatrol(value){return this.db.put("patrols",value);}
   saveEvent(value){return this.db.put("events",value);}
+  saveIncident(incident,event){return this.db.saveIncident(incident,event);}
+  saveFormSubmission(record,issues,event,task){return this.db.saveFormSubmission(record,issues,event,task);}
+  savePatrolCheck(patrol,event,task){return this.db.savePatrolCheck(patrol,event,task);}
 }
