@@ -811,13 +811,6 @@ function bindWatchAdmin(){
    };
    pin.addEventListener("pointerup",finish);pin.addEventListener("pointercancel",finish);
   });
-  frame.querySelectorAll("[data-watch-site]").forEach(pin=>{
-   let dragging=false;
-   pin.addEventListener("pointerdown",event=>{event.preventDefault();dragging=true;pin.setPointerCapture(event.pointerId)});
-   pin.addEventListener("pointermove",event=>{if(!dragging)return;const image=frame.querySelector(".watch-background-map"),rect=image.getBoundingClientRect();pin.dataset.x=Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100));pin.dataset.y=Math.max(0,Math.min(100,(event.clientY-rect.top)/rect.height*100));pin.style.setProperty("--x",pin.dataset.x+"%");pin.style.setProperty("--y",pin.dataset.y+"%")});
-   const finish=async()=>{if(!dragging)return;dragging=false;const site=state.watchSites.find(p=>p.id===pin.dataset.watchSite);if(!site)return;const old={x:site.x,y:site.y};site.x=Number(pin.dataset.x??site.x);site.y=Number(pin.dataset.y??site.y);try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri konumu kaydedildi.")}catch(error){site.x=old.x;site.y=old.y;toast("Konum kaydedilemedi: "+error.message)}};
-   pin.addEventListener("pointerup",finish);pin.addEventListener("pointercancel",finish);
-  });
  }
  document.querySelectorAll("[data-edit-watch-name]").forEach(button=>button.addEventListener("click",async()=>{const site=state.watchSites.find(x=>x.id===button.dataset.editWatchName);if(!site)return;const value=window.prompt("Nöbet yeri adı:",site.name);if(value===null)return;if(!value.trim())return toast("Nöbet yeri adı boş bırakılamaz.");site.name=value.trim();try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri adı güncellendi.")}catch(error){toast("Ad güncellenemedi: "+error.message)}}));
  document.querySelectorAll("[data-edit-watch-mgrs]").forEach(button=>button.addEventListener("click",async()=>{const site=state.watchSites.find(x=>x.id===button.dataset.editWatchMgrs);if(!site)return;const value=window.prompt("10 m hassasiyetli MGRS:",site.mgrs||"");if(value===null)return;try{site.mgrs=parseMgrs10m(value).canonical;await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri MGRS koordinatı kaydedildi.")}catch(error){toast(error.message)}}));
