@@ -121,6 +121,7 @@ test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunu
   await expect(page.getByText("E2E Test Noktası")).toBeVisible();
   await page.reload();
   await page.getByRole("button",{name:/Yönetici/i}).click();
+  await expect(page.getByRole("heading",{name:"Ana Sayfa"})).toBeVisible();
   await page.locator("#bottom-nav").getByRole("button",{name:"Binalar"}).click();
   await expect(page.getByText("E2E Test Noktası")).toBeVisible();
 });
