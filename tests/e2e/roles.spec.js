@@ -14,7 +14,7 @@ async function noHorizontalOverflow(page){
 }
 
 async function assertTouchTargets(page){
- const small=await page.locator("#view button:visible, #bottom-nav button:visible").evaluateAll(elements=>elements.map(element=>{
+ const small=await page.locator("#view button:visible, #bottom-nav button:visible, #view input:visible, #view select:visible, #view textarea:visible").evaluateAll(elements=>elements.map(element=>{
   const rect=element.getBoundingClientRect();
   return {label:(element.innerText||element.getAttribute("aria-label")||"").trim(),width:Math.round(rect.width),height:Math.round(rect.height)};
  }).filter(item=>item.width<44||item.height<44));
@@ -58,7 +58,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await page.locator("#view [data-open-form]").first().click();
   await expect(page.locator("body")).toHaveAttribute("data-form","form-demo-hygiene");
   await expect(page.locator("#view .page-title")).toContainText("Mutfak Hijyen Denetimi");
-  await expect(page.locator(".question-field")).toHaveCount(4);
+  await expect(page.locator(".question-preview")).toHaveCount(4);
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
   await snap(page,"04-personel-form");
