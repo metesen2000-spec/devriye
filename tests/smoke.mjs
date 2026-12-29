@@ -21,6 +21,8 @@ assert.match(data,/DB_VERSION = 3/);
 assert.match(data,/seed-v3/);
 assert.match(app,/DEVRİYE NOKTASI OKUTUN/);
 assert.match(app,/startNfcScanner/);
+assert.match(app,/pointQrDataUrl/);
+assert.match(html,/src="\.\/src\/vendor\/qrcode\.js"/);
 assert.match(app,/captureFormPhoto/);
 assert.match(app,/incidentFormView/);
 assert.match(repository,/export class DevriyeRepository/);
@@ -28,7 +30,7 @@ assert.match(sw,/devriye-phase1-v2/);
 for(const asset of ["Arkaplan.PNG","harita.PNG","harita2.PNG","harita3.PNG","içkuşak.PNG","dışkuşak.PNG","icon.png.PNG"]){
  assert.ok(fs.existsSync(asset),`Eksik görsel dosyası: ${asset}`);
 }
-for(const file of ["src/app.js","src/db.js","src/repository.js","src/geo.js","src/vendor/jsQR.js","src/vendor/mgrs.esm.js","src/styles.css","sw.js","playwright.config.js","tests/e2e/roles.spec.js","tests/geo.test.mjs"]){
+for(const file of ["src/app.js","src/db.js","src/repository.js","src/geo.js","src/vendor/jsQR.js","src/vendor/mgrs.esm.js","src/vendor/qrcode.js","src/vendor/qrcode_UTF8.js","src/styles.css","sw.js","playwright.config.js","tests/e2e/roles.spec.js","tests/geo.test.mjs"]){
  assert.ok(fs.existsSync(file),`Eksik dosya: ${file}`);
 }
 console.log("Devriye Aşama 1 statik kontrolleri başarılı.");
