@@ -5,9 +5,11 @@ Mobil öncelikli, tarayıcı tabanlı devriye kontrol prototipi. GitHub Pages ü
 ## Mevcut işlevler
 
 - Devriye başlangıç ekranı ve personel giriş formu
-- Kışla 1, 2 ve 3 için depoda bulunan harita görselleri
-- İç kuşak / dış kuşak kontrol noktaları
-- Nokta ekleme, düzenleme, silme ve harita üzerinde konumlandırma
+- Kışla 1, 2 ve 3 için sırasıyla `harita.PNG`, `harita2.PNG`, `harita3.PNG` varsayılan haritaları
+- `içkuşak.PNG` ve `dışkuşak.PNG` yalnızca iç/dış nöbet yeri işaret görselleridir; harita olarak kullanılmaz
+- Harita üzerinde birden çok iç/dış nöbet noktası ekleme, adlandırma, düzenleme, silme ve sürükleyerek konumlandırma
+- Yüzde tabanlı harita konumu, yakınlaştırmada koordinat dönüşümü ve ayrı GPS enlem/boylam alanları
+- Personel ekranında kontrol edilmemiş işaretlerin soluk, kontrol edilmiş işaretlerin canlı gösterimi
 - Devriye başlatma, kontrol noktası işaretleme, tamamlama ve iptal
 - Geçmiş devriye kayıtlarını ve kontrol zamanlarını görüntüleme
 - İsteğe bağlı GPS konum kaydı
