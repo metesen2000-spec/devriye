@@ -825,17 +825,20 @@ function bindWatchAdmin(){
   const finishDrag=async()=>{
    const pin=draggingPin;if(!pin)return;draggingPin=null;
    window.removeEventListener("pointermove",moveDrag);window.removeEventListener("pointerup",finishDrag);window.removeEventListener("pointercancel",finishDrag);
+   window.removeEventListener("mousemove",moveDrag);window.removeEventListener("mouseup",finishDrag);
    const site=state.watchSites.find(p=>p.id===pin.dataset.watchSite);if(!site)return;
    const old={x:site.x,y:site.y};site.x=Number(pin.dataset.x??site.x);site.y=Number(pin.dataset.y??site.y);
    try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri konumu kaydedildi.")}
    catch(error){site.x=old.x;site.y=old.y;toast("Konum kaydedilemedi: "+error.message)}
   };
-  frame.addEventListener("pointerdown",event=>{
+  const beginDrag=(event,isPointer)=>{
    const pin=event.target.closest("[data-watch-site]");if(!pin)return;
-   event.preventDefault();draggingPin=pin;
-   try{pin.setPointerCapture(event.pointerId)}catch{}
-   window.addEventListener("pointermove",moveDrag);window.addEventListener("pointerup",finishDrag);window.addEventListener("pointercancel",finishDrag);
-  });
+   draggingPin=pin;
+   if(isPointer){try{pin.setPointerCapture(event.pointerId)}catch{};window.addEventListener("pointermove",moveDrag);window.addEventListener("pointerup",finishDrag);window.addEventListener("pointercancel",finishDrag)}
+   else{window.addEventListener("mousemove",moveDrag);window.addEventListener("mouseup",finishDrag)}
+  };
+  frame.addEventListener("pointerdown",event=>beginDrag(event,true));
+  frame.addEventListener("mousedown",event=>beginDrag(event,false));
   frame.addEventListener("pointermove",moveDrag);
   frame.addEventListener("pointerup",finishDrag);
   frame.addEventListener("pointercancel",finishDrag);
