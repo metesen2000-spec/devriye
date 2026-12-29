@@ -33,7 +33,7 @@
 
 ## Doğrulama durumu
 
-- Otomatik smoke test bu çalışma ortamında çalıştırılmadı; yalnızca test koduna regresyon kontrolleri eklendi.
+- [x] GitHub Actions smoke test başarılı: run #356, commit cbb1ffb (29 Aralık 2026). JavaScript sözdizimi, PWA manifesti, PNG varlıkları ve harita/işaret regresyon kontrolleri geçti.
 - Gerçek tarayıcıda her kışlaya 2 iç + 2 dış nokta ekleme, yenileme sonrası konum kontrolü ve yakınlaştırma testi henüz icra edilmedi.
 - Gerçek uygulama ekran görüntüleri bu oturumda alınmadı. Bu nedenle testin tamamlandığı veya ekran görüntüsü üretildiği iddia edilmemektedir.
 - Mevcut kullanıcı verisini silen bir işlem yapılmadı. Harita kaynağı uygulama kodunda sabit kışla eşlemesidir; eski kayıtlar korunur.
