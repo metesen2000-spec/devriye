@@ -226,15 +226,15 @@ function adminIssuesView(){
  (open.length?open.map(i=>'<section class="card"><span class="tag '+(i.dueAt&&new Date(i.dueAt)<new Date()?"red":"amber")+'">'+esc(i.status)+'</span><h2>'+esc(i.title)+'</h2><p class="subtitle">'+esc(i.description||"")+'</p><p class="subtitle">Kaynak: '+esc(i.formTitle||"")+' · '+esc(i.sourceQuestionLabel||"")+'</p></section>').join(""):emptyState("Açık sorun yok","Form tetikleyicileriyle açılan uygunsuzluklar burada görünür."));
 }
 function answerSummary(record){
- return (record.answers||{}).map?Object.entries(record.answers||{}).map(([key,value])=>{
+ return Object.entries(record.answers||{}).map(([key,value])=>{
   const question=(record.questions||[]).find(q=>q.id===key),label=question?.label||key;
-  if(value?.dataUrl)return '<div class="record-answer"><strong>'+esc(label)+'</strong><img class="photo-preview" src="'+value.dataUrl+'" alt="Form fotoğrafı"></div>';
+  if(value?.dataUrl)return '<div class="record-answer"><strong>'+esc(label)+'</strong><img class="photo-preview" src="'+value.dataUrl+'" alt="Form fotoğrafı"><small>'+localDate(value.capturedAt)+' · ±'+Math.round(value.location?.accuracy||0)+' m</small></div>';
   return '<div class="record-answer"><strong>'+esc(label)+'</strong><small>'+esc(value==="yes"?"Evet":value==="no"?"Hayır":value||"—")+'</small></div>';
- }).join(""):"";
+ }).join("");
 }
 function adminRecordsView(){
  return pageHeading("YÖNETİCİ","Kayıtlar",state.records.length+" form kaydı")+
- (state.records.length?state.records.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(record=>'<section class="card"><div class="task-top"><h2>'+esc(record.formTitle||"Form kaydı")+'</h2><span class="tag '+(record.passed?"green":"red")+'">'+(record.score===null?"Skor yok":"%"+record.score)+'</span></div><p class="subtitle">'+esc(record.createdByName||"")+' · '+localDate(record.createdAt)+' · Sürüm '+record.formVersion+'</p>'+answerSummary({answers:Object.entries(record.answers||{}).map(([key,value])=>({key,value}))})+'</section>').join(""):emptyState("Henüz kayıt yok","Tamamlanan formlar burada listelenecek."));
+ (state.records.length?state.records.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(record=>'<section class="card"><div class="task-top"><h2>'+esc(record.formTitle||"Form kaydı")+'</h2><span class="tag '+(record.passed?"green":"red")+'">'+(record.score===null?"Skor yok":"%"+record.score)+'</span></div><p class="subtitle">'+esc(record.createdByName||"")+' · '+localDate(record.createdAt)+' · Sürüm '+record.formVersion+'</p>'+answerSummary(record)+'</section>').join(""):emptyState("Henüz kayıt yok","Tamamlanan formlar burada listelenecek."));
 }
 function adminTeamView(){
  const active=state.patrols.filter(p=>p.status==="active").length;
@@ -280,15 +280,15 @@ function bindStaff(){
  document.querySelectorAll("[data-back-forms]").forEach(button=>button.addEventListener("click",()=>{state.selectedFormId=null;state.formAnswers={};render()}));
  document.querySelectorAll("[data-patrol-view]").forEach(button=>button.addEventListener("click",()=>{state.patrolView=button.dataset.patrolView;state.selectedPointId=null;render()}));
  document.querySelectorAll("[data-verify-point]").forEach(button=>button.addEventListener("click",()=>{state.selectedPointId=button.dataset.verifyPoint;state.scanMessage="Kodu kamera ile okutun, NFC kullanın veya elle girin.";render()}));
- const closeScan=$("close-scan");if(closeScan)closeScan.addEventListener("click",()=>{state.selectedPointId=null;state.scanMessage="";render()});
- const manualButton=$("[data-submit-manual]");
+ const closeScan=document.querySelector("[data-close-scan]");if(closeScan)closeScan.addEventListener("click",()=>{state.selectedPointId=null;state.scanMessage="";render()});
+ const manualButton=document.querySelector("[data-submit-manual]");
  if(manualButton)manualButton.addEventListener("click",async()=>{
   const code=$("manual-point-code")?.value?.trim()||"";
   const point=state.points.find(p=>p.code.toLocaleLowerCase("tr-TR")===code.toLocaleLowerCase("tr-TR"));
   if(!point)return toast("Bu kodla eşleşen kontrol noktası bulunamadı.");
   await verifyPoint(point,"MANUEL");
  });
- const nfcButton=$("[data-start-nfc]");
+ const nfcButton=document.querySelector("[data-start-nfc]");
  if(nfcButton)nfcButton.addEventListener("click",async()=>{
   if(state.scanBusy)return;
   state.scanBusy=true;state.scanMessage="NFC kartı bekleniyor…";render();
@@ -296,7 +296,7 @@ function bindStaff(){
   catch(error){state.scanMessage=error.message;toast(error.message);render();}
   finally{state.scanBusy=false;}
  });
- const qrButton=$("[data-start-qr]");
+ const qrButton=document.querySelector("[data-start-qr]");
  if(qrButton)qrButton.addEventListener("click",async()=>{
   if(state.scanBusy)return;
   const video=$("qr-video");if(!video)return;
@@ -304,7 +304,7 @@ function bindStaff(){
   const targetVideo=$("qr-video");
   try{
    const result=await scanQrCamera(targetVideo,raw=>{state.scanBusy=false;verifyRawQr(raw).catch(error=>toast(error.message));});
-   if(result.unsupported){state.scanMessage=result.message;state.qrCameraUnsupported=true;toast(result.message);render();}
+   if(result.unsupported){state.scanBusy=false;state.scanMessage=result.message;state.qrCameraUnsupported=true;toast(result.message);render();}
    else{activeQrScan=result;state.scanMessage="QR kodu kameranın görüş alanına alın.";const message=$("scan-message");if(message)message.textContent=state.scanMessage;}
   }catch(error){
    state.scanBusy=false;
@@ -322,7 +322,7 @@ function bindStaff(){
   try{state.incidentPhoto=await createStampedPhoto(file);render();}
   catch(error){state.incidentPhoto=null;toast(error.message);render();}
  });
- const submitIncidentButton=$("[data-submit-incident]");
+ const submitIncidentButton=document.querySelector("[data-submit-incident]");
  if(submitIncidentButton)submitIncidentButton.addEventListener("click",submitIncident);
  document.querySelectorAll("[data-answer-question]").forEach(input=>input.addEventListener("change",()=>{state.formAnswers[input.dataset.answerQuestion]=input.value;}));
  document.querySelectorAll("[data-answer-text]").forEach(input=>input.addEventListener("input",()=>{state.formAnswers[input.dataset.answerText]=input.value;}));
@@ -347,15 +347,16 @@ async function startPatrol(taskId){
  const ids=route.pointIds||[];
  if(!ids.length||ids.some(id=>!state.points.some(p=>p.id===id)))return toast("Rota kontrol noktaları eksik.");
  operationPending=true;
+ let started=false;
  try{
   const patrol={id:uid(),userId:state.staffId,taskId:task.id,routeId:route.id,routeName:route.name,barracksId:task.barracksId,pointIds:ids,checks:{},status:"active",startedAt:new Date().toISOString()};
   await db.put("patrols",patrol);
   await db.put("tasks",{...task,status:"in_progress"});
   await db.put("events",{id:uid(),actorId:state.staffId,type:"patrol.started",occurredAt:patrol.startedAt,patrolId:patrol.id});
-  await refresh();state.tab="patrol";state.patrolView="active";render();toast("Devriye kaydı oluşturuldu.");
-  if(pendingQrToken)await processPendingQr();
+  await refresh();state.tab="patrol";state.patrolView="active";render();toast("Devriye kaydı oluşturuldu.");started=true;
  }catch(error){toast("Devriye başlatılamadı: "+error.message)}
- finally{operationPending=false}
+ finally{operationPending=false;}
+ if(started&&pendingQrToken)await processPendingQr();
 }
 function expectedPatrolPoint(patrol){
  const ordered=patrolPoints(patrol);
@@ -460,7 +461,7 @@ async function submitForm(){
   const record={
    id:recordId,formId:form.id,formTitle:form.title,formVersion:version.version,
    createdBy:state.staffId,createdByName:state.user?.displayName||"Demo Saha Personeli",
-   assignedTo:state.staffId,createdAt:now,answers:structuredClone(state.formAnswers),
+   assignedTo:state.staffId,createdAt:now,answers:JSON.parse(JSON.stringify(state.formAnswers)),
    questions:version.questions.map(q=>({...q})),score,passed,passingScore:version.passingScore,
    issueIds:issues.map(i=>i.id),sourcePointId:state.points.find(p=>p.formId===form.id)?.id||null
   };
