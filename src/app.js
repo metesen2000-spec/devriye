@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id);
 const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",
-  user:null,users:[],media:[],institutionName:"Demo Birlik",barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
+  user:null,users:[],media:[],institutionName:"Demo Birlik",theme:"dark",barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
   barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrl:null
 };
 let toastTimer=null,operationPending=false;
@@ -29,6 +29,10 @@ async function refresh(){
   state.users=users;state.barracks=barracks;state.buildings=buildings;state.points=points;state.routes=routes;state.tasks=tasks;
   state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;state.media=media;state.maps=maps;state.watchSites=watchSites;state.watchSchedules=watchSchedules;state.watchLogs=watchLogs;state.institutionName=settings.find(x=>x.id==="institution")?.name||"Demo Birlik";
   state.user=users.find(u=>u.id===(state.role==="admin"?state.adminId:state.staffId))||null;
+}
+function applyTheme(theme){
+ const selected=theme==="light"?"light":"dark";document.documentElement.dataset.theme=selected;
+ try{localStorage.setItem("devriye-theme",selected)}catch{}
 }
 function render(){
   const view=$("view"),nav=$("bottom-nav"),switchButton=$("role-switch");
@@ -171,7 +175,7 @@ function formPreviewView(formId){
  const form=state.forms.find(x=>x.id===formId);
  if(!form)return emptyState("Form bulunamadı","Form görevi artık mevcut değil.");
  const questions=state.formVersions.filter(x=>x.formId===formId).sort((a,b)=>b.version-a.version)[0]?.questions||[];
- return '<button class="text-button" data-back-forms type="button">← Form listesi</button>'+pageHeading("SAHA PERSONELİ · FORM",esc(form.title),"Sürüm "+form.currentVersion+" · Zorunlu soruları yanıtlayın")+
+ return '<div class="row-between"><button class="text-button" data-back-forms type="button">← Form listesi</button><button class="text-button" data-theme-toggle type="button">'+(state.theme==="dark"?"☀ Açık temaya geç":"◐ Koyu temaya geç")+'</button></div>'+pageHeading("SAHA PERSONELİ · FORM",esc(form.title),"Sürüm "+form.currentVersion+" · Zorunlu soruları yanıtlayın")+
  '<form id="field-form" class="card">'+questions.map(q=>{
   const required=q.required?' <span class="required">*</span>':"";
   if(q.type==="yesno")return '<fieldset class="question-field"><legend>'+q.number+'. '+esc(q.label)+required+'</legend><div class="answer-actions"><label><input type="radio" name="answer-'+q.id+'" value="yes" '+(q.required?"required":"")+'> Evet</label><label><input type="radio" name="answer-'+q.id+'" value="no"> Hayır</label></div></fieldset>';
