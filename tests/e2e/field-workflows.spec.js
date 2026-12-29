@@ -165,7 +165,7 @@ test("Kabul: MGRS doğrulaması, çift okuma koruması, QR, form fotoğrafı, ot
  await page.locator('[data-role="admin"]').click();
  await expect(page.locator("body")).toHaveAttribute("data-current-role","admin");
  await page.locator("#bottom-nav [data-tab='issues']").click();
- await expect(page.getByText(/Mutfak Hijyen Denetimi/)).toBeVisible();
+ await expect(page.getByRole("heading",{name:/Mutfak Hijyen Denetimi/}).first()).toBeVisible();
  await page.locator("#bottom-nav [data-tab='records']").click();
  await expect(page.getByText("Demo Saha Personeli")).toBeVisible();
  await noOverflow(page);
