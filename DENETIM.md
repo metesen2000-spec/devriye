@@ -234,3 +234,16 @@ PNG dosyaları GitHub main dalındaki dosya adlarıyla karşılaştırıldı; do
 
 - Gerçek iPhone Safari üzerinde pinch-zoom, simge yerleşimi ve GPS davranışı fiziksel cihazda henüz doğrulanmadı.
 - CI ekran görüntüleri Chromium 390 px emülasyonudur; kullanıcı tarafından sağlanan referans görsellerle son görsel kabul karşılaştırması ayrıca yapılmalıdır.
+
+
+## 29.12.2026 — Harita/işaret rol ayrımı ve entegrasyon denetimi
+
+- [x] `harita.PNG`, `harita2.PNG`, `harita3.PNG` kışla varsayılan haritalarıdır.
+- [x] `içkuşak.PNG` yalnız iç nöbet noktası simgesi; `dışkuşak.PNG` yalnız dış nöbet noktası simgesidir.
+- [x] Tek kışla haritası üzerinde iç ve dış işaretler aynı koordinat düzleminde gösterilir.
+- [x] İşaretler PNG olarak bindirilir; doğal oran ve alpha korunur, kontrol edilmemiş işaret yalnız opacity ile soluklaştırılır.
+- [x] Kullanıcı harita yükleme arayüzü kaldırılmıştır; mevcut IndexedDB maps kayıtları silinmez.
+- [x] Eski kışla harita alanları seed/migration sırasında varsayılan harita dosyalarına normalize edilir; kullanıcı kayıtları korunur.
+- [x] Yüzde x/y koordinatları ve GPS enlem/boylamı ayrı alanlarda tutulur.
+- [x] E2E kabul testi: her kışlada iki iç ve iki dış nokta, yenileme, yakınlaştırma ve ekran görüntüsü üretimi tanımlandı.
+- [ ] CI ve tarayıcı testi sonucu bekleniyor; test çalıştırılmadan başarı iddia edilmez.
