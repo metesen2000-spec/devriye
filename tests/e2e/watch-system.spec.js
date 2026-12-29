@@ -82,6 +82,7 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
    added.push({barracks,zone,name});
   }
  }
+ await page.locator("#watch-barracks-select").selectOption("k1");
  const gpsSiteId=await page.evaluate(()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("watchSites","readonly"),q=tx.objectStore("watchSites").getAll();q.onsuccess=()=>resolve(q.result.find(x=>x.name==="KONTROL-k1-inner-1")?.id);q.onerror=()=>reject(q.error)};
  }));
