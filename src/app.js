@@ -288,7 +288,7 @@ function watchMapSource(barracksId,zone){
   return state.watchMapUrl;
  }
  const barracks=state.barracks.find(b=>b.id===barracksId);
- return zone==="inner"?(barracks?.innerMap||"./içkuşak.PNG"):(barracks?.outerMap||"./dışkuşak.PNG");
+ return zone==="inner"?(barracks?.innerMap||barracks?.map||"./harita.PNG"):(barracks?.outerMap||barracks?.map||"./harita.PNG");
 }
 function adminWatchView(){
  const b=state.barracks.find(x=>x.id===state.watchBarracksId)||state.barracks[0];
