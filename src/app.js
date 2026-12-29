@@ -53,7 +53,8 @@ function welcomeView(){
 function bindWelcome(){
  document.querySelectorAll("[data-role]").forEach(button=>button.addEventListener("click",async()=>{
   state.role=button.dataset.role;state.tab=state.role==="admin"?"home":"today";
-  try{await refresh();render()}catch(error){state.role=null;toast("Veriler açılamadı: "+error.message)}
+  console.info("ROLE_PICKED",state.role);
+  try{await refresh();console.info("ROLE_REFRESH_OK",state.role);render()}catch(error){console.error("ROLE_REFRESH_FAILED",error);state.role=null;toast("Veriler açılamadı: "+error.message);render()}
  }));
 }
 function pageHeading(kicker,title,subtitle=""){
