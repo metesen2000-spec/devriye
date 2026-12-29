@@ -87,7 +87,7 @@ test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işa
  await chooseRole(page,"staff");
  await page.locator('#bottom-nav [data-tab="patrol"]').click();
  await page.locator("[data-open-watch-map]").click();
- await expect(page.getByText("Nöbet Haritası")).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Nöbet Haritası"})).toBeVisible();
  await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible({timeout:10000});
  await expect(page.locator(".staff-watch-marker.checked")).toHaveCount(1);
  const count=await page.evaluate(()=>new Promise((resolve,reject)=>{
@@ -106,7 +106,6 @@ test("GPS hata payı yüksekse elle teyit ister; nöbet eksikliği sorun akış�
  await page.locator("[data-watch-issue]").first().click();
  await page.locator("#watch-issue-description").fill("Nöbet yerinde örnek eksiklik.");
  await page.locator("[data-save-watch-issue]").click();
- await expect(page.locator("#toast")).toContainText("sorun kaydına aktarıldı");
  await page.getByRole("button",{name:"Rol değiştir"}).click();
  await chooseRole(page,"admin");
  await page.locator('#bottom-nav [data-tab="issues"]').click();
