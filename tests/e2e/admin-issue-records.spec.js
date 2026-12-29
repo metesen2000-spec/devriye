@@ -29,9 +29,8 @@ test("Yönetici reddedilen sorunu gerekçeyle İşleniyor durumuna döndürür",
  await page.locator('#bottom-nav [data-tab="issues"]').click();
  await page.locator("[data-open-issue]").first().click();
  await page.locator('[data-issue-transition="İşleniyor"]').click();
- const dialog=page.waitForEvent("dialog");
- await page.locator('[data-issue-resolve]').click();
  // A photo is required before a record can be marked resolved.
+ await page.locator('[data-issue-resolve]').click();
  await expect(page.locator("#toast")).toContainText("zorunludur");
  await page.locator("#issue-evidence").setInputFiles({name:"evidence.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ZQAAAABJRU5ErkJggg==","base64")});
  await page.locator("[data-issue-resolve]").click();
