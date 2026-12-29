@@ -1,12 +1,13 @@
 import {DevriyeDB,seedDemo} from "./db.js";
 import {DevriyeRepository} from "./repository.js";
+import {assessGpsForGrid,positionToMgrs10m} from "./geo.js";
 
 const $=id=>document.getElementById(id);
 const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",
-  user:null,barracks:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],
-  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null
+  user:null,barracks:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],
+  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null
 };
 let toastTimer=null,operationPending=false;
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -19,12 +20,12 @@ function activePatrol(userId){return state.patrols.find(p=>p.userId===userId&&p.
 function assignedTasks(userId){return state.tasks.filter(t=>t.assignedTo===userId).sort((a,b)=>a.startsAt.localeCompare(b.startsAt))}
 async function refresh(){
   const repo=new DevriyeRepository(db);
-  const [users,barracks,points,routes,tasks,forms,formVersions,records,issues,patrols]=await Promise.all([
+  const [users,barracks,points,routes,tasks,forms,formVersions,records,issues,patrols,events,incidentReports]=await Promise.all([
     db.all("users"),repo.listBarracks(),db.all("points"),db.all("routes"),db.all("tasks"),
-    repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols()
+    repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols(),db.all("events"),db.all("incidentReports")
   ]);
   state.barracks=barracks;state.points=points;state.routes=routes;state.tasks=tasks;
-  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;
+  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;
   state.user=users.find(u=>u.id===(state.role==="admin"?state.adminId:state.staffId))||null;
 }
 function render(){
