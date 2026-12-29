@@ -19,12 +19,12 @@ function activePatrol(userId){return state.patrols.find(p=>p.userId===userId&&p.
 function assignedTasks(userId){return state.tasks.filter(t=>t.assignedTo===userId).sort((a,b)=>a.startsAt.localeCompare(b.startsAt))}
 async function refresh(){
   const repo=new DevriyeRepository(db);
-  const [users,barracks,points,routes,tasks,forms,records,issues,patrols]=await Promise.all([
+  const [users,barracks,points,routes,tasks,forms,formVersions,records,issues,patrols]=await Promise.all([
     db.all("users"),repo.listBarracks(),db.all("points"),db.all("routes"),db.all("tasks"),
-    repo.listForms(),repo.listRecords(),repo.listIssues(),repo.listPatrols()
+    repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols()
   ]);
   state.barracks=barracks;state.points=points;state.routes=routes;state.tasks=tasks;
-  state.forms=forms;state.records=records;state.issues=issues;state.patrols=patrols;
+  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;
   state.user=users.find(u=>u.id===(state.role==="admin"?state.adminId:state.staffId))||null;
 }
 function render(){
