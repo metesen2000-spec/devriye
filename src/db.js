@@ -117,7 +117,7 @@ export async function seedDemo(db){
   const route={id:"route-k1-inner",barracksId:"k1",name:"Çevre turu",zone:"inner",pointIds:["k1-i-01","k1-i-02"],active:true,createdAt:iso(now)};
   const tasks=[
     {id:"task-demo-tour",title:"Çevre turu",kind:"patrol",routeId:route.id,barracksId:"k1",assignedTo:staffId,startsAt:iso(now-15*60000),dueAt:iso(now+75*60000),note:"Kontrol noktalarını sırasıyla ziyaret edin.",priority:"normal",status:"waiting",quick:false},
-    {id:"task-demo-form",title:"Mutfak hijyen denetimi",kind:"form",formId:"form-demo-hygiene",barracksId:"k1",assignedTo:staffId,startsAt:iso(now+80*60000),dueAt:iso(now+3*3600000),note:"Denetim formunu eksiksiz doldurun.",priority:"high",status:"waiting",quick:true},
+    {id:"task-demo-form",title:"Mutfak hijyen denetimi",kind:"form",formId:"form-demo-hygiene",barracksId:"k1",assignedTo:staffId,startsAt:iso(now-10*60000),dueAt:iso(now+3*3600000),note:"Denetim formunu eksiksiz doldurun.",priority:"high",status:"waiting",quick:true},
     ...Array.from({length:5},(_,i)=>({id:"task-demo-staff-"+(i+2),title:"Çevre turu",kind:"patrol",routeId:route.id,barracksId:"k1",assignedTo:"demo-staff-"+String(i+2).padStart(2,"0"),startsAt:iso(now+20*60000),dueAt:iso(now+110*60000),note:"Örnek personel devriye görevi.",priority:"normal",status:"waiting",quick:false}))
   ];
   const form={id:"form-demo-hygiene",title:"Mutfak Hijyen Denetimi",active:true,passingScore:80,currentVersion:1};
