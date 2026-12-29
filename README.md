@@ -40,8 +40,10 @@ Testler:
 
 ## Veri ve güvenlik sınırları
 
-- Demo verileri ve kullanıcı yüklediği PNG haritalar/konumlar IndexedDB'de cihaz içinde tutulur. Harita yüklemeleri sunucuya gönderilmez.
+- Kışla haritaları depodaki `harita.PNG`, `harita2.PNG`, `harita3.PNG` dosyalarından seçilir; iç/dış nöbet PNG'leri yalnızca şeffaf işaret simgeleridir.
+- Nöbet noktalarının harita üzerindeki konumu yüzde koordinatlarıyla IndexedDB'de tutulur. GPS enlem/boylamı ayrı alanlardır. Eski harita yükleme kayıtları silinmez; varsayılan harita seçimini değiştirmez.
 - Depodaki harita görselleri temsili demo varlıklarıdır; gerçek tesis haritası veya operasyonel koordinat eklenmemelidir.
+- `içkuşak.PNG` ve `dışkuşak.PNG` hiçbir koşulda arka plan haritası olarak kullanılmaz.
 - Rol seçimi demo amaçlıdır; gerçek kimlik doğrulaması ve sunucu tarafı yetki denetimi henüz yoktur.
 - iPhone Safari Web NFC desteklemez; QR ve elle kod girişi alternatifleri bulunur. NFC, destekleyen güvenli bağlamlı cihazlarda NDEF ile çalışır.
 - Bu aşama Supabase veya cihazlar arası eşitleme sağlamaz. Aşama 5 için şema, RLS ve eşitleme kurulumu ayrıca hazırlanacaktır.
