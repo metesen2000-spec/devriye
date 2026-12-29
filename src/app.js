@@ -281,8 +281,8 @@ function pointQrDataUrl(point){
  const qr=window.qrcode(0,"M");qr.addData(point.qrToken||point.code);qr.make();return qr.createDataURL(5,10);
 }
 function watchMapSource(barracksId){
- const barracks=state.barracks.find(b=>b.id===barracksId);
- return barracks?.map||({"k1":"./harita.PNG","k2":"./harita2.PNG","k3":"./harita3.PNG"}[barracksId]||"./harita.PNG");
+ const defaults={"k1":"./harita.PNG","k2":"./harita2.PNG","k3":"./harita3.PNG"};
+ return defaults[barracksId]||defaults.k1;
 }
 function adminWatchView(){
  const b=state.barracks.find(x=>x.id===state.watchBarracksId)||state.barracks[0];
