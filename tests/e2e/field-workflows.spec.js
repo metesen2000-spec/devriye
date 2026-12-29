@@ -72,3 +72,54 @@ test("Olay tutanağı konum izni reddedilse de açık uyarıyla yerelde saklanı
  await expect(page.locator("#toast")).toContainText("Konum kaydedilemedi");
  await expect(page.getByText("Demo olay açıklaması")).toBeVisible();
 });
+
+async function setTaskWindow(page,taskId,startsAt,dueAt){
+ await page.goto("/");
+ await expect(page.locator('#view .role-card[data-role="staff"]')).toBeVisible();
+ await page.evaluate(({taskId,startsAt,dueAt})=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{const db=req.result,tx=db.transaction("tasks","readwrite"),store=tx.objectStore("tasks"),get=store.get(taskId);get.onsuccess=()=>{store.put({...get.result,startsAt,dueAt});};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)};
+ }),{taskId,startsAt,dueAt});
+}
+test("devriye görevi başlangıç saatinden önce başlatılamaz",async({page})=>{
+ const now=Date.now();
+ await setTaskWindow(page,"task-demo-tour",new Date(now+3600000).toISOString(),new Date(now+7200000).toISOString());
+ await staff(page);
+ await page.locator("#view [data-start-task]").click();
+ await expect(page.locator("#toast")).toContainText("başlangıç saati henüz gelmedi");
+});
+test("termini geçen devriye görevi Kaçırıldı olarak kaydedilir",async({page})=>{
+ const now=Date.now();
+ await setTaskWindow(page,"task-demo-tour",new Date(now-7200000).toISOString(),new Date(now-3600000).toISOString());
+ await staff(page);
+ await page.locator("#view [data-start-task]").click();
+ await expect(page.locator("#toast")).toContainText("Görev zaman penceresi sona erdi");
+ const status=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("tasks","readonly"),get=tx.objectStore("tasks").get("task-demo-tour");get.onsuccess=()=>resolve(get.result.status);get.onerror=()=>reject(get.error)};
+ }));
+ expect(status).toBe("missed");
+});
+test("form görevi başlangıç saatinden önce cevapların kaydını engeller",async({page,context})=>{
+ await context.grantPermissions(["geolocation"]);await context.setGeolocation({latitude:0,longitude:0,accuracy:4});
+ const now=Date.now();
+ await setTaskWindow(page,"task-demo-form",new Date(now+3600000).toISOString(),new Date(now+7200000).toISOString());
+ await staff(page);
+ await page.locator('#bottom-nav [data-tab="forms"]').click();
+ await page.locator("#view [data-open-form]").first().click();
+ await page.locator('input[name="answer-q1"][value="yes"]').check();
+ await page.locator('input[name="answer-q2"][value="yes"]').check();
+ await page.locator('textarea[name="answer-q3"]').fill("Zaman penceresi testi");
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC","base64");
+ await page.locator('[data-form-photo="q4"]').setInputFiles({name:"time-window.png",mimeType:"image/png",buffer:png});
+ await page.locator('#field-form button[type="submit"]').click();
+ await expect(page.locator("#toast")).toContainText("Form görevinin başlangıç saati henüz gelmedi");
+});
+test("QR kamera izni reddedildiğinde anlaşılır uyarı verir",async({page})=>{
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:async()=>{throw new DOMException("Permission denied","NotAllowedError")}}});
+ });
+ await staff(page);
+ await page.locator("#view [data-start-task]").click();
+ await page.locator("[data-qr-scan]").click();
+ await expect(page.locator("#toast")).toContainText("Kamera izni reddedildi");
+});
