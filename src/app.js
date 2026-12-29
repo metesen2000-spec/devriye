@@ -257,7 +257,7 @@ function qrPanelView(point){
 function adminPointRow(point){
  return '<section class="card admin-point"><div class="task-top"><div><h2>'+esc(point.name)+'</h2><p class="subtitle">'+esc(point.code)+'</p></div><span class="tag">'+esc(point.zone==="inner"?"İÇ KUŞAK":"DIŞ KUŞAK")+'</span></div>'+
  '<label class="field"><span>MGRS hedef karesi (10 m)</span><input data-point-mgrs="'+point.id+'" value="'+esc(point.mgrs||"")+'" placeholder="Örn. 35 SMD 2344-2946" autocapitalize="characters"></label>'+
- '<div class="button-row"><button class="button secondary" data-save-mgrs="'+point.id+'" type="button">MGRS kaydet</button><button class="button secondary" data-show-qr="'+point.id+'" type="button">QR göster</button>'+(isNdefSupported()?'<button class="button secondary" data-write-nfc="'+point.id+'" type="button">NFC karta yaz</button>':'')+'<button class="button danger" data-delete-point="'+point.id+'" type="button">Sil</button></div>'+
+ '<div class="button-row"><button class="button secondary" data-save-mgrs="'+point.id+'" type="button">MGRS kaydet</button><button class="button secondary" data-show-qr="'+point.id+'" type="button">QR göster</button>'+(isNdefSupported()?'<button class="button secondary" data-read-nfc="'+point.id+'" type="button">NFC kartı okut</button><button class="button secondary" data-write-nfc="'+point.id+'" type="button">NFC karta yaz</button>':"")+'<button class="button danger" data-delete-point="'+point.id+'" type="button">Sil</button></div>'+
  '<small class="subtitle">'+(point.nfcToken?"NFC kartı tanımlı":isNdefSupported()?"NFC kartı tanımlı değil":"Bu cihazda Web NFC yok")+' · '+(point.mgrs?"MGRS tanımlı":"MGRS bekleniyor")+'</small></section>';
 }
 function adminBuildingsView(){
@@ -341,7 +341,11 @@ async function startPatrol(taskId){
  if(activePatrol(state.staffId))return toast("Zaten aktif bir devriyen bulunuyor.");
  const now=Date.now(),start=new Date(task.startsAt).getTime(),due=new Date(task.dueAt).getTime();
  if(now<start)return toast("Görev başlangıç saati henüz gelmedi.");
- if(now>due)return toast("Görev zaman penceresi sona erdi. Görev kaçırıldı olarak işaretlendi.");
+ if(now>due){
+  await db.put("tasks",{...task,status:"missed",missedAt:new Date().toISOString()}).catch(error=>toast("Görev durumu güncellenemedi: "+error.message));
+  await refresh().catch(()=>{});
+  return toast("Görev zaman penceresi sona erdi. Görev kaçırıldı olarak işaretlendi.");
+ }
  const route=state.routes.find(r=>r.id===task.routeId);
  if(!route)return toast("Göreve bağlı rota bulunamadı.");
  const ids=route.pointIds||[];
@@ -424,6 +428,16 @@ async function saveFormPointMGRS(pointId){
  try{await db.put("points",updated);await refresh();render();toast("MGRS 10 m hedef karesi kaydedildi.");}
  catch(error){toast("MGRS kaydedilemedi: "+error.message);}
 }
+async function readAndRegisterNfc(pointId){
+ const point=state.points.find(p=>p.id===pointId);if(!point)return;
+ if(!isNdefSupported())return toast("Bu cihaz Web NFC desteklemiyor. QR veya elle kod kullanın.");
+ try{
+  const token=await readNfcToken();
+  if(!token)throw new Error("NFC etiketinde Devriye metin kaydı bulunamadı.");
+  await db.put("points",{...point,nfcToken:token,nfcStatus:"registered"});
+  await refresh();render();toast(point.name+" NFC kartıyla eşleştirildi.");
+ }catch(error){toast("NFC kartı kaydedilemedi: "+error.message);}
+}
 async function registerNfc(pointId){
  const point=state.points.find(p=>p.id===pointId);
  if(!point)return;
@@ -465,8 +479,14 @@ async function submitForm(){
    questions:version.questions.map(q=>({...q})),score,passed,passingScore:version.passingScore,
    issueIds:issues.map(i=>i.id),sourcePointId:state.points.find(p=>p.formId===form.id)?.id||null
   };
-  const task=assignedTasks(state.staffId).find(t=>t.kind==="form"&&t.formId===form.id);
-  const completedTask=task?{...task,status:"completed",completedAt:now}:null;
+  const formTask=assignedTasks(state.staffId).find(t=>t.kind==="form"&&t.formId===form.id);
+  const nowMs=Date.now();
+  if(formTask&&nowMs<new Date(formTask.startsAt).getTime())throw new Error("Form görevinin başlangıç saati henüz gelmedi.");
+  if(formTask&&nowMs>new Date(formTask.dueAt).getTime()){
+   if(formTask.status!=="missed")await db.put("tasks",{...formTask,status:"missed",missedAt:new Date().toISOString()});
+   throw new Error("Form görevinin zaman penceresi sona erdi; görev kaçırıldı.");
+  }
+  const completedTask=formTask?{...formTask,status:"completed",completedAt:now}:null;
   const event={id:uid(),actorId:state.staffId,type:"form.record.created",recordId,occurredAt:now,issueCount:issues.length};
   await db.saveFormSubmission(record,issues,event,completedTask);
   state.formAnswers={};state.selectedFormId=null;await refresh();
@@ -551,6 +571,7 @@ function bindAdmin(){
  document.querySelectorAll("[data-show-qr]").forEach(button=>button.addEventListener("click",()=>{state.qrPointId=button.dataset.showQr;render()}));
  document.querySelectorAll("[data-close-qr]").forEach(button=>button.addEventListener("click",()=>{state.qrPointId=null;render()}));
  document.querySelectorAll("[data-print-qr]").forEach(button=>button.addEventListener("click",printCurrentQr));
+ document.querySelectorAll("[data-read-nfc]").forEach(button=>button.addEventListener("click",()=>readAndRegisterNfc(button.dataset.readNfc)));
  document.querySelectorAll("[data-write-nfc]").forEach(button=>button.addEventListener("click",()=>registerNfc(button.dataset.writeNfc)));
  const theme=$("theme-toggle");if(theme)theme.addEventListener("click",()=>setTheme(state.theme==="dark"?"light":"dark"));
 }
