@@ -123,3 +123,15 @@ test("QR kamera izni reddedildiğinde anlaşılır uyarı verir",async({page})=>
  await page.locator("[data-qr-scan]").click();
  await expect(page.locator("#toast")).toContainText("Kamera izni reddedildi");
 });
+
+test("form ekranı açık/koyu temayı cihazda saklar",async({page})=>{
+ await staff(page);
+ await page.locator('#bottom-nav [data-tab="forms"]').click();
+ await page.locator("#view [data-open-form]").first().click();
+ await page.locator("[data-theme-toggle]").click();
+ expect(await page.locator("html").getAttribute("data-theme")).toBe("light");
+ expect(await page.evaluate(()=>localStorage.getItem("devriye-theme"))).toBe("light");
+ await page.reload();
+ await staff(page);
+ expect(await page.locator("html").getAttribute("data-theme")).toBe("light");
+});
