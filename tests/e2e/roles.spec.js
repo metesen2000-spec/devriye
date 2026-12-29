@@ -41,15 +41,20 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await snap(page,"03-personel-devriye-gecmis");
 
   await page.locator('#bottom-nav [data-tab="forms"]').click();
-  await expect(page.getByRole("heading",{name:"Form Doldur"})).toBeVisible();
-  await page.locator("[data-open-form]").first().click();
-  await expect(page.getByRole("heading",{name:"Mutfak Hijyen Denetimi"})).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-tab","forms");
+  await expect(page.locator("#view .page-title")).toHaveText("Form Doldur");
+  console.log("AFTER_FORMS_NAV",JSON.stringify({role:await page.locator("body").getAttribute("data-role"),tab:await page.locator("body").getAttribute("data-tab"),formButtons:await page.locator("#view [data-open-form]").count(),consoleMessages}));
+  await page.locator("#view [data-open-form]").first().click();
+  await expect(page.locator("body")).toHaveAttribute("data-form","form-demo-hygiene");
+  await expect(page.locator("#view .page-title")).toContainText("Mutfak Hijyen Denetimi");
   await expect(page.locator(".question-preview")).toHaveCount(4);
   await noHorizontalOverflow(page);
   await snap(page,"04-personel-form");
   console.log("FORM_PREVIEW_DIAGNOSTIC",JSON.stringify({role:await page.locator("body").getAttribute("data-role"),tab:await page.locator("body").getAttribute("data-tab"),form:await page.locator("body").getAttribute("data-form"),view:await page.locator("#view").innerHTML(),consoleMessages}));
   await expect(page.locator("#view [data-back-forms]")).toBeVisible();
   await page.locator("#view [data-back-forms]").click();
+  await expect(page.locator("body")).toHaveAttribute("data-form","");
+  await expect(page.locator("#view .page-title")).toHaveText("Form Doldur");
   await page.getByRole("button",{name:"Sorunlar"}).click();
   await expect(page.getByRole("heading",{name:"Sorunlar"})).toBeVisible();
   await noHorizontalOverflow(page);
