@@ -78,7 +78,7 @@ export function validateFormAnswers(questions,answers){
   return {ok:missing.length===0,missing};
 }
 export function calculateWeightedScore(questions,answers){
-  const scored=questions.filter(q=>q.scoreable!==false&&q.weight>0);
+  const scored=questions.filter(q=>q.scoreable!==false&&q.weight>0&&answers[q.id]!==undefined&&answers[q.id]!==null&&answers[q.id]!=="");
   const maximum=scored.reduce((sum,q)=>sum+q.weight,0);
   if(!maximum)return null;
   const achieved=scored.reduce((sum,q)=>{
