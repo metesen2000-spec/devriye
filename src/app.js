@@ -818,15 +818,16 @@ function bindWatchAdmin(){
    const name=window.prompt("Nöbet yeri adı:");if(name===null)return;
    const code=window.prompt("Nöbet yeri kodu:","NY-"+String(current.length+1).padStart(2,"0"));if(code===null)return;
    const mgrs=window.prompt("MGRS koordinatı (10 m hassasiyet):","");if(mgrs===null)return;
-   try{parseMgrs10m(mgrs)}catch(error){return toast(error.message)}
+   let parsedMgrs;try{parsedMgrs=parseMgrs10m(mgrs)}catch(error){return toast(error.message)}
    const latitudeText=window.prompt("GPS enlem (ondalık derece, isteğe bağlı):","");if(latitudeText===null)return;
    const longitudeText=window.prompt("GPS boylam (ondalık derece, isteğe bağlı):","");if(longitudeText===null)return;
    const gpsLatitude=latitudeText.trim()===""?null:Number(latitudeText),gpsLongitude=longitudeText.trim()===""?null:Number(longitudeText);
    if((gpsLatitude===null)!==(gpsLongitude===null)||gpsLatitude!==null&&(!Number.isFinite(gpsLatitude)||gpsLatitude< -90||gpsLatitude>90||!Number.isFinite(gpsLongitude)||gpsLongitude< -180||gpsLongitude>180))return toast("GPS enlem ve boylam geçerli, birlikte girilmelidir.");
+   if(gpsLatitude!==null&&positionToMgrs10m(gpsLongitude,gpsLatitude)!==parsedMgrs.canonical)return toast("GPS koordinatı girilen MGRS karesiyle uyuşmuyor.");
    if(!name.trim()||!code.trim())return toast("Ad ve kod boş bırakılamaz.");
    if(current.some(p=>p.code.toLocaleLowerCase("tr-TR")===code.trim().toLocaleLowerCase("tr-TR")))return toast("Bu nöbet yeri kodu zaten kullanılıyor.");
    try{
-    await db.put("watchSites",{id:crypto.randomUUID(),barracksId:state.watchBarracksId,zone,name:name.trim(),code:code.trim(),x,y,mgrs:parseMgrs10m(mgrs).canonical,gpsLatitude,gpsLongitude,active:true,order:zoneSites.length+1});
+    await db.put("watchSites",{id:crypto.randomUUID(),barracksId:state.watchBarracksId,zone,name:name.trim(),code:code.trim(),x,y,mgrs:parsedMgrs.canonical,gpsLatitude,gpsLongitude,active:true,order:zoneSites.length+1});
     state.watchAddPoint=false;await refresh();render();toast("Nöbet yeri cihazda kaydedildi.");
    }catch(error){toast("Nöbet yeri kaydedilemedi: "+error.message)}
   });
