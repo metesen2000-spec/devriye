@@ -17,7 +17,7 @@ assert.match(app,/Ana Sayfa/);
 assert.match(app,/data-start-task/);
 assert.match(app,/formVersions=formVersions/);
 assert.match(data,/indexedDB\.open/);
-assert.match(data,/DB_VERSION = 2/);
+assert.match(data,/DB_VERSION = 3/);
 assert.match(data,/seed-v3/);
 assert.match(app,/DEVRİYE NOKTASI OKUTUN/);
 assert.match(app,/startNfcScanner/);
