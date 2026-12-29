@@ -92,7 +92,7 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
  await expect(gpsRow).toBeVisible();
  const gpsAnswers=["39.123450","32.123450"];const gpsHandler=dialog=>dialog.accept(gpsAnswers.shift()??"");
  page.on("dialog",gpsHandler);await gpsRow.locator("[data-edit-watch-gps]").click();page.off("dialog",gpsHandler);
- await expect(page.locator("#toast")).toContainText("GPS koordinatları kaydedildi");
+ await expect(page.locator("#toast")).toContainText("GPS koordinatları ayrı alanlarda kaydedildi");
  const persisted=await page.evaluate(()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("watchSites","readonly"),r=tx.objectStore("watchSites").getAll();r.onsuccess=()=>resolve(r.result.filter(x=>x.name.startsWith("KONTROL-")).map(x=>({barracksId:x.barracksId,zone:x.zone,name:x.name,x:x.x,y:x.y,gpsLatitude:x.gpsLatitude,gpsLongitude:x.gpsLongitude})));r.onerror=()=>reject(r.error)};
  }));
