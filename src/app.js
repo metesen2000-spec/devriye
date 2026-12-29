@@ -871,7 +871,7 @@ function bindWatchAdmin(){
   const task={...(previous||{}),id:taskId||crypto.randomUUID(),title:"Devriye · "+(state.barracks.find(b=>b.id===barracksId)?.name||"Kışla"),kind:"patrol",routeId,barracksId,assignedTo:String(data.get("assignedTo")),startsAt:start.toISOString(),dueAt:end.toISOString(),note:String(data.get("note")||""),priority:"normal",status:previous?.status||"waiting",quick:false,monthly:true};
   try{
    const now=new Date().toISOString(),scheduleId=task.watchScheduleId||crypto.randomUUID();
-   const siteIds=state.watchSites.filter(site=>site.barracksId===barracksId&&site.active!==false).map(site=>site.id);
+   const route=state.routes.find(item=>item.id===routeId);const siteIds=state.watchSites.filter(site=>site.barracksId===barracksId&&(!route?.zone||site.zone===route.zone)&&site.active!==false).map(site=>site.id);
    const schedule={id:scheduleId,userId:task.assignedTo,barracksId,siteIds,startsAt:task.startsAt,endsAt:task.dueAt,taskId:task.id,routeId,status:"active",createdAt:previous?.createdAt||now,updatedAt:now};
    task.watchScheduleId=scheduleId;
    const assignedUser=await db.get("users",task.assignedTo);
