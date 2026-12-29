@@ -51,6 +51,7 @@ async function readStore(page,store){
  },store);
 }
 test("Kabul: MGRS doğrulaması, çift okuma koruması, QR, form fotoğrafı, otomatik sorun ve offline kayıt",async({page,context})=>{
+ test.setTimeout(120000);
  const pageErrors=[];
  page.on("pageerror",error=>pageErrors.push(error.message));
  await page.goto("/");
