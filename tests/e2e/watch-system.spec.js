@@ -23,27 +23,65 @@ async function configureFirstWatchSite(page){
  await page.getByRole("button",{name:"Rol değiştir"}).click();
  await chooseRole(page,"staff");
 }
-test("dört bina ve üç kışla verisi yüklenir; iç/dış PNG haritası yalnız IndexedDB'de saklanır",async({page})=>{
+test("üç kışlanın varsayılan haritası ve iç/dış işaret PNG'leri doğru atanır",async({page})=>{
  await chooseRole(page,"admin");
  await page.locator('#bottom-nav [data-tab="buildings"]').click();
  await expect(page.locator(".building-list .record-row")).toHaveCount(4);
  await page.locator('#bottom-nav [data-tab="home"]').click();
  await page.locator('[data-tab-go="watch"]').click();
  await expect(page.locator("#watch-barracks-select option")).toHaveCount(3);
+ for(const [id,map] of [["k1","./harita.PNG"],["k2","./harita2.PNG"],["k3","./harita3.PNG"]]){
+  await page.locator("#watch-barracks-select").selectOption(id);
+  await expect(page.locator("#watch-map-img")).toHaveAttribute("src",map);
+ }
+ await expect(page.locator("#watch-map-upload")).toHaveCount(0);
+ await expect(page.locator("#watch-add-inner")).toContainText("İç nöbet yeri ekle");
+ await expect(page.locator("#watch-add-outer")).toContainText("Dış nöbet yeri ekle");
+ const icons=page.locator("#watch-map-frame .watch-marker-icon");
+ await expect(icons.first()).toBeVisible();
+ await expect.poll(()=>icons.first().evaluate(img=>img.naturalWidth>0)).toBe(true);
  await page.screenshot({path:"test-results/screenshots/10-admin-watch-map-390.png",fullPage:true});
- const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC","base64");
- await page.locator("#watch-map-upload").setInputFiles({name:"inner-demo.png",mimeType:"image/png",buffer:png});
- await expect(page.locator("#watch-map-img")).toHaveAttribute("src",/^blob:/);
- const stored=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("maps","readonly"),r=tx.objectStore("maps").get("k1-inner");r.onsuccess=()=>resolve(!!r.result?.blob);r.onerror=()=>reject(r.error)};
- }));
- expect(stored).toBe(true);
+});
+test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınlaştırmada yüzde koordinatları korunur",async({page})=>{
+ await adminWatch(page);
+ const added=[];
+ for(const barracks of ["k1","k2","k3"]){
+  await page.locator("#watch-barracks-select").selectOption(barracks);
+  for(const zone of ["inner","inner","outer","outer"]){
+   const index=added.length+1,name="KONTROL-"+barracks+"-"+zone+"-"+index,code="T-"+barracks+"-"+zone+"-"+index;
+   const prompts=[name,code,TEST_MGRS,"",""];
+   const handler=dialog=>dialog.accept(prompts.shift()??"");
+   page.on("dialog",handler);
+   await page.locator(zone==="inner"?"#watch-add-inner":"#watch-add-outer").click();
+   const image=page.locator("#watch-map-img"),box=await image.boundingBox();
+   if(!box)throw new Error("Kışla haritası boyutlandırılamadı.");
+   const x=zone==="inner"?(index%2?0.28:0.38):(index%2?0.68:0.78);
+   const y=zone==="inner"?(index%2?0.25:0.40):(index%2?0.62:0.76);
+   await page.mouse.click(box.x+box.width*x,box.y+box.height*y);
+   await expect(page.locator("#toast")).toContainText("Nöbet yeri cihazda kaydedildi");
+   page.off("dialog",handler);
+   added.push({barracks,zone,name});
+  }
+ }
  await page.reload();
  await chooseRole(page,"admin");
  await page.locator('#bottom-nav [data-tab="home"]').click();
  await page.locator('[data-tab-go="watch"]').click();
- await expect(page.locator("#watch-map-img")).toHaveAttribute("src",/^blob:/);
+ const persisted=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("watchSites","readonly"),r=tx.objectStore("watchSites").getAll();r.onsuccess=()=>resolve(r.result.filter(x=>x.name.startsWith("KONTROL-")).map(x=>({barracksId:x.barracksId,zone:x.zone,name:x.name,x:x.x,y:x.y})));r.onerror=()=>reject(r.error)};
+ }));
+ expect(persisted).toHaveLength(12);
+ for(const barracks of ["k1","k2","k3"]){
+  await page.locator("#watch-barracks-select").selectOption(barracks);
+  for(const zone of ["inner","outer"])expect(persisted.filter(x=>x.barracksId===barracks&&x.zone===zone)).toHaveLength(2);
+ }
+ const before=await page.locator("#watch-map-frame [data-watch-site]").first().evaluate(el=>({x:el.style.getPropertyValue("--x"),y:el.style.getPropertyValue("--y")}));
+ await page.locator("#watch-map-frame").evaluate(el=>{el.style.zoom="1.25"});
+ const after=await page.locator("#watch-map-frame [data-watch-site]").first().evaluate(el=>({x:el.style.getPropertyValue("--x"),y:el.style.getPropertyValue("--y")}));
+ expect(after).toEqual(before);
+ await page.screenshot({path:"test-results/screenshots/12-admin-watch-zoom-persistence-390.png",fullPage:true});
 });
+
 test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  await adminWatch(page);
  const answers=["Test Nöbet Yeri","NY-TEST-01","35 SMD 2344-2946"];
