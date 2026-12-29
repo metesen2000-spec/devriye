@@ -10,6 +10,7 @@ test("NFC NDEF kartı okutulup kaydedilir ve yeni kod karta yazılır",async({pa
    }
    async write({records}){window.__nfcWritten=records;}
   }
+  Object.defineProperty(window,"isSecureContext",{configurable:true,value:true});
   Object.defineProperty(window,"NDEFReader",{configurable:true,value:MockNDEFReader});
  });
  await page.goto("/");
