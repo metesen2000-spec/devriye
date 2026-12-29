@@ -54,7 +54,7 @@ test("Form cevabı, damgalı fotoğraf ve tetiklenen sorun IndexedDB'ye kaydedil
  await page.locator('#bottom-nav [data-tab="issues"]').click();
  await expect(page.getByText("Zemin ve tezgâh temiz mi?")).toBeVisible();
  const counts=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",3);
+  const req=indexedDB.open("devriye-field-demo",4);
   req.onerror=()=>reject(req.error);
   req.onsuccess=()=>{const db=req.result,tx=db.transaction(["records","issues","media"],"readonly");Promise.all(["records","issues","media"].map(name=>new Promise((res,rej)=>{const r=tx.objectStore(name).getAll();r.onsuccess=()=>res(r.result.length);r.onerror=()=>rej(r.error)}))).then(([records,issues,media])=>resolve({records,issues,media})).catch(reject)};
  }));
