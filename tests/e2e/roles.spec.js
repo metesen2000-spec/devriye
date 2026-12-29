@@ -35,9 +35,9 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await noHorizontalOverflow(page);
   await snap(page,"02-personel-devriye");
 
-  await page.getByRole("button",{name:"Geçmiş"}).click();
+  await page.locator(".tabs").getByRole("button",{name:"Geçmiş"}).click();
   await expect(page.getByText("Geçmiş devriye yok")).toBeVisible();
-  await page.getByRole("button",{name:"Devriye"}).click();
+  await page.locator(".tabs").getByRole("button",{name:"Devriye"}).click();
   await snap(page,"03-personel-devriye-gecmis");
 
   await page.getByRole("button",{name:/Form Doldur/i}).click();
@@ -86,6 +86,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
 
   await page.getByRole("button",{name:"Hesabım"}).click();
   await expect(page.getByRole("heading",{name:"Hesabım"})).toBeVisible();
+  await snap(page,"11-yonetici-hesabim");
   await page.getByRole("button",{name:/Ekip/i}).click();
   await expect(page.getByRole("heading",{name:"Ekip"})).toBeVisible();
   await page.getByRole("button",{name:"Rol değiştir"}).click();
@@ -97,8 +98,8 @@ test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunu
   await page.getByRole("button",{name:/Yönetici/i}).click();
   await page.getByRole("button",{name:"Binalar"}).click();
   await page.getByRole("button",{name:/Kontrol noktası oluştur/i}).click();
-  page.once("dialog",dialog=>dialog.accept("E2E Test Noktası"));
-  page.once("dialog",dialog=>dialog.accept("E2E-01"));
+  const promptAnswers=["E2E Test Noktası","E2E-01"];
+  page.on("dialog",dialog=>dialog.accept(promptAnswers.shift()??""));
   const img=page.locator("#map-frame img");
   const box=await img.boundingBox();
   if(!box)throw new Error("Harita görseli boyutlandırılamadı.");
