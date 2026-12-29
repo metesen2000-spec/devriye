@@ -814,29 +814,32 @@ function bindWatchAdmin(){
    }catch(error){toast("Nöbet yeri kaydedilemedi: "+error.message)}
   });
   let draggingPin=null;
-  frame.addEventListener("pointerdown",event=>{
-   const pin=event.target.closest("[data-watch-site]");if(!pin)return;
-   event.preventDefault();draggingPin=pin;
-   try{pin.setPointerCapture(event.pointerId)}catch{}
-  });
-  frame.addEventListener("pointermove",event=>{
+  const moveDrag=event=>{
    if(!draggingPin)return;
    const image=frame.querySelector(".watch-base-map"),rect=image.getBoundingClientRect();
    draggingPin.dataset.x=Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100));
    draggingPin.dataset.y=Math.max(0,Math.min(100,(event.clientY-rect.top)/rect.height*100));
    draggingPin.style.setProperty("--x",draggingPin.dataset.x+"%");
    draggingPin.style.setProperty("--y",draggingPin.dataset.y+"%");
-  });
+  };
   const finishDrag=async()=>{
    const pin=draggingPin;if(!pin)return;draggingPin=null;
+   window.removeEventListener("pointermove",moveDrag);window.removeEventListener("pointerup",finishDrag);window.removeEventListener("pointercancel",finishDrag);
    const site=state.watchSites.find(p=>p.id===pin.dataset.watchSite);if(!site)return;
    const old={x:site.x,y:site.y};site.x=Number(pin.dataset.x??site.x);site.y=Number(pin.dataset.y??site.y);
    try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri konumu kaydedildi.")}
    catch(error){site.x=old.x;site.y=old.y;toast("Konum kaydedilemedi: "+error.message)}
   };
+  frame.addEventListener("pointerdown",event=>{
+   const pin=event.target.closest("[data-watch-site]");if(!pin)return;
+   event.preventDefault();draggingPin=pin;
+   try{pin.setPointerCapture(event.pointerId)}catch{}
+   window.addEventListener("pointermove",moveDrag);window.addEventListener("pointerup",finishDrag);window.addEventListener("pointercancel",finishDrag);
+  });
+  frame.addEventListener("pointermove",moveDrag);
   frame.addEventListener("pointerup",finishDrag);
   frame.addEventListener("pointercancel",finishDrag);
-  frame.addEventListener("lostpointercapture",finishDrag);;
+  frame.addEventListener("lostpointercapture",finishDrag);
  }
  document.querySelectorAll("[data-edit-watch-name]").forEach(button=>button.addEventListener("click",async()=>{const site=state.watchSites.find(x=>x.id===button.dataset.editWatchName);if(!site)return;const value=window.prompt("Nöbet yeri adı:",site.name);if(value===null)return;if(!value.trim())return toast("Nöbet yeri adı boş bırakılamaz.");site.name=value.trim();try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri adı güncellendi.")}catch(error){toast("Ad güncellenemedi: "+error.message)}}));
  document.querySelectorAll("[data-edit-watch-mgrs]").forEach(button=>button.addEventListener("click",async()=>{const site=state.watchSites.find(x=>x.id===button.dataset.editWatchMgrs);if(!site)return;const value=window.prompt("10 m hassasiyetli MGRS:",site.mgrs||"");if(value===null)return;try{site.mgrs=parseMgrs10m(value).canonical;await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri MGRS koordinatı kaydedildi.")}catch(error){toast(error.message)}}));
