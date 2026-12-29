@@ -67,7 +67,7 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
   await page.locator("#watch-barracks-select").selectOption(barracks);
   for(const zone of ["inner","inner","outer","outer"]){
    const index=added.length+1,name="KONTROL-"+barracks+"-"+zone+"-"+index,code="T-"+barracks+"-"+zone+"-"+index;
-   const prompts=[name,code,TEST_MGRS,added.length===0?"39.123450":"",added.length===0?"32.123450":""];
+   const prompts=[name,code,TEST_MGRS,"",""];
    const handler=dialog=>dialog.accept(prompts.shift()??"");
    page.on("dialog",handler);
    await page.locator(zone==="inner"?"#watch-add-inner":"#watch-add-outer").click();
@@ -82,6 +82,11 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
    added.push({barracks,zone,name});
   }
  }
+ const gpsSiteId=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("watchSites","readonly"),q=tx.objectStore("watchSites").getAll();q.onsuccess=()=>resolve(q.result.find(x=>x.name==="KONTROL-k1-inner-1")?.id);q.onerror=()=>reject(q.error)};
+ }));
+ const gpsAnswers=["39.123450","32.123450"];const gpsHandler=dialog=>dialog.accept(gpsAnswers.shift()??"");
+ page.on("dialog",gpsHandler);await page.locator('[data-edit-watch-gps="'+gpsSiteId+'"]').click();page.off("dialog",gpsHandler);
  await page.reload();
  await chooseRole(page,"admin");
  await page.locator('#bottom-nav [data-tab="home"]').click();
