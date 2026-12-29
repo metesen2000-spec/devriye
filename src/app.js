@@ -302,6 +302,7 @@ function bindStaff(){
   const video=$("qr-video");if(!video)return;
   state.scanBusy=true;state.scanMessage="Kamera hazırlanıyor…";render();
   const targetVideo=$("qr-video");
+   targetVideo.hidden=false;
   try{
    const result=await scanQrCamera(targetVideo,raw=>{state.scanBusy=false;verifyRawQr(raw).catch(error=>toast(error.message));});
    if(result.unsupported){state.scanBusy=false;state.scanMessage=result.message;state.qrCameraUnsupported=true;toast(result.message);render();}
@@ -439,18 +440,15 @@ async function readAndRegisterNfc(pointId){
  }catch(error){toast("NFC kartı kaydedilemedi: "+error.message);}
 }
 async function registerNfc(pointId){
- const point=state.points.find(p=>p.id===pointId);
- if(!point)return;
- if(!isNdefSupported())return toast("Bu cihaz Web NFC desteklemiyor. QR kodu veya elle kod kullanın.");
+ const point=state.points.find(p=>p.id===pointId);if(!point)return;
+ if(!isNdefSupported())return toast("Bu cihaz Web NFC desteklemiyor. QR veya elle kod kullanın.");
  const token=point.nfcToken||uid().replaceAll("-","");
  try{
-  await db.put("points",{...point,nfcToken:token,nfcStatus:"write_pending"});
   await writeNfcToken(token);
   await db.put("points",{...point,nfcToken:token,nfcStatus:"registered"});
   await refresh();render();toast(point.name+" NFC kartı başarıyla tanımlandı.");
  }catch(error){
-  await db.put("points",{...point,nfcToken:token,nfcStatus:"write_failed"}).catch(()=>{});
-  await refresh();render();toast("NFC karta yazılamadı: "+error.message);
+  toast("NFC karta yazılamadı: "+error.message);
  }
 }
 async function submitForm(){
