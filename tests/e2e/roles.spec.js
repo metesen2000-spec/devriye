@@ -16,8 +16,9 @@ async function snap(page,name){
   await page.screenshot({path:path.resolve("test-results/screenshots",name+".png"),fullPage:true});
 }
 test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve taşma üretmez",async({page})=>{
-  const pageErrors=[];
+  const pageErrors=[];const consoleMessages=[];
   page.on("pageerror",error=>pageErrors.push(error.message));
+  page.on("console",message=>{if(message.type()==="error"||message.type()==="info")consoleMessages.push(message.text())});
   await page.goto("/");
   await expect(page.getByRole("heading",{name:/SAHADAKİ HER KONTROL/i})).toBeVisible();
   await noHorizontalOverflow(page);
@@ -39,7 +40,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await expect(page.getByText("Geçmiş devriye yok")).toBeVisible();
   await snap(page,"03-personel-devriye-gecmis");
 
-  await page.getByRole("button",{name:/Form Doldur/i}).click();
+  await page.locator('#bottom-nav [data-tab="forms"]').click();
   await expect(page.getByRole("heading",{name:"Form Doldur"})).toBeVisible();
   await page.locator("[data-open-form]").first().click();
   await expect(page.getByRole("heading",{name:"Mutfak Hijyen Denetimi"})).toBeVisible();
@@ -111,8 +112,8 @@ test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunu
   const pageErrors=[];
   page.on("pageerror",error=>pageErrors.push(error.message));
   await page.goto("/");
-  await page.getByRole("button",{name:/Yönetici/i}).click();
-  console.log("ADMIN_ROLE_DIAGNOSTIC",JSON.stringify({body:await page.locator("body").getAttribute("data-role"),toast:await page.locator("#toast").textContent(),view:await page.locator("#view").innerText()}));
+  await page.locator('[data-role="admin"]').click();
+  console.log("ADMIN_ROLE_DIAGNOSTIC",JSON.stringify({body:await page.locator("body").getAttribute("data-role"),toast:await page.locator("#toast").textContent(),view:await page.locator("#view").innerText(),consoleMessages}));
   await expect(page.locator("body")).toHaveAttribute("data-role","admin");
   await expect(page.locator("#bottom-nav button")).toHaveCount(5);
   await expect(page.getByRole("heading",{name:"Ana Sayfa"})).toBeVisible();
