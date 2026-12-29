@@ -23,6 +23,7 @@ jobs:
           node --check src/db.js
           node --check src/repository.js
           node --check src/geo.js
+          node --check src/app.js
           node --check sw.js
           node --check playwright.config.js
       - name: Statik kontroller
