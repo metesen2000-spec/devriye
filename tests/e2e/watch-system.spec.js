@@ -40,7 +40,7 @@ test("üç kışlanın iç/dış kuşak PNG haritaları yüklenir ve IndexedDB'd
  const stored=await page.evaluate(()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
    const tx=req.result.transaction("maps","readonly"),q=tx.objectStore("maps").getAll();
-   q.onsuccess()=>resolve(q.result.filter(x=>x.barracksId==="k1").map(x=>({id:x.id,blob:!!x.blob,zone:x.zone})));
+   q.onsuccess=()=>resolve(q.result.filter(x=>x.barracksId==="k1").map(x=>({id:x.id,blob:!!x.blob,zone:x.zone})));
    q.onerror=()=>reject(q.error);
   };
  }));
