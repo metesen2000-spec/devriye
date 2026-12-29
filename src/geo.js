@@ -1,12 +1,12 @@
 import {forward,inverse} from "./vendor/mgrs.esm.js";
 
 export function normalizeMgrs(value){
-  return String(value??"").toUpperCase().replace(/[\\s-]/g,"");
+  return String(value??"").toUpperCase().replace(/[\s-]/g,"");
 }
 
 export function parseMgrs10m(value){
   const compact=normalizeMgrs(value);
-  const match=compact.match(/^(\\d{1,2}[C-HJ-NP-X][A-HJ-NP-Z]{2})(\\d{4})(\\d{4})$/);
+  const match=compact.match(/^(\d{1,2}[C-HJ-NP-X][A-HJ-NP-Z]{2})(\d{4})(\d{4})$/);
   if(!match)throw new Error("10 metre hassasiyet için MGRS biçimi geçersiz. Örnek: 35 SMD 2344-2946");
   const canonical=match[1]+match[2]+match[3];
   const bounds=inverse(canonical);
