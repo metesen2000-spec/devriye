@@ -124,3 +124,52 @@ button:disabled{opacity:.5;cursor:not-allowed}
  .nav-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Aşama 2 — form, kamera, doğrulama ve tema bileşenleri */
+:root[data-theme="light"]{
+ color-scheme:light;--bg:#f0ede5;--surface:#fffdf8;--surface2:#f1ede5;--line:#d8d0c2;
+ --text:#252622;--muted:#6f706d;--amber:#a9792e;--amber2:#8a6429;--green:#28784e;--red:#b44040;--blue:#3879af;
+}
+:root[data-theme="light"] body{background:var(--bg);color:var(--text)}
+:root[data-theme="light"] .app-shell{background:linear-gradient(180deg,rgba(240,237,229,.94),rgba(240,237,229,.98)),url("../Arkaplan.PNG") center/cover fixed}
+:root[data-theme="light"] .topbar,:root[data-theme="light"] .bottom-nav{background:#f8f5eef2;border-color:#d8d0c2}
+:root[data-theme="light"] .brand,:root[data-theme="light"] .page-title,:root[data-theme="light"] .card h2{color:var(--text)}
+:root[data-theme="light"] .card,:root[data-theme="light"] .role-card,:root[data-theme="light"] .nav-card,:root[data-theme="light"] .point-item{background:#fffdf8;color:var(--text);border-color:var(--line)}
+:root[data-theme="light"] .field input,:root[data-theme="light"] .field select,:root[data-theme="light"] textarea,:root[data-theme="light"] input[type="file"]{background:#fff;color:#222;border-color:#cfc6b7}
+:root[data-theme="light"] .tabs{background:#e8e2d7;border-color:#d3c9b9}
+:root[data-theme="light"] .tab.active{background:#ddd2bf;color:#5e4218}
+:root[data-theme="light"] .point-copy small,:root[data-theme="light"] .subtitle{color:#60635f}
+.question-field{display:block;margin:14px 0;padding:0;border:0;border-bottom:1px solid var(--line);padding-bottom:13px}
+.question-field>span,.question-field>label>span,.question-field legend{display:block;margin-bottom:9px;color:var(--text);font-size:13px;font-weight:850;line-height:1.5}
+.question-field legend{padding:0}
+.answer-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.answer-buttons label{position:relative;display:block;min-height:48px}
+.answer-buttons input{position:absolute;width:44px;height:44px;inset:2px auto auto 2px;opacity:0;z-index:1}
+.answer-buttons label span{display:flex;align-items:center;justify-content:center;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);font-size:13px;font-weight:900}
+.answer-buttons input:checked+span{border-color:var(--amber);background:#efb44720;color:var(--amber2)}
+.answer-buttons input:focus-visible+span{outline:3px solid var(--amber2);outline-offset:2px}
+.question-field textarea{display:block;width:100%;min-height:90px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#0b121a;color:var(--text);resize:vertical}
+.question-field input[type="file"],#incident-photo{display:block;width:100%;min-height:46px;padding:8px;border:1px solid var(--line);border-radius:11px;background:var(--surface2);color:var(--text)}
+.photo-preview{display:block;width:100%;max-width:100%;max-height:320px;margin-top:12px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:#05080b}
+.photo-meta{display:block;margin-top:7px;color:var(--muted);font-size:10px;line-height:1.5}
+.scan-panel{border-color:#efb44766}
+.scan-actions,.button-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.scan-actions>*,.button-row>*{flex:1;min-width:0}
+.camera-box{margin:12px 0;padding:10px;border:1px dashed var(--line);border-radius:12px}
+.camera-box video{display:block;width:100%;max-height:270px;border-radius:10px;background:#000}
+.warning-text{color:var(--red);font-size:11px;line-height:1.5}
+.qr-panel{text-align:center}
+.qr-svg{display:flex;align-items:center;justify-content:center;width:100%;padding:16px;background:#fff;border-radius:12px}
+.qr-svg svg{display:block;width:min(100%,280px);height:auto}
+.admin-point{padding:15px}
+.record-answer{padding:10px 0;border-bottom:1px solid var(--line)}
+.record-answer strong{display:block;font-size:11px;margin-bottom:4px}
+.record-answer small{display:block;font-size:11px;color:var(--muted)}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.toggle-row strong{display:block;font-size:12px}
+.toggle-row small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+@media print{
+ body *{visibility:hidden!important}
+ #qr-print-area,#qr-print-area *{visibility:visible!important}
+ #qr-print-area{position:absolute;inset:0;margin:0;border:0;background:white;color:black}
+}
