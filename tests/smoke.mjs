@@ -15,6 +15,8 @@ assert.match(app,/validateMgrsPosition/);
 assert.match(app,/async function submitForm/);
 assert.match(app,/async function submitIncident/);
 assert.match(app,/writeNfcToken/);
+assert.match(app,/readAndRegisterNfc/);
+assert.match(app,/data-read-nfc/);
 assert.match(app,/makeQrSvg/);
 assert.match(data,/indexedDB\.open/);
 assert.match(data,/DB_VERSION = 3/);
