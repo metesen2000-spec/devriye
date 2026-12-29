@@ -18,7 +18,7 @@ test("NFC NDEF kartı okutulup kaydedilir ve yeni kod karta yazılır",async({pa
  await page.locator("[data-register-nfc]").first().click();
  await expect(page.locator("#toast")).toContainText("NFC kartı bu kontrol noktasına kaydedildi");
  const saved=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("points","readonly"),get=tx.objectStore("points").get("point-k1-01");get.onsuccess=()=>resolve(get.result.nfcTagId);get.onerror=()=>reject(get.error)};
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("points","readonly"),get=tx.objectStore("points").get("k1-i-01");get.onsuccess=()=>resolve(get.result.nfcTagId);get.onerror=()=>reject(get.error)};
  }));
  expect(saved).toBe("nfc-test-01");
  await page.locator("[data-write-nfc]").first().click();
