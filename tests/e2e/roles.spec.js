@@ -43,14 +43,14 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await page.locator('#bottom-nav [data-tab="forms"]').click();
   await expect(page.locator("body")).toHaveAttribute("data-tab","forms");
   await expect(page.locator("#view .page-title")).toHaveText("Form Doldur");
-  console.log("AFTER_FORMS_NAV",JSON.stringify({role:await page.locator("body").getAttribute("data-role"),tab:await page.locator("body").getAttribute("data-tab"),formButtons:await page.locator("#view [data-open-form]").count(),consoleMessages}));
+  console.log("AFTER_FORMS_NAV",JSON.stringify({role:await page.locator("body").getAttribute("data-current-role"),tab:await page.locator("body").getAttribute("data-tab"),formButtons:await page.locator("#view [data-open-form]").count()}));
   await page.locator("#view [data-open-form]").first().click();
   await expect(page.locator("body")).toHaveAttribute("data-form","form-demo-hygiene");
   await expect(page.locator("#view .page-title")).toContainText("Mutfak Hijyen Denetimi");
   await expect(page.locator(".question-preview")).toHaveCount(4);
   await noHorizontalOverflow(page);
   await snap(page,"04-personel-form");
-  console.log("FORM_PREVIEW_DIAGNOSTIC",JSON.stringify({role:await page.locator("body").getAttribute("data-role"),tab:await page.locator("body").getAttribute("data-tab"),form:await page.locator("body").getAttribute("data-form"),view:await page.locator("#view").innerHTML(),consoleMessages}));
+  expect(await page.locator("body").getAttribute("data-current-role")).toBe("staff");
   await expect(page.locator("#view [data-back-forms]")).toBeVisible();
   await page.locator("#view [data-back-forms]").click();
   await expect(page.locator("body")).toHaveAttribute("data-form","");
@@ -119,9 +119,8 @@ test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunu
   page.on("console",message=>consoleMessages.push(message.text()));
   await page.goto("/");
   await page.locator('[data-role="admin"]').click();
-  await expect(page.locator("body")).toHaveAttribute("data-role","admin");
-  console.log("ADMIN_ROLE_DIAGNOSTIC",JSON.stringify({body:await page.locator("body").getAttribute("data-role"),tab:await page.locator("body").getAttribute("data-tab"),toast:await page.locator("#toast").textContent(),view:await page.locator("#view").innerText(),consoleMessages}));
-  await expect(page.locator("body")).toHaveAttribute("data-role","admin");
+  await expect(page.locator("body")).toHaveAttribute("data-current-role","admin");
+  await expect(page.locator("body")).toHaveAttribute("data-current-role","admin");
   await expect(page.locator("#bottom-nav button")).toHaveCount(5);
   await expect(page.getByRole("heading",{name:"Ana Sayfa"})).toBeVisible();
   expect(pageErrors,"Yönetici rolüne geçerken JavaScript hatası olmamalı").toEqual([]);
