@@ -67,7 +67,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await page.locator("#view [data-back-forms]").click();
   await expect(page.locator("body")).toHaveAttribute("data-form","");
   await expect(page.locator("#view .page-title")).toHaveText("Form Doldur");
-  await page.getByRole("button",{name:"Sorunlar"}).click();
+  await page.locator('#bottom-nav [data-tab="issues"]').click();
   await expect(page.getByRole("heading",{name:"Sorunlar"})).toBeVisible();
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
