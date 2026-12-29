@@ -57,5 +57,14 @@ for (const feature of [
   assert.ok(script.includes(feature), `Kritik işlev eksik: ${feature}`);
 }
 
+assert.ok(script.includes('function normalizeBarracks(saved)'), 'Mevcut kışla verilerini koruyan geçiş eksik.');
+assert.ok(script.includes('function barracksMapSrc(b)'), 'Kışla haritası eşlemesi eksik.');
+assert.ok(script.includes('function markerSrc(z)'), 'İç/dış işaret görseli eşlemesi eksik.');
+assert.ok(!script.includes('function zoneMapSrc(z)'), 'İşaret PNG dosyaları harita kaynağı olarak kullanılmamalı.');
+assert.ok(script.includes('barracksMapSrc(b)'), 'Personel ve yönetici haritası kışla PNG kaynağını kullanmalı.');
+assert.ok(script.includes("src=\"'+markerSrc(z)+'\""), 'Nöbet noktalarında kuşak işaret görseli kullanılmalı.');
+assert.ok(script.includes('function pointerPercent(e,stage)'), 'Yakınlaştırma altında yüzde koordinat hesabı eksik.');
+assert.ok(script.includes('id="zoomIn"') && script.includes('id="zoomOut"'), 'Harita yakınlaştırma kontrolleri eksik.');
+assert.ok(script.includes('gps:null') && script.includes('GPS enlemi (opsiyonel)'), 'GPS koordinatı yüzde konumdan ayrı saklanmalı.');
 assert.ok(!/dışa\s*aktar|export\s+data/i.test(html), 'İstenmeyen dışa aktarma arayüzü bulundu.');
 console.log('Devriye Kontrol Sistemi smoke testleri başarılı.');
