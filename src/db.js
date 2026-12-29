@@ -131,6 +131,21 @@ export const demoPoints=[
   {id:"k1-i-02",barracksId:"k1",zone:"inner",name:"İç kuşak kontrolü",code:"IC-02",x:68,y:28,mgrs:"",nfcTagId:"",qrToken:"DEMO-IC-02",active:true,order:2},
   {id:"k1-o-01",barracksId:"k1",zone:"outer",name:"Dış çevre kontrolü",code:"DK-01",x:51,y:73,mgrs:"",nfcTagId:"",qrToken:"DEMO-DK-01",active:true,order:1}
 ];
+async function ensureDemoAssignments(db){
+ const tasks=await db.all("tasks"),sites=await db.all("watchSites"),schedules=await db.all("watchSchedules");
+ for(const user of await db.all("users")){
+  if(user.role!=="staff")continue;
+  const allowed=new Set([...(user.barracksIds||[]),...tasks.filter(task=>task.assignedTo===user.id).map(task=>task.barracksId),...schedules.filter(schedule=>schedule.userId===user.id).map(schedule=>schedule.barracksId)]);
+  if(allowed.size&&(!Array.isArray(user.barracksIds)||allowed.size!==user.barracksIds.length))await db.put("users",{...user,barracksIds:[...allowed]});
+ }
+ for(const task of tasks.filter(item=>item.kind==="patrol"&&item.assignedTo&&item.routeId&&item.startsAt&&item.dueAt)){
+  if(schedules.some(schedule=>schedule.taskId===task.id))continue;
+  const route=await db.get("routes",task.routeId);
+  const siteIds=sites.filter(site=>site.barracksId===task.barracksId&&site.active!==false&&(!route?.zone||site.zone===route.zone)).map(site=>site.id);
+  await db.put("watchSchedules",{id:"watch-schedule-"+task.id,userId:task.assignedTo,barracksId:task.barracksId,siteIds,startsAt:task.startsAt,endsAt:task.dueAt,taskId:task.id,routeId:task.routeId,status:"active",createdAt:task.createdAt||task.startsAt});
+ }
+}
+
 export async function seedDemo(db){
   if(await db.get("settings","seed-v4")){
     const zeroMgrs=positionToMgrs10m(0,0);
@@ -146,6 +161,7 @@ export async function seedDemo(db){
         await db.put("barracks",{...barracks,map,innerMap:map,outerMap:map,mapAssetVersion:2});
       }
     }
+    await ensureDemoAssignments(db);
     return;
   }
   const now=Date.now();
@@ -187,6 +203,7 @@ export async function seedDemo(db){
   await db.bulkPut("points",demoPoints);
   await db.put("routes",route);
   await db.bulkPut("tasks",tasks);
+  await ensureDemoAssignments(db);
   await db.put("forms",form);
   await db.put("formVersions",version);
   await db.put("records",{id:"demo-record-01",formId:form.id,formTitle:form.title,formVersion:1,createdBy:staffId,createdByName:"Demo Personel 01",createdAt:iso(now-2*3600000),answers:{q1:"yes",q2:"yes",q3:"Örnek kontrol kaydı"},score:100,passed:true,photoIds:[],demo:true});
