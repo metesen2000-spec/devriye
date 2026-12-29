@@ -124,3 +124,24 @@ button:disabled{opacity:.5;cursor:not-allowed}
  .nav-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Field workflows: scan, GPS, form and incident evidence */
+.field,.question-field{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.field>span,.question-field legend{font-size:12px;font-weight:850;color:var(--text)}
+.field input,.field select,.field textarea,.question-field textarea{width:100%;min-height:46px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;font-size:13px}
+.field textarea,.question-field textarea{resize:vertical;min-height:96px}
+.question-field{border:0;border-top:1px solid var(--line);padding:14px 0;margin:0}
+.answer-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.answer-actions label{min-height:48px;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);font-size:14px;font-weight:800}
+.answer-actions input{width:18px;height:18px;accent-color:var(--amber)}
+.scan-card h2{margin:7px 0 8px;font-size:18px;letter-spacing:.02em}
+.gps-panel{display:grid;gap:7px;margin:14px 0;padding:13px;border:1px solid #42c98a55;border-radius:13px;background:#42c98a0d}
+.gps-panel strong{font-size:12px;color:var(--green)}
+.gps-panel small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.scan-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.scan-actions .button{min-height:48px;padding:8px 5px;font-size:11px}
+.qr-reader{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:14px;background:#000}
+.qr-reader video{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:10px}
+.photo-preview img{display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;border:1px solid var(--line)}
+.form-score-note{margin:14px 0;padding:12px;border-radius:12px;background:#efb44712;color:var(--muted);font-size:11px;line-height:1.5}
+@media(max-width:360px){.scan-actions{grid-template-columns:1fr}.answer-actions{grid-template-columns:1fr}}
