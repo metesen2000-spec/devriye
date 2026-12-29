@@ -1,7 +1,7 @@
 const DB_NAME = "devriye-field-demo";
 import {positionToMgrs10m} from "./geo.js";
 
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORES = {
   users: [["role","role"],["active","active"]],
   barracks: [["active","active"]],
@@ -17,6 +17,11 @@ const STORES = {
   readings: [["patrolId","patrolId"],["pointId","pointId"],["checkedAt","checkedAt"]],
   incidentReports: [["createdBy","createdBy"],["createdAt","createdAt"],["status","status"]],
   media: [["ownerId","ownerId"],["createdAt","createdAt"]],
+  maps: [["barracksId","barracksId"],["zone","zone"],["updatedAt","updatedAt"]],
+  buildings: [["barracksId","barracksId"],["active","active"]],
+  watchSites: [["barracksId","barracksId"],["zone","zone"],["active","active"]],
+  watchSchedules: [["userId","userId"],["barracksId","barracksId"],["month","month"],["startsAt","startsAt"]],
+  watchLogs: [["userId","userId"],["siteId","siteId"],["scheduleId","scheduleId"],["checkedAt","checkedAt"]],
   settings: []
 };
 function requestResult(request) {
@@ -105,7 +110,7 @@ export const demoPoints=[
   {id:"k1-o-01",barracksId:"k1",zone:"outer",name:"Dış çevre kontrolü",code:"DK-01",x:51,y:73,mgrs:positionToMgrs10m(0,0),nfcTagId:"",qrToken:"DEMO-DK-01",active:true,order:1}
 ];
 export async function seedDemo(db){
-  if(await db.get("settings","seed-v3"))return;
+  if(await db.get("settings","seed-v4"))return;
   const now=Date.now();
   const iso=ms=>new Date(ms).toISOString();
   const staffId="demo-staff";
@@ -127,6 +132,20 @@ export async function seedDemo(db){
     ...Array.from({length:5},(_,i)=>({id:"demo-staff-"+String(i+2).padStart(2,"0"),role:"staff",displayName:"Demo Personel "+String(i+2).padStart(2,"0"),phone:"",active:true}))
   ]);
   await db.bulkPut("barracks",demoBarracks);
+  await db.bulkPut("buildings",[
+    {id:"building-01",barracksId:"k1",name:"İdari Bina",code:"B-01",active:true},
+    {id:"building-02",barracksId:"k1",name:"Eğitim Binası",code:"B-02",active:true},
+    {id:"building-03",barracksId:"k2",name:"Destek Binası",code:"B-03",active:true},
+    {id:"building-04",barracksId:"k3",name:"Sosyal Tesis",code:"B-04",active:true}
+  ]);
+  await db.bulkPut("watchSites",[
+    {id:"watch-k1-i1",barracksId:"k1",zone:"inner",name:"Nöbet Yeri 01",code:"NY-01",x:22,y:24,mgrs:positionToMgrs10m(0,0),active:true,order:1},
+    {id:"watch-k1-o1",barracksId:"k1",zone:"outer",name:"Nöbet Yeri 02",code:"NY-02",x:72,y:68,mgrs:positionToMgrs10m(0,0),active:true,order:1},
+    {id:"watch-k2-i1",barracksId:"k2",zone:"inner",name:"Nöbet Yeri 03",code:"NY-03",x:30,y:35,mgrs:positionToMgrs10m(0,0),active:true,order:1},
+    {id:"watch-k2-o1",barracksId:"k2",zone:"outer",name:"Nöbet Yeri 04",code:"NY-04",x:65,y:70,mgrs:positionToMgrs10m(0,0),active:true,order:1},
+    {id:"watch-k3-i1",barracksId:"k3",zone:"inner",name:"Nöbet Yeri 05",code:"NY-05",x:25,y:45,mgrs:positionToMgrs10m(0,0),active:true,order:1},
+    {id:"watch-k3-o1",barracksId:"k3",zone:"outer",name:"Nöbet Yeri 06",code:"NY-06",x:75,y:55,mgrs:positionToMgrs10m(0,0),active:true,order:1}
+  ]);
   await db.bulkPut("points",demoPoints);
   await db.put("routes",route);
   await db.bulkPut("tasks",tasks);
@@ -135,5 +154,6 @@ export async function seedDemo(db){
   await db.put("records",{id:"demo-record-01",formId:form.id,formTitle:form.title,formVersion:1,createdBy:staffId,createdByName:"Demo Personel 01",createdAt:iso(now-2*3600000),answers:{q1:"yes",q2:"yes",q3:"Örnek kontrol kaydı"},score:100,passed:true,photoIds:[],demo:true});
   await db.put("issues",{id:"demo-issue-01",title:"Örnek uygunsuzluk",description:"Demo kayıt: kontrol sorusu için takip gerektiren örnek bulgu.",status:"Açık",priority:"Orta",assigneeId:"",createdAt:iso(now-90*60000),dueAt:iso(now+24*3600000),formId:form.id,formTitle:form.title,sourceQuestionId:"q1",triggerAnswer:"no",barracksId:"k1",demo:true});
   await db.put("incidentReports",{id:"demo-incident-01",createdBy:staffId,createdByName:"Demo Personel 01",createdAt:iso(now-50*60000),description:"Örnek olay tutanağı kaydı.",status:"Kaydedildi",latitude:null,longitude:null,accuracy:null,photoIds:[],demo:true});
-  await db.put("settings",{id:"seed-v3",createdAt:iso(now),demo:true,schemaVersion:3});
+  await db.put("watchSchedules",{id:"watch-schedule-demo",userId:staffId,barracksId:"k1",month:new Date(now).toISOString().slice(0,7),startsAt:iso(now-15*60000),endsAt:iso(now+8*3600000),startTime:"08:00",endTime:"16:00",siteIds:["watch-k1-i1","watch-k1-o1"],status:"planned",demo:true});
+  await db.put("settings",{id:"seed-v4",createdAt:iso(now),demo:true,schemaVersion:4});
 }
