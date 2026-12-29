@@ -39,22 +39,29 @@ test("üç kışlanın iç/dış kuşak PNG haritaları yüklenir ve IndexedDB'd
  }));
  expect(invalidSaved).toBe(false);
  const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC","base64");
- await page.locator("#watch-map-upload-inner").setInputFiles({name:"inner-demo.png",mimeType:"image/png",buffer:png});
- await expect(page.locator("#watch-map-img-inner")).toHaveAttribute("src",/^blob:/);
- await page.locator("#watch-map-upload-outer").setInputFiles({name:"outer-demo.png",mimeType:"image/png",buffer:png});
- await expect(page.locator("#watch-map-img-outer")).toHaveAttribute("src",/^blob:/);
+ for(const id of ["k1","k2","k3"]){
+  await page.locator("#watch-barracks-select").selectOption(id);
+  for(const zone of ["inner","outer"]){
+   await page.locator("#watch-map-upload-"+zone).setInputFiles({name:zone+"-"+id+".png",mimeType:"image/png",buffer:png});
+   await expect(page.locator("#watch-map-img-"+zone)).toHaveAttribute("src",/^blob:/);
+  }
+ }
  const stored=await page.evaluate(()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
    const tx=req.result.transaction("maps","readonly"),q=tx.objectStore("maps").getAll();
-   q.onsuccess=()=>resolve(q.result.filter(x=>x.barracksId==="k1").map(x=>({id:x.id,blob:!!x.blob,zone:x.zone})));
+   q.onsuccess=()=>resolve(q.result.map(x=>({id:x.id,barracksId:x.barracksId,blob:!!x.blob,zone:x.zone})));
    q.onerror=()=>reject(q.error);
   };
  }));
- expect(stored).toEqual(expect.arrayContaining([{id:"k1-inner",blob:true,zone:"inner"},{id:"k1-outer",blob:true,zone:"outer"}]));
+ expect(stored).toHaveLength(6);
+ for(const id of ["k1","k2","k3"])for(const zone of ["inner","outer"])expect(stored).toContainEqual({id:id+"-"+zone,barracksId:id,blob:true,zone});
  await page.reload();
  await adminWatch(page);
- await expect(page.locator("#watch-map-img-inner")).toHaveAttribute("src",/^blob:/);
- await expect(page.locator("#watch-map-img-outer")).toHaveAttribute("src",/^blob:/);
+ for(const id of ["k1","k2","k3"]){
+  await page.locator("#watch-barracks-select").selectOption(id);
+  await expect(page.locator("#watch-map-img-inner")).toHaveAttribute("src",/^blob:/);
+  await expect(page.locator("#watch-map-img-outer")).toHaveAttribute("src",/^blob:/);
+ }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
  await page.screenshot({path:"test-results/screenshots/10-admin-watch-map-390.png",fullPage:true});
 });
