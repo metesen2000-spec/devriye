@@ -7,7 +7,7 @@ const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",
   user:null,users:[],barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
-  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchMapUrl:null
+  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchMapUrl:null
 };
 let toastTimer=null,operationPending=false;
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -177,29 +177,68 @@ function adminView(){
  return adminHomeView();
 }
 function adminHomeView(){
+ const users=state.users||[],staff=users.filter(u=>u.role==="staff"&&u.active!==false);
  const open=state.issues.filter(i=>i.status!=="Doğrulandı"),late=open.filter(i=>i.dueAt&&new Date(i.dueAt).getTime()<Date.now());
- const tasks=state.tasks,missed=tasks.filter(t=>taskStatus(t).kind==="red");
+ const missed=state.tasks.filter(t=>taskStatus(t).kind==="red");
+ const recentMissed=missed.filter(t=>Date.now()-new Date(t.dueAt).getTime()<=7*86400000);
  return pageHeading("YÖNETİCİ","Ana Sayfa","Saha faaliyetlerinin genel görünümü.")+
- '<div class="stat-row"><div class="stat"><strong>'+state.userCount+'</strong><span>Personel</span></div><div class="stat"><strong>'+open.length+'</strong><span>Açık sorun</span></div><div class="stat"><strong>'+missed.length+'</strong><span>Kaçırılan</span></div></div>'+
+ '<div class="stat-row"><div class="stat"><strong>'+staff.length+'</strong><span>Personel</span></div><div class="stat"><strong>'+open.length+'</strong><span>Açık sorun</span></div><div class="stat"><strong>'+missed.length+'</strong><span>Kaçırılan</span></div></div>'+
  '<section class="card"><h2>Bugün dikkat isteyenler</h2>'+
- (late.length?'<div class="attention-item"><span class="tag red">GECİKMİŞ</span><strong>'+late.length+' sorun termini geçti</strong></div>': '<p class="subtitle">Gecikmiş sorun bulunmuyor.</p>')+
- (open.length?'<div class="attention-item"><span class="tag amber">AÇIK</span><strong>'+open.length+' açık sorun</strong></div>':'<p class="subtitle">Açık sorun bulunmuyor.</p>')+
- (missed.length?'<div class="attention-item"><span class="tag red">KAÇIRILDI</span><strong>'+missed.length+' görev süresi geçti</strong></div>':'<p class="subtitle">Kaçırılan görev görünmüyor.</p>')+
- '</section><div class="nav-grid"><button class="nav-card" data-tab-go="buildings" type="button"><strong>▦ Binalar</strong><small>Haritalar ve kontrol noktaları</small></button><button class="nav-card" data-tab-go="watch" type="button"><strong>◉ Nöbet Sistemi</strong><small>Kuşak haritaları, nöbet yerleri ve aylık plan</small></button><button class="nav-card" data-tab-go="records" type="button"><strong>▤ Kayıtlar</strong><small>Denetim kayıtları</small></button></div>';
+ (late.length?'<div class="attention-item"><span class="tag red">GECİKMİŞ</span><strong>'+late.length+' sorun termini geçti</strong></div>':'<p class="subtitle">Gecikmiş sorun bulunmuyor.</p>')+
+ (open.length?'<div class="attention-item"><span class="tag amber">AÇIK</span><strong>'+open.length+' açık sorun (atanmamış dahil)</strong></div>':'<p class="subtitle">Açık sorun bulunmuyor.</p>')+
+ (recentMissed.length?'<div class="attention-item"><span class="tag red">SON 7 GÜN</span><strong>'+recentMissed.length+' kaçırılan kontrol</strong></div>':'<p class="subtitle">Son 7 günde kaçırılan kontrol yok.</p>')+
+ '</section><div class="nav-grid"><button class="nav-card" data-tab-go="issues" type="button"><strong>! Sorunları yönet</strong><small>Atama, kanıt ve doğrulama</small></button><button class="nav-card" data-tab-go="records" type="button"><strong>▤ Kayıtlar</strong><small>Denetim kayıtları</small></button></div>';
 }
 function adminIssuesView(){
- const open=state.issues.filter(x=>x.status!=="Doğrulandı");
+ if(state.selectedIssueId)return adminIssueDetailView(state.selectedIssueId);
+ const open=state.issues.filter(x=>x.status!=="Doğrulandı").sort((a,b)=>new Date(a.dueAt||0)-new Date(b.dueAt||0));
  return pageHeading("YÖNETİCİ","Sorunlar",open.length+" açık kayıt")+
- (open.length?open.map(i=>'<section class="card"><span class="tag '+(i.dueAt&&new Date(i.dueAt)<new Date()?"red":"amber")+'">'+esc(i.status)+'</span><h2>'+esc(i.title)+'</h2><p class="subtitle">'+esc(i.description||"")+'</p></section>').join(""):emptyState("Açık sorun yok","Form tetikleyicileriyle açılan uygunsuzluklar burada görünür."));
+ (open.length?open.map(i=>'<button class="card issue-card" data-open-issue="'+i.id+'" type="button"><div class="task-top"><span class="tag '+(i.dueAt&&new Date(i.dueAt)<new Date()?"red":"amber")+'">'+esc(i.status)+'</span><span class="tag">'+esc(i.priority||"Orta")+'</span></div><h2>'+esc(i.title)+'</h2><p class="subtitle">'+esc(i.description||"")+'</p><small>'+esc(i.assigneeId?state.users?.find(u=>u.id===i.assigneeId)?.displayName||"Atanan kişi":"Atanmamış")+' · Termin '+(i.dueAt?localDate(i.dueAt):"Tanımsız")+'</small></button>').join(""):emptyState("Açık sorun yok","Form tetikleyicileriyle açılan uygunsuzluklar burada görünür."));
+}
+function adminIssueDetailView(id){
+ const issue=state.issues.find(x=>x.id===id);if(!issue){state.selectedIssueId=null;return emptyState("Sorun bulunamadı","Kayıt artık mevcut değil.");}
+ const staff=(state.users||[]).filter(u=>u.role==="staff"&&u.active!==false);
+ const media=(issue.evidenceIds||[]).map(id=>state.media?.find(m=>m.id===id)).filter(Boolean);
+ const photos=media.map(m=>'<img class="evidence-photo" src="'+URL.createObjectURL(m.blob)+'" alt="Sorun çözüm kanıtı">').join("");
+ const due=issue.dueAt?localDate(issue.dueAt)+" · "+localTime(issue.dueAt):"Termin tanımlanmadı";
+ return '<button class="text-button" data-issues-back type="button">← Sorun listesi</button>'+pageHeading("YÖNETİCİ · SORUN DETAYI",esc(issue.title),esc(issue.formTitle||"Form kaydı")+' · '+esc(state.barracks.find(b=>b.id===issue.barracksId)?.name||"Bina tanımsız"))+
+ '<section class="card"><div class="task-top"><span class="tag '+(issue.status==="Doğrulandı"?"green":issue.dueAt&&new Date(issue.dueAt)<new Date()?"red":"amber")+'">'+esc(issue.status)+'</span><span class="tag">'+esc(issue.priority||"Orta")+'</span></div>'+
+ '<p>'+esc(issue.description||"Tetikleyen cevap: "+issue.triggerAnswer)+'</p><div class="detail-grid"><div><small>KAYNAK SORU</small><strong>'+esc(issue.title)+'</strong></div><div><small>TETİKLEYEN CEVAP</small><strong>'+esc(issue.triggerAnswer==="yes"?"Evet":issue.triggerAnswer==="no"?"Hayır":issue.triggerAnswer||"—")+'</strong></div><div><small>TERMİN</small><strong>'+due+'</strong></div><div><small>KAYNAK KAYIT</small><strong>'+esc(issue.recordId||"—")+'</strong></div></div>'+
+ '<label class="field"><span>Sorumlu personel</span><select id="issue-assignee"><option value="">Atanmamış</option>'+staff.map(u=>'<option value="'+u.id+'" '+(u.id===issue.assigneeId?"selected":"")+'>'+esc(u.displayName)+'</option>').join("")+'</select></label><button class="button secondary full" data-save-assignee="'+issue.id+'" type="button">Sorumluyu kaydet</button>'+
+ '<label class="field"><span>Çözüm kanıtı fotoğrafı</span><input id="issue-evidence" type="file" accept="image/*" capture="environment"></label>'+photos+
+ (issue.rejectionReason?'<div class="notice">Son ret gerekçesi: '+esc(issue.rejectionReason)+'</div>':"")+
+ '<div class="action-stack">'+
+ (issue.status==="Açık"?'<button class="button secondary full" data-issue-transition="İşleniyor" type="button">İşleme al</button>':"")+
+ (issue.status==="İşleniyor"?'<button class="button primary full" data-issue-resolve="'+issue.id+'" type="button">Kanıtla çözüldü olarak işaretle</button>':"")+
+ (issue.status==="Çözüldü"?'<button class="button primary full" data-issue-transition="Doğrulandı" type="button">Doğrula</button><button class="button danger full" data-issue-reject="'+issue.id+'" type="button">Reddet</button>':"")+
+ '</div></section>';
 }
 function adminRecordsView(){
+ if(state.selectedRecordId)return adminRecordDetailView(state.selectedRecordId);
  return pageHeading("YÖNETİCİ","Kayıtlar",state.records.length+" form kaydı")+
- (state.records.length?state.records.map(r=>'<section class="card"><h2>'+esc(r.formTitle||"Form kaydı")+'</h2><p class="subtitle">'+esc(r.createdByName||"")+' · '+localDate(r.createdAt)+'</p></section>').join(""):emptyState("Henüz kayıt yok","Tamamlanan formlar burada listelenecek."));
+ (state.records.length?state.records.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(r=>'<button class="card record-card" data-open-record="'+r.id+'" type="button"><h2>'+esc(r.formTitle||"Form kaydı")+'</h2><p class="subtitle">'+esc(r.createdByName||"")+' · '+localDate(r.createdAt)+' · Sürüm '+r.formVersion+'</p><div class="task-top"><span class="tag '+(r.passed?"green":"red")+'">'+(r.passed?"GEÇTİ":"KALDI")+'</span><span class="tag">Puan '+r.score+'</span></div></button>').join(""):emptyState("Henüz kayıt yok","Tamamlanan formlar burada listelenecek."));
+}
+function adminRecordDetailView(id){
+ const record=state.records.find(r=>r.id===id);if(!record){state.selectedRecordId=null;return emptyState("Kayıt bulunamadı","Kayıt artık mevcut değil.");}
+ const version=state.formVersions.find(v=>v.formId===record.formId&&v.version===record.formVersion);
+ const questions=version?.questions||[];
+ const answers=questions.map(q=>'<div class="answer-row"><small>'+q.number+'. '+esc(q.label)+'</small><strong>'+esc(record.answers?.[q.id]=== "yes"?"Evet":record.answers?.[q.id]==="no"?"Hayır":record.answers?.[q.id]||"Yanıt yok")+'</strong></div>').join("");
+ const photos=(record.photoIds||[]).map(id=>state.media?.find(m=>m.id===id)).filter(Boolean).map(m=>'<img class="evidence-photo" src="'+URL.createObjectURL(m.blob)+'" alt="Form fotoğrafı">').join("");
+ return '<button class="text-button" data-records-back type="button">← Kayıt listesi</button>'+pageHeading("YÖNETİCİ · KAYIT DETAYI",esc(record.formTitle),"Form sürümü "+record.formVersion)+
+ '<section class="card"><div class="task-top"><span class="tag '+(record.passed?"green":"red")+'">'+(record.passed?"GEÇTİ":"KALDI")+'</span><span class="tag">PUAN '+record.score+'</span></div><p class="subtitle">'+esc(record.createdByName)+' · '+localDate(record.createdAt)+' · '+localTime(record.createdAt)+'</p>'+answers+photos+
+ '<div class="action-stack"><button class="button secondary full" data-record-pdf="'+record.id+'" type="button">Raporu paylaş (PDF)</button><button class="button secondary full" data-record-issue="'+record.id+'" type="button">Bulgu aç</button><button class="button primary full" data-record-send="'+record.id+'" type="button">Merkeze gönder</button></div></section>';
 }
 function adminTeamView(){
- const active=state.patrols.filter(p=>p.status==="active").length;
- return pageHeading("YÖNETİCİ · HESABIM","Ekip","Demo personel faaliyetleri")+
- '<section class="card"><div class="stat-row"><div class="stat"><strong>1</strong><span>Kişi</span></div><div class="stat"><strong>'+active+'</strong><span>Devriyede</span></div><div class="stat"><strong>'+state.tasks.filter(t=>t.status==="completed").length+'</strong><span>Tamam</span></div></div><p class="subtitle">Aşama 3 kapsamında personel ilerleme, son saat ve kaçırıldı durumları bağlanacaktır.</p></section>';
+ const staff=(state.users||[]).filter(u=>u.role==="staff"&&u.active!==false);
+ const rows=staff.map(user=>{
+  const tasks=state.tasks.filter(t=>t.assignedTo===user.id),done=tasks.filter(t=>t.status==="completed").length,missed=tasks.filter(t=>taskStatus(t).kind==="red").length,pending=tasks.length-done-missed;
+  const patrol=state.patrols.filter(p=>p.userId===user.id).sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];
+  const last=state.events.filter(e=>e.actorId===user.id).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt))[0];
+  return '<div class="team-row"><div class="task-top"><strong>'+esc(user.displayName)+'</strong>'+(patrol?.status==="active"?'<span class="tag green">DEVRİYEDE</span>':missed?'<span class="tag red">KAÇIRILDI</span>':'')+'</div><div class="progress-track"><div class="progress-fill" style="width:'+(tasks.length?done/tasks.length*100:0)+'%"></div></div><div class="team-meta"><span>'+done+' tamam · '+pending+' bekliyor · '+missed+' kaçırıldı</span><span>'+ (last?localTime(last.occurredAt):"Kayıt yok")+'</span></div></div>';
+ }).join("");
+ const total=state.tasks.length,done=state.tasks.filter(t=>t.status==="completed").length,missed=state.tasks.filter(t=>taskStatus(t).kind==="red").length;
+ return pageHeading("YÖNETİCİ · HESABIM","Ekip","Personel görev ve devriye durumu")+
+ '<section class="card"><div class="stat-row"><div class="stat"><strong>'+staff.length+'</strong><span>Kişi</span></div><div class="stat"><strong>'+done+'</strong><span>Tamam</span></div><div class="stat"><strong>'+Math.max(0,total-done-missed)+'</strong><span>Bekliyor</span></div><div class="stat"><strong>'+missed+'</strong><span>Kaçırıldı</span></div></div></section><section class="card">'+(rows||emptyState("Personel bulunmuyor","Demo personel kayıtları yok."))+'</section>';
 }
 function adminAnalyticsView(){
  return pageHeading("YÖNETİCİ · HESABIM","Analitik","Demo veri kapsamı")+
