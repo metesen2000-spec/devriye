@@ -427,12 +427,12 @@ async function checkWatchSite(siteId,method){
 async function saveWatchIssue(){
  const site=state.watchSites.find(x=>x.id===state.watchIssueSiteId),description=$("watch-issue-description")?.value.trim()||"";
  if(!site||!description)return toast("Eksiklik açıklaması zorunludur.");
- let position=null;try{position=await getCurrentPosition()}catch(error){toast("Konum eklenemedi: "+error.message)}
+ let position=null,locationWarning="";try{position=await getCurrentPosition()}catch(error){locationWarning=error.message}
  const file=state.watchIssuePhoto||$("watch-issue-photo")?.files?.[0]||null;
  try{
   let photoIds=[];if(file){const blob=await stampPhoto(file,position),id=crypto.randomUUID();await db.put("media",{id,ownerId:state.staffId,createdAt:new Date().toISOString(),blob,type:"image/jpeg",name:file.name,metadata:position});photoIds=[id]}
   await db.put("issues",{id:crypto.randomUUID(),title:"Nöbet yeri eksikliği · "+site.name,description,status:"Açık",priority:"Orta",assigneeId:"",createdAt:new Date().toISOString(),dueAt:new Date(Date.now()+24*3600000).toISOString(),barracksId:site.barracksId,sourceType:"watch-site",sourceSiteId:site.id,sourceSiteName:site.name,createdBy:state.staffId,photoIds,evidenceIds:photoIds});
-  state.watchIssueSiteId=null;state.watchIssuePhoto=null;await refresh();render();toast("Nöbet yeri eksikliği sorun kaydına aktarıldı.");
+  state.watchIssueSiteId=null;state.watchIssuePhoto=null;await refresh();render();toast(locationWarning?"Konum eklenemedi; eksiklik konum olmadan kaydedildi.":"Nöbet yeri eksikliği sorun kaydına aktarıldı.");
  }catch(error){toast("Eksiklik kaydedilemedi: "+error.message)}
 }
 function getCurrentPosition(){
