@@ -869,7 +869,16 @@ function bindWatchAdmin(){
   const start=new Date(date+"T"+startTime),end=new Date(date+"T"+endTime);if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start)return toast("Bitiş saati başlangıç saatinden sonra olmalı.");
   const taskId=String(data.get("taskId")||"");const previous=state.tasks.find(t=>t.id===taskId);const barracksId=String(data.get("barracksId")),routeId=String(data.get("routeId"));
   const task={...(previous||{}),id:taskId||crypto.randomUUID(),title:"Devriye · "+(state.barracks.find(b=>b.id===barracksId)?.name||"Kışla"),kind:"patrol",routeId,barracksId,assignedTo:String(data.get("assignedTo")),startsAt:start.toISOString(),dueAt:end.toISOString(),note:String(data.get("note")||""),priority:"normal",status:previous?.status||"waiting",quick:false,monthly:true};
-  try{await db.put("tasks",task);state.editTaskId=null;state.monthlyMonth=date.slice(0,7);await refresh();render();toast(previous?"Aylık devriye görevi güncellendi.":"Aylık devriye görevi personele atandı.")}catch(error){toast("Görev kaydedilemedi: "+error.message)}
+  try{
+   const now=new Date().toISOString(),scheduleId=task.watchScheduleId||crypto.randomUUID();
+   const siteIds=state.watchSites.filter(site=>site.barracksId===barracksId&&site.active!==false).map(site=>site.id);
+   const schedule={id:scheduleId,userId:task.assignedTo,barracksId,siteIds,startsAt:task.startsAt,endsAt:task.dueAt,taskId:task.id,routeId,status:"active",createdAt:previous?.createdAt||now,updatedAt:now};
+   task.watchScheduleId=scheduleId;
+   const assignedUser=await db.get("users",task.assignedTo);
+   if(assignedUser)await db.put("users",{...assignedUser,barracksIds:[...new Set([...(assignedUser.barracksIds||[]),barracksId])]});
+   await db.put("tasks",task);await db.put("watchSchedules",schedule);
+   state.editTaskId=null;state.monthlyMonth=date.slice(0,7);await refresh();render();toast(previous?"Aylık devriye görevi güncellendi.":"Aylık devriye görevi personele atandı.")
+  }catch(error){toast("Görev kaydedilemedi: "+error.message)}
  });
  document.querySelectorAll("[data-edit-monthly-task]").forEach(button=>button.addEventListener("click",()=>{state.editTaskId=button.dataset.editMonthlyTask;render()}));
  document.querySelectorAll("[data-cancel-task-edit]").forEach(button=>button.addEventListener("click",()=>{state.editTaskId=null;render()}));
