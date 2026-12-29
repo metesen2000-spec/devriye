@@ -32,6 +32,8 @@ assert.match(app,/handlePointCode/);
 assert.match(app,/validateFormAnswers/);
 assert.match(app,/calculateWeightedScore/);
 assert.match(app,/readNfcToken/);
+assert.match(app,/transitionIssue/);
+assert.match(app,/taskWindowStatus/);
 assert.match(data,/watchSites:/);
 assert.match(data,/watchSchedules:/);
 assert.match(data,/building-04/);
@@ -40,7 +42,7 @@ assert.match(sw,/devriye-phase3-v5/);
 for(const asset of ["Arkaplan.PNG","harita.PNG","harita2.PNG","harita3.PNG","içkuşak.PNG","dışkuşak.PNG","icon.png.PNG"]){
  assert.ok(fs.existsSync(asset),`Eksik görsel dosyası: ${asset}`);
 }
-for(const file of ["src/app.js","src/db.js","src/repository.js","src/geo.js","src/field-rules.js","src/field-services.js","src/vendor/jsQR.js","src/vendor/mgrs.esm.js","src/vendor/qrcode.js","src/vendor/qrcode_UTF8.js","src/styles.css","sw.js","playwright.config.js","tests/e2e/roles.spec.js","tests/geo.test.mjs","tests/field-rules.test.mjs","tests/e2e/watch-system.spec.js","tests/e2e/admin-issue-records.spec.js"]){
+for(const file of ["src/app.js","src/db.js","src/repository.js","src/geo.js","src/field-rules.js","src/field-services.js","src/vendor/jsQR.js","src/vendor/mgrs.esm.js","src/vendor/qrcode.js","src/vendor/qrcode_UTF8.js","src/styles.css","sw.js","playwright.config.js","tests/e2e/roles.spec.js","tests/geo.test.mjs","tests/field-rules.test.mjs","tests/e2e/watch-system.spec.js","tests/e2e/admin-issue-records.spec.js","tests/e2e/nfc-mock.spec.js"]){
  assert.ok(fs.existsSync(file),`Eksik dosya: ${file}`);
 }
 console.log("Devriye Aşama 3 statik kontrolleri başarılı.");
