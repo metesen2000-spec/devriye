@@ -28,10 +28,9 @@ async function refresh(){
   state.user=users.find(u=>u.id===(state.role==="admin"?state.adminId:state.staffId))||null;
 }
 function render(){
-  console.log("APP_RENDER",JSON.stringify({role:state.role,tab:state.tab,selectedFormId:state.selectedFormId,activePatrol:Boolean(activePatrol(state.staffId))}));
   const view=$("view"),nav=$("bottom-nav"),switchButton=$("role-switch");
   switchButton.hidden=!state.role;
-  document.body.dataset.role=state.role||"guest";
+  document.body.dataset.currentRole=state.role||"guest";
   document.body.dataset.tab=state.tab||"";
   document.body.dataset.form=state.selectedFormId||"";
   if(!state.role){nav.hidden=true;view.innerHTML=welcomeView();bindWelcome();return}
@@ -48,16 +47,15 @@ function render(){
 }
 function renderNav(labels,keys,icons){
   $("bottom-nav").innerHTML=labels.map((label,i)=>'<button class="nav-item '+(state.tab===keys[i]?"active":"")+'" data-tab="'+keys[i]+'" type="button"><span aria-hidden="true">'+icons[i]+'</span>'+label+(keys[i]==="issues"&&state.role==="admin"&&state.issues.filter(x=>x.status!=="Doğrulandı").length?'<b class="nav-badge">'+state.issues.filter(x=>x.status!=="Doğrulandı").length+'</b>':'')+'</button>').join("");
-  document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{console.log("NAV_CLICK",button.dataset.tab);state.tab=button.dataset.tab;state.selectedFormId=null;render()}));
+  document.querySelectorAll("#bottom-nav [data-tab]").forEach(button=>button.addEventListener("click",()=>{state.tab=button.dataset.tab;state.selectedFormId=null;render()}));
 }
 function welcomeView(){
  return '<div class="eyebrow">SAHA DENETİMİ · DEVRİYE</div><h1 class="page-title">SAHADAKİ HER KONTROL<br><span class="accent">TEK UYGULAMADA</span></h1><p class="subtitle">Saha görevleri, devriye ve denetim kayıtları.</p><section class="card role-select"><span class="tag amber">DEMO SÜRÜMÜ</span><h2>Devam etmek için rol seçin</h2><div class="role-grid"><button class="role-card" data-role="staff" type="button"><span class="role-icon">◉</span><strong>Saha Personeli</strong><small>Bugün, formlar, devriye ve sorunlar</small></button><button class="role-card" data-role="admin" type="button"><span class="role-icon">▦</span><strong>Yönetici</strong><small>Gözetim, kayıtlar ve bina tanımları</small></button></div></section><p class="footer-note">Bu sürüm yerel demo verileriyle çalışır. Rol seçimi gerçek kimlik doğrulaması değildir.</p>';
 }
 function bindWelcome(){
- document.querySelectorAll("[data-role]").forEach(button=>button.addEventListener("click",async()=>{
-  console.log("ROLE_PICKED",button.dataset.role);
+ document.querySelectorAll("#view .role-card[data-role]").forEach(button=>button.addEventListener("click",async()=>{
   state.role=button.dataset.role;state.tab=state.role==="admin"?"home":"today";
-  try{await refresh();console.log("ROLE_REFRESH_OK",state.role);render()}catch(error){console.error("ROLE_REFRESH_FAILED",error);state.role=null;toast("Veriler açılamadı: "+error.message);render()}
+  try{await refresh();render()}catch(error){state.role=null;toast("Veriler açılamadı: "+error.message);render()}
  }));
 }
 function pageHeading(kicker,title,subtitle=""){
@@ -196,7 +194,7 @@ function adminBuildingsView(){
 function bindStaff(){
  document.querySelectorAll("[data-start-task]").forEach(button=>button.addEventListener("click",()=>startPatrol(button.dataset.startTask)));
  document.querySelectorAll("[data-open-patrol]").forEach(button=>button.addEventListener("click",()=>{state.tab="patrol";state.patrolView="active";render()}));
- document.querySelectorAll("[data-open-form]").forEach(button=>button.addEventListener("click",()=>{console.log("FORM_OPEN_CLICK",button.dataset.openForm,button.outerHTML);state.tab="forms";state.selectedFormId=button.dataset.openForm;render()}));
+ document.querySelectorAll("#view [data-open-form]").forEach(button=>button.addEventListener("click",()=>{state.tab="forms";state.selectedFormId=button.dataset.openForm;render()}));
  document.querySelectorAll("[data-back-forms]").forEach(button=>button.addEventListener("click",()=>{state.selectedFormId=null;render()}));
  document.querySelectorAll("[data-patrol-view]").forEach(button=>button.addEventListener("click",()=>{state.patrolView=button.dataset.patrolView;render()}));
 }
