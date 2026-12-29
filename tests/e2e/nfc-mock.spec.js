@@ -6,7 +6,7 @@ test("NFC NDEF kartı okutulup kaydedilir ve yeni kod karta yazılır",async({pa
    async scan(){
     const bytes=new TextEncoder().encode("\x02enNFC-TEST-01");
     const data=new DataView(bytes.buffer);
-    setTimeout(()=>this.dispatchEvent(new MessageEvent("reading",{data:{message:{records:[{recordType:"text",data}]}}})),20);
+    setTimeout(()=>{const event=new Event("reading");Object.defineProperty(event,"message",{value:{records:[{recordType:"text",data}]}});this.dispatchEvent(event)},20);
    }
    async write({records}){window.__nfcWritten=records;}
   }
