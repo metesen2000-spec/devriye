@@ -145,7 +145,7 @@ test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunu
   expect(pageErrors,"Yönetici rolüne geçerken JavaScript hatası olmamalı").toEqual([]);
   await page.locator("#bottom-nav").getByRole("button",{name:"Binalar"}).click();
   await page.getByRole("button",{name:/Kontrol noktası oluştur/i}).click();
-  const promptAnswers=["E2E Test Noktası","E2E-01"];
+  const promptAnswers=["E2E Test Noktası","E2E-01","35 SMD 2344-2946"];
   page.on("dialog",dialog=>dialog.accept(promptAnswers.shift()??""));
   const img=page.locator("#map-frame img");
   const box=await img.boundingBox();
