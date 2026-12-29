@@ -30,3 +30,10 @@ test("GPS accuracy above 10 m requires manual confirmation but outside grid is r
   assert.equal(outside.accepted,false);
   assert.equal(outside.requiresManual,false);
 });
+
+test("user supplied MGRS example is accepted at 10 m precision",()=>{
+  const parsed=parseMgrs10m("35 SMD 2344-2946");
+  assert.equal(parsed.canonical,"35SMD23442946");
+  assert.equal(parsed.easting.length,4);
+  assert.equal(parsed.northing.length,4);
+});
