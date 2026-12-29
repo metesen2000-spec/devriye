@@ -1,7 +1,7 @@
 import {DevriyeDB,seedDemo} from "./db.js";
 import {DevriyeRepository} from "./repository.js";
 import {assessGpsForGrid,positionToMgrs10m,parseMgrs10m} from "./geo.js";
-import {normalizeVerificationToken,validateFormAnswers,calculateWeightedScore,triggerQuestions,isNdefSupported} from "./field-rules.js";
+import {normalizeVerificationToken,validateFormAnswers,calculateWeightedScore,triggerQuestions,isNdefSupported,taskWindowStatus,transitionIssue,displayIssueStatus} from "./field-rules.js";
 import {readNfcToken,writeNfcToken} from "./field-services.js";
 
 const $=id=>document.getElementById(id);
@@ -220,7 +220,7 @@ function adminIssuesView(){
  if(state.selectedIssueId)return adminIssueDetailView(state.selectedIssueId);
  const open=state.issues.filter(x=>x.status!=="Doğrulandı").sort((a,b)=>new Date(a.dueAt||0)-new Date(b.dueAt||0));
  return pageHeading("YÖNETİCİ","Sorunlar",open.length+" açık kayıt")+
- (open.length?open.map(i=>'<button class="card issue-card" data-open-issue="'+i.id+'" type="button"><div class="task-top"><span class="tag '+(i.dueAt&&new Date(i.dueAt)<new Date()?"red":"amber")+'">'+esc(i.status)+'</span><span class="tag">'+esc(i.priority||"Orta")+'</span></div><h2>'+esc(i.title)+'</h2><p class="subtitle">'+esc(i.description||"")+'</p><small>'+esc(i.assigneeId?state.users?.find(u=>u.id===i.assigneeId)?.displayName||"Atanan kişi":"Atanmamış")+' · Termin '+(i.dueAt?localDate(i.dueAt):"Tanımsız")+'</small></button>').join(""):emptyState("Açık sorun yok","Form tetikleyicileriyle açılan uygunsuzluklar burada görünür."));
+ (open.length?open.map(i=>'<button class="card issue-card" data-open-issue="'+i.id+'" type="button"><div class="task-top"><span class="tag '+(i.dueAt&&new Date(i.dueAt)<new Date()?"red":"amber")+'">'+esc(displayIssueStatus(i))+'</span><span class="tag">'+esc(i.priority||"Orta")+'</span></div><h2>'+esc(i.title)+'</h2><p class="subtitle">'+esc(i.description||"")+'</p><small>'+esc(i.assigneeId?state.users?.find(u=>u.id===i.assigneeId)?.displayName||"Atanan kişi":"Atanmamış")+' · Termin '+(i.dueAt?localDate(i.dueAt):"Tanımsız")+'</small></button>').join(""):emptyState("Açık sorun yok","Form tetikleyicileriyle açılan uygunsuzluklar burada görünür."));
 }
 function adminIssueDetailView(id){
  const issue=state.issues.find(x=>x.id===id);if(!issue){state.selectedIssueId=null;return emptyState("Sorun bulunamadı","Kayıt artık mevcut değil.");}
@@ -229,7 +229,7 @@ function adminIssueDetailView(id){
  const photos=media.map(m=>'<img class="evidence-photo" src="'+URL.createObjectURL(m.blob)+'" alt="Sorun çözüm kanıtı">').join("");
  const due=issue.dueAt?localDate(issue.dueAt)+" · "+localTime(issue.dueAt):"Termin tanımlanmadı";
  return '<button class="text-button" data-issues-back type="button">← Sorun listesi</button>'+pageHeading("YÖNETİCİ · SORUN DETAYI",esc(issue.title),esc(issue.formTitle||"Form kaydı")+' · '+esc(state.barracks.find(b=>b.id===issue.barracksId)?.name||"Bina tanımsız"))+
- '<section class="card"><div class="task-top"><span class="tag '+(issue.status==="Doğrulandı"?"green":issue.dueAt&&new Date(issue.dueAt)<new Date()?"red":"amber")+'">'+esc(issue.status)+'</span><span class="tag">'+esc(issue.priority||"Orta")+'</span></div>'+
+ '<section class="card"><div class="task-top"><span class="tag '+(issue.status==="Doğrulandı"?"green":issue.dueAt&&new Date(issue.dueAt)<new Date()?"red":"amber")+'">'+esc(displayIssueStatus(issue))+'</span><span class="tag">'+esc(issue.priority||"Orta")+'</span></div>'+
  '<p>'+esc(issue.description||"Tetikleyen cevap: "+issue.triggerAnswer)+'</p><div class="detail-grid"><div><small>KAYNAK SORU</small><strong>'+esc(issue.title)+'</strong></div><div><small>TETİKLEYEN CEVAP</small><strong>'+esc(issue.triggerAnswer==="yes"?"Evet":issue.triggerAnswer==="no"?"Hayır":issue.triggerAnswer||"—")+'</strong></div><div><small>TERMİN</small><strong>'+due+'</strong></div><div><small>KAYNAK KAYIT</small><strong>'+esc(issue.recordId||"—")+'</strong></div></div>'+
  '<label class="field"><span>Sorumlu personel</span><select id="issue-assignee"><option value="">Atanmamış</option>'+staff.map(u=>'<option value="'+u.id+'" '+(u.id===issue.assigneeId?"selected":"")+'>'+esc(u.displayName)+'</option>').join("")+'</select></label><button class="button secondary full" data-save-assignee="'+issue.id+'" type="button">Sorumluyu kaydet</button>'+
  '<label class="field"><span>Çözüm kanıtı fotoğrafı</span><input id="issue-evidence" type="file" accept="image/*" capture="environment"></label>'+photos+
@@ -492,9 +492,9 @@ async function submitFieldForm(){
  const createdAt=new Date().toISOString(),recordId=crypto.randomUUID();
  const formTask=assignedTasks(state.staffId).find(t=>t.kind==="form"&&t.formId===form.id);
  if(formTask){
-  const now=Date.now(),startsAt=new Date(formTask.startsAt).getTime(),dueAt=new Date(formTask.dueAt).getTime();
-  if(now<startsAt)return toast("Form görevinin başlangıç saati henüz gelmedi.");
-  if(now>dueAt){
+  const windowStatus=taskWindowStatus(formTask);
+  if(windowStatus==="upcoming")return toast("Form görevinin başlangıç saati henüz gelmedi.");
+  if(windowStatus==="missed"){
    await db.put("tasks",{...formTask,status:"missed",missedAt:createdAt});await refresh();render();
    return toast("Form görevinin zaman penceresi sona erdi; görev kaçırıldı.");
   }
@@ -541,9 +541,9 @@ async function startPatrol(taskId){
  const task=state.tasks.find(t=>t.id===taskId&&t.assignedTo===state.staffId);
  if(!task||task.kind!=="patrol")return toast("Başlatılabilecek devriye görevi bulunamadı.");
  if(activePatrol(state.staffId))return toast("Zaten aktif bir devriyen bulunuyor.");
- const now=Date.now(),startsAt=new Date(task.startsAt).getTime(),dueAt=new Date(task.dueAt).getTime();
- if(now<startsAt)return toast("Görev başlangıç saati henüz gelmedi.");
- if(now>dueAt){await db.put("tasks",{...task,status:"missed",missedAt:new Date().toISOString()});await refresh();render();return toast("Görev zaman penceresi sona erdi. Görev kaçırıldı olarak işaretlendi.");}
+ const windowStatus=taskWindowStatus(task);
+ if(windowStatus==="upcoming")return toast("Görev başlangıç saati henüz gelmedi.");
+ if(windowStatus==="missed"){await db.put("tasks",{...task,status:"missed",missedAt:new Date().toISOString()});await refresh();render();return toast("Görev zaman penceresi sona erdi. Görev kaçırıldı olarak işaretlendi.");}
  const route=state.routes.find(r=>r.id===task.routeId);
  if(!route)return toast("Göreve bağlı rota bulunamadı.");
  const ids=route.pointIds||[];
@@ -630,10 +630,8 @@ function bindAdmin(){
  }));
  document.querySelectorAll("[data-issue-transition]").forEach(button=>button.addEventListener("click",async()=>{
   const issue=state.issues.find(i=>i.id===state.selectedIssueId);if(!issue)return;
-  const next=button.dataset.issueTransition,allowed={"Açık":["İşleniyor"],"Çözüldü":["Doğrulandı"]};
-  if(!allowed[issue.status]?.includes(next))return toast("Bu durum geçişine izin verilmiyor.");
-  issue.status=next;issue.updatedAt=new Date().toISOString();
-  try{await db.put("issues",issue);await refresh();render();toast("Sorun durumu güncellendi: "+next)}catch(error){toast("Durum kaydedilemedi: "+error.message)}
+  const next=button.dataset.issueTransition,action=next==="İşleniyor"?"start":"verify";
+  try{const updated=transitionIssue(issue,action);updated.updatedAt=new Date().toISOString();await db.put("issues",updated);await refresh();render();toast("Sorun durumu güncellendi: "+updated.status)}catch(error){toast(error.message||"Durum kaydedilemedi.")}
  }));
  document.querySelectorAll("[data-issue-resolve]").forEach(button=>button.addEventListener("click",async()=>{
   const issue=state.issues.find(i=>i.id===button.dataset.issueResolve),file=$("issue-evidence")?.files?.[0];if(!issue)return;
@@ -642,15 +640,15 @@ function bindAdmin(){
    let position=null;try{position=await getCurrentPosition()}catch{}
    const blob=await stampPhoto(file,position),id=crypto.randomUUID(),createdAt=new Date().toISOString();
    await db.put("media",{id,ownerId:state.adminId,createdAt,blob,type:"image/jpeg",name:file.name,metadata:position});
-   issue.evidenceIds=[...(issue.evidenceIds||[]),id];issue.status="Çözüldü";issue.resolvedAt=createdAt;issue.resolvedBy=state.adminId;
-   await db.put("issues",issue);await refresh();render();toast("Kanıt kaydedildi; sorun doğrulama bekliyor.");
+   const updated=transitionIssue(issue,"resolve",{now:createdAt});updated.evidenceIds=[...(issue.evidenceIds||[]),id];updated.resolvedBy=state.adminId;
+   await db.put("issues",updated);await refresh();render();toast("Kanıt kaydedildi; sorun doğrulama bekliyor.");
   }catch(error){toast("Çözüm kanıtı kaydedilemedi: "+error.message)}
  }));
  document.querySelectorAll("[data-issue-reject]").forEach(button=>button.addEventListener("click",async()=>{
   const issue=state.issues.find(i=>i.id===button.dataset.issueReject);if(!issue)return;
   const reason=window.prompt("Ret gerekçesini yazın:");if(reason===null)return;if(!reason.trim())return toast("Ret gerekçesi zorunludur.");
-  issue.status="İşleniyor";issue.rejectionReason=reason.trim();issue.rejectedAt=new Date().toISOString();issue.rejectedBy=state.adminId;
-  try{await db.put("issues",issue);await refresh();render();toast("Sorun gerekçeyle İşleniyor durumuna döndürüldü.")}catch(error){toast("Ret kaydedilemedi: "+error.message)}
+  const updated=transitionIssue(issue,"reject",{reason});updated.rejectedBy=state.adminId;
+  try{await db.put("issues",updated);await refresh();render();toast("Sorun gerekçeyle İşleniyor durumuna döndürüldü.")}catch(error){toast("Ret kaydedilemedi: "+error.message)}
  }));
  document.querySelectorAll("[data-open-record]").forEach(button=>button.addEventListener("click",()=>{state.selectedRecordId=button.dataset.openRecord;render()}));
  document.querySelectorAll("[data-records-back]").forEach(button=>button.addEventListener("click",()=>{state.selectedRecordId=null;render()}));
