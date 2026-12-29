@@ -779,12 +779,27 @@ function bindWatchAdmin(){
  
  const addInner=$("watch-add-inner"),addOuter=$("watch-add-outer");
  [addInner,addOuter].filter(Boolean).forEach(button=>button.addEventListener("click",()=>{state.watchAddZone=button.id==="watch-add-inner"?"inner":"outer";state.watchAddPoint=true;render();toast((state.watchAddZone==="inner"?"İç":"Dış")+" nöbet yeri için haritada konum seçin.")}));
- const frame=$("watch-map-frame");if(frame){
+ document.querySelectorAll("[data-watch-map-upload]").forEach(input=>input.addEventListener("change",async()=>{
+  const file=input.files?.[0];if(!file)return;
+  const zone=input.dataset.watchMapUpload;
+  if(file.type!=="image/png"&&!file.name.toLowerCase().endsWith(".png"))return toast("Yalnız PNG harita yükleyebilirsiniz.");
+  if(file.size<8)return toast("PNG harita dosyası geçersiz.");
+  if(file.size>10*1024*1024)return toast("Harita dosyası 10 MB sınırını aşıyor.");
+  const signature=new Uint8Array(await file.slice(0,8).arrayBuffer());
+  if(![137,80,78,71,13,10,26,10].every((byte,index)=>signature[index]===byte))return toast("Dosya içeriği geçerli PNG değil.");
+  const id=state.watchBarracksId+"-"+zone;
+  try{
+   await db.put("maps",{id,barracksId:state.watchBarracksId,zone,blob:file,filename:file.name,updatedAt:new Date().toISOString(),demo:false});
+   await refresh();render();toast((zone==="inner"?"İç":"Dış")+" kuşak PNG haritası yalnız bu cihazda kaydedildi.");
+  }catch(error){toast("Harita kaydedilemedi: "+error.message)}
+ }));
+ document.querySelectorAll("[data-watch-map-frame]").forEach(frame=>{
+  const zone=frame.dataset.watchMapFrame;
   frame.addEventListener("click",async event=>{
-   if(!state.watchAddPoint||event.target.closest("[data-watch-site]"))return;
-   const image=frame.querySelector("#watch-map-img"),rect=image.getBoundingClientRect();
+   if(!state.watchAddPoint||zone!==state.watchAddZone||event.target.closest("[data-watch-site]"))return;
+   const image=frame.querySelector(".watch-background-map"),rect=image.getBoundingClientRect();
    const x=Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100)),y=Math.max(0,Math.min(100,(event.clientY-rect.top)/rect.height*100));
-   const current=state.watchSites.filter(p=>p.barracksId===state.watchBarracksId),zone=state.watchAddZone||"inner";
+   const current=state.watchSites.filter(p=>p.barracksId===state.watchBarracksId),zoneSites=current.filter(p=>p.zone===zone);
    const name=window.prompt("Nöbet yeri adı:");if(name===null)return;
    const code=window.prompt("Nöbet yeri kodu:","NY-"+String(current.length+1).padStart(2,"0"));if(code===null)return;
    const mgrs=window.prompt("MGRS koordinatı (10 m hassasiyet):","");if(mgrs===null)return;
@@ -794,18 +809,32 @@ function bindWatchAdmin(){
    const gpsLatitude=latitudeText.trim()===""?null:Number(latitudeText),gpsLongitude=longitudeText.trim()===""?null:Number(longitudeText);
    if((gpsLatitude===null)!==(gpsLongitude===null)||gpsLatitude!==null&&(!Number.isFinite(gpsLatitude)||gpsLatitude< -90||gpsLatitude>90||!Number.isFinite(gpsLongitude)||gpsLongitude< -180||gpsLongitude>180))return toast("GPS enlem ve boylam geçerli, birlikte girilmelidir.");
    if(!name.trim()||!code.trim())return toast("Ad ve kod boş bırakılamaz.");
-   if(current.some(p=>p.code.toLowerCase()===code.trim().toLowerCase()))return toast("Bu nöbet yeri kodu zaten kullanılıyor.");
-   try{await db.put("watchSites",{id:crypto.randomUUID(),barracksId:state.watchBarracksId,zone,name:name.trim(),code:code.trim(),x,y,mgrs:parseMgrs10m(mgrs).canonical,gpsLatitude,gpsLongitude,active:true,order:current.length+1});state.watchAddPoint=false;await refresh();render();toast("Nöbet yeri cihazda kaydedildi.")}
-   catch(error){toast("Nöbet yeri kaydedilemedi: "+error.message)}
+   if(current.some(p=>p.code.toLocaleLowerCase("tr-TR")===code.trim().toLocaleLowerCase("tr-TR")))return toast("Bu nöbet yeri kodu zaten kullanılıyor.");
+   try{
+    await db.put("watchSites",{id:crypto.randomUUID(),barracksId:state.watchBarracksId,zone,name:name.trim(),code:code.trim(),x,y,mgrs:parseMgrs10m(mgrs).canonical,gpsLatitude,gpsLongitude,active:true,order:zoneSites.length+1});
+    state.watchAddPoint=false;await refresh();render();toast("Nöbet yeri cihazda kaydedildi.");
+   }catch(error){toast("Nöbet yeri kaydedilemedi: "+error.message)}
   });
   frame.querySelectorAll("[data-watch-site]").forEach(pin=>{
    let dragging=false;
    pin.addEventListener("pointerdown",event=>{event.preventDefault();dragging=true;pin.setPointerCapture(event.pointerId)});
-   pin.addEventListener("pointermove",event=>{if(!dragging)return;const image=frame.querySelector("#watch-map-img"),rect=image.getBoundingClientRect();pin.dataset.x=Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100));pin.dataset.y=Math.max(0,Math.min(100,(event.clientY-rect.top)/rect.height*100));pin.style.setProperty("--x",pin.dataset.x+"%");pin.style.setProperty("--y",pin.dataset.y+"%")});
-   const finish=async()=>{if(!dragging)return;dragging=false;const site=state.watchSites.find(p=>p.id===pin.dataset.watchSite);if(!site)return;site.x=Number(pin.dataset.x??site.x);site.y=Number(pin.dataset.y??site.y);try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri konumu kaydedildi.")}catch(error){toast("Konum kaydedilemedi: "+error.message)}};
+   pin.addEventListener("pointermove",event=>{
+    if(!dragging)return;
+    const image=frame.querySelector(".watch-background-map"),rect=image.getBoundingClientRect();
+    pin.dataset.x=Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100));
+    pin.dataset.y=Math.max(0,Math.min(100,(event.clientY-rect.top)/rect.height*100));
+    pin.style.setProperty("--x",pin.dataset.x+"%");pin.style.setProperty("--y",pin.dataset.y+"%");
+   });
+   const finish=async()=>{
+    if(!dragging)return;dragging=false;
+    const site=state.watchSites.find(p=>p.id===pin.dataset.watchSite);if(!site)return;
+    const old={x:site.x,y:site.y};site.x=Number(pin.dataset.x??site.x);site.y=Number(pin.dataset.y??site.y);
+    try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri konumu kaydedildi.")}
+    catch(error){site.x=old.x;site.y=old.y;toast("Konum kaydedilemedi: "+error.message)}
+   };
    pin.addEventListener("pointerup",finish);pin.addEventListener("pointercancel",finish);
   });
- }
+ });
  document.querySelectorAll("[data-edit-watch-name]").forEach(button=>button.addEventListener("click",async()=>{const site=state.watchSites.find(x=>x.id===button.dataset.editWatchName);if(!site)return;const value=window.prompt("Nöbet yeri adı:",site.name);if(value===null)return;if(!value.trim())return toast("Nöbet yeri adı boş bırakılamaz.");site.name=value.trim();try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri adı güncellendi.")}catch(error){toast("Ad güncellenemedi: "+error.message)}}));
  document.querySelectorAll("[data-edit-watch-mgrs]").forEach(button=>button.addEventListener("click",async()=>{const site=state.watchSites.find(x=>x.id===button.dataset.editWatchMgrs);if(!site)return;const value=window.prompt("10 m hassasiyetli MGRS:",site.mgrs||"");if(value===null)return;try{site.mgrs=parseMgrs10m(value).canonical;await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri MGRS koordinatı kaydedildi.")}catch(error){toast(error.message)}}));
 
