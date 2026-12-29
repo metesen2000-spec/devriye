@@ -74,10 +74,10 @@ function timeRemaining(dueAt){
  return hours?hours+" sa "+(minutes%60)+" dk kaldı":minutes+" dk kaldı";
 }
 function taskStatus(task){
- const now=Date.now(),start=new Date(task.startsAt).getTime(),due=new Date(task.dueAt).getTime();
+ const windowState=taskWindowStatus(task);
  if(task.status==="completed")return {label:"TAMAMLANDI",kind:"green"};
- if(task.status==="missed"||now>due)return {label:"KAÇIRILDI",kind:"red"};
- if(now<start)return {label:"BEKLİYOR",kind:"muted"};
+ if(task.status==="missed"||windowState==="missed")return {label:"KAÇIRILDI",kind:"red"};
+ if(windowState==="upcoming")return {label:"BEKLİYOR",kind:"muted"};
  if(task.status==="in_progress")return {label:"DEVAM EDİYOR",kind:"green"};
  return {label:"SIRADAKİ",kind:"amber"};
 }
