@@ -26,7 +26,7 @@ async function snap(page,name){
 test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve taşma üretmez",async({page})=>{
   const pageErrors=[];const consoleMessages=[];
   page.on("pageerror",error=>pageErrors.push(error.message));
-  page.on("console",message=>{if(message.type()==="error"||message.type()==="info")consoleMessages.push(message.text())});
+  page.on("console",message=>{if(message.type()==="error")consoleMessages.push(message.text())});
   await page.goto("/");
   await expect(page.getByRole("heading",{name:/SAHADAKİ HER KONTROL/i})).toBeVisible();
   await noHorizontalOverflow(page);
@@ -67,7 +67,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await page.locator("#view [data-back-forms]").click();
   await expect(page.locator("body")).toHaveAttribute("data-form","");
   await expect(page.locator("#view .page-title")).toHaveText("Form Doldur");
-  await page.getByRole("button",{name:"Sorunlar"}).click();
+  await page.locator('#bottom-nav [data-tab="issues"]').click();
   await expect(page.getByRole("heading",{name:"Sorunlar"})).toBeVisible();
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
@@ -88,7 +88,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await assertTouchTargets(page);
   await snap(page,"07-yonetici-ana-sayfa");
 
-  await page.getByRole("button",{name:"Sorunlar"}).click();
+  await page.locator('#bottom-nav [data-tab="issues"]').click();
   await expect(page.getByRole("heading",{name:"Sorunlar"})).toBeVisible();
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
@@ -130,12 +130,13 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await snap(page,"13-yonetici-analitik");
   await page.getByRole("button",{name:"Rol değiştir"}).click();
   expect(pageErrors, "Yönetici ekranlarında JavaScript çalışma zamanı hatası oluşmamalı").toEqual([]);
+  expect(consoleMessages, "Yönetici ekranlarında konsol hatası oluşmamalı").toEqual([]);
 });
 
 test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunur",async({page})=>{
   const pageErrors=[];const consoleMessages=[];
   page.on("pageerror",error=>pageErrors.push(error.message));
-  page.on("console",message=>consoleMessages.push(message.text()));
+  page.on("console",message=>{if(message.type()==="error")consoleMessages.push(message.text())});
   await page.goto("/");
   await page.locator('[data-role="admin"]').click();
   await expect(page.locator("body")).toHaveAttribute("data-current-role","admin");
@@ -157,6 +158,8 @@ test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunu
   await expect(page.getByRole("heading",{name:"Ana Sayfa"})).toBeVisible();
   await page.locator("#bottom-nav").getByRole("button",{name:"Binalar"}).click();
   await expect(page.getByText("E2E Test Noktası")).toBeVisible();
+  expect(pageErrors,"Nokta yenileme senaryosunda JavaScript hatası olmamalı").toEqual([]);
+  expect(consoleMessages,"Nokta yenileme senaryosunda konsol hatası olmamalı").toEqual([]);
 });
 
 test("Service worker çevrimdışı yeniden açılışı sağlar",async({page,context})=>{
