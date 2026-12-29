@@ -177,6 +177,14 @@ test("aylık devriye görevi oluşturulur, düzenlenir ve personele yansır",asy
  await page.getByRole("button",{name:"Rol değiştir"}).click();
  await chooseRole(page,"staff");
  await expect(page.getByText("Devriye · Kışla 1")).toBeVisible();
+ const schedules=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("watchSchedules","readonly"),q=tx.objectStore("watchSchedules").getAll();q.onsuccess=()=>resolve(q.result.filter(item=>item.userId==="demo-staff"&&item.taskId));q.onerror=()=>reject(q.error)};
+ }));
+ expect(schedules.length).toBeGreaterThan(0);
+ await page.locator('#bottom-nav [data-tab="patrol"]').click();
+ await page.locator("[data-open-watch-map]").click();
+ await expect(page.locator("#staff-watch-barracks option")).toHaveCount(1);
+ await expect(page.locator(".watch-site-row")).toHaveCount(1);
 });
 test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işaretlenir",async({page,context})=>{
  await context.grantPermissions(["geolocation"]);
