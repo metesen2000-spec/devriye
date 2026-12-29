@@ -42,6 +42,9 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  const row=page.locator(".point-item").filter({hasText:"Test Nöbet Yeri"});
  await expect(row).toBeVisible();
  await expect(row).toContainText("35SMD23442946");
+ page.once("dialog",dialog=>dialog.accept("Nöbet Noktası Yenilendi"));
+ await row.locator("[data-edit-watch-name]").click();
+ await expect(page.locator(".point-item").filter({hasText:"Nöbet Noktası Yenilendi"})).toBeVisible();
  page.once("dialog",dialog=>dialog.accept("35 SMD 2344-2946"));
  await row.locator("[data-edit-watch-mgrs]").click();
  await expect(page.locator(".point-item").filter({hasText:"Test Nöbet Yeri"})).toContainText("35SMD23442946");
