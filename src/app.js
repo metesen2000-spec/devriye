@@ -35,6 +35,7 @@ function applyTheme(theme){
  try{localStorage.setItem("devriye-theme",selected)}catch{}
 }
 function render(){
+  applyTheme(state.theme);
   const view=$("view"),nav=$("bottom-nav"),switchButton=$("role-switch");
   switchButton.hidden=!state.role;
   document.body.dataset.currentRole=state.role||"guest";
@@ -815,6 +816,7 @@ $("role-switch").addEventListener("click",()=>{state.role=null;state.tab="today"
 async function init(){
  try{
   await db.open();await seedDemo(db);
+  try{state.theme=localStorage.getItem("devriye-theme")||"dark"}catch{}
   const repo=new DevriyeRepository(db);
   state.userCount=(await repo.listUsers()).filter(user=>user.role==="staff"&&user.active!==false).length;
   await refresh();
