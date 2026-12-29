@@ -155,3 +155,23 @@ Aşama 1 onarım PR'ında rol/ekran iskeleti, IndexedDB demo verisi, haritalar v
 - Ekran görüntüsü + Playwright raporu artefaktı: [18178510953](https://github.com/metesen2000-spec/devriye/actions/runs/52599470497/artifacts/18178510953).
 - 44×44 px ölçüm yardımcısı testte görünür buton, input, select ve textarea alanlarını kontrol eder. Bu yalnız Chromium 390×844 doğrulamasıdır; gerçek iPhone cihaz ölçümü değildir.
 - Gerçek iPhone Safari/Web NFC, NFC etiket donanımı, canlı GPS/MGRS izinleri ve uçak modunda yeni form/olay kaydı test edilmemiştir; bu maddeler Tamam sayılmaz.
+
+
+## Aşama 2 geliştirme kaydı — test sonucu doğrulanmayı bekliyor
+
+| Gereksinim | Durum | Kanıt | Eksik |
+|---|---|---|---|
+| Personel kontrol noktasını NFC ile doğrulayabilsin. | Kısmi | `src/field-services.js` — `readNfcToken`, `writeNfcToken`; `src/app.js` — `readAndRegisterNfc`, `registerNfc` | Gerçek NFC etiketli cihazda fiziksel okuma/yazma testi yapılamadı. |
+| Her cihazda QR ve elle kod alternatifi olsun. | Kısmi | `src/field-services.js` — `makeQrSvg`, `makeQrDeepLink`, `scanQrCamera`; `src/app.js` — `verifyRawQr`, `verifyPoint` | iPhone Safari ve gerçek kamera cihaz testi yapılamadı; CI sonucu bekleniyor. |
+| Kontrol noktası MGRS hedefi tanımlansın ve 10 m kare doğrulansın. | Kısmi | `src/field-rules.js` — `normalizeMgrs`, `mgrsFromPosition`, `validateMgrsPosition`; `src/app.js` — `saveFormPointMGRS`, `verifyPoint` | Gerçek saha GPS alıcısı ile ölçüm doğrulaması yok; CI birim/E2E sonucu bekleniyor. |
+| GPS izni reddedilirse nokta doğrulanmasın. | Kısmi | `src/field-services.js` — `getPosition`; `src/app.js` — `verifyPoint`; `tests/e2e/field-workflows.spec.js` | CI sonucu bekleniyor; gerçek iOS izin akışı test edilemedi. |
+| Form soruları, zorunlu cevaplar ve fotoğraf kaydı çalışsın. | Kısmi | `src/app.js` — `formResponseView`, `submitForm`; `src/field-rules.js` — `validateFormAnswers` | Otomatik tarayıcı test sonucu bekleniyor; gerçek kamera/galeri cihaz testi yok. |
+| Fotoğrafa tarih, saat, koordinat ve GPS hata payı damgalansın. | Kısmi | `src/field-services.js` — `createStampedPhoto`; `src/app.js` — `submitForm`, `submitIncident` | Fiziksel iPhone fotoğrafı ve EXIF/çıktı incelemesi yapılmadı; CI sonucu bekleniyor. |
+| Tetikleyici cevap uygunsuzluk kaydı açsın. | Kısmi | `src/field-rules.js` — `triggerQuestions`; `src/app.js` — `submitForm`; `src/db.js` — `saveFormSubmission` | İş akışının CI uçtan uca sonucu bekleniyor; yönetici atama/doğrulama Aşama 3. |
+| Olay tutanağı GPS ve fotoğrafla saklansın. | Kısmi | `src/app.js` — `incidentFormView`, `submitIncident`; `src/db.js` — `saveIncident` | CI sonucu bekleniyor; fiziksel kamera/konum testi yapılamadı. |
+| Form, olay ve devriye verileri çevrimdışı IndexedDB'de saklansın. | Kısmi | `src/db.js` — `savePatrolCheck`, `saveFormSubmission`, `saveIncident`; `sw.js` | CI offline kabul testi sonucu bekleniyor; uçak modunda gerçek cihaz testi yapılamadı. |
+
+### Varsayımlar
+- MGRS kontrolü: ölçümün GPS hata payı en çok ±10 m olacak ve 10 m MGRS hücre kodu yönetici hedefiyle aynı olacak. Daha düşük doğrulukta ölçüm reddedilir.
+- NFC: Web NFC yalnız NDEF metin kayıtlarını okur/yazar; kart UID'si veya kriptografik challenge doğrulaması sağlamaz. iOS Safari'de NFC butonu gösterilmez; QR/elle kod kullanılır.
+- Gerçek tesis/personel/konum verisi eklenmez. E2E konumları sentetiktir.
