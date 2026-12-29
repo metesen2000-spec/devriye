@@ -180,14 +180,16 @@ test("Uçak modunda form ve olay tutanağı kaydı yenilemeden sonra korunur",as
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
    const db=req.result,tx=db.transaction(["records","issues","incidentReports","media"],"readonly");
    Promise.all(["records","issues","incidentReports","media"].map(name=>new Promise((res,rej)=>{const q=tx.objectStore(name).getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})))
-    .then(([records,issues,incidents,media])=>resolve({records:records.length,issues:issues.length,incidents:incidents.length,media:media.length}))
+    .then(([records,issues,incidents,media])=>resolve({
+     form:records.some(record=>record.answers?.q3==="Uçak modu kayıt testi"),
+     triggeredIssue:issues.some(issue=>issue.recordId&&issue.recordId!=="demo-record-01"),
+     incident:incidents.some(report=>report.description==="Uçak modu olay tutanağı"),
+     photo:media.some(item=>item.name==="offline.png")
+    }))
     .catch(reject);
   };
  }));
- expect(counts.records).toBeGreaterThan(0);
- expect(counts.issues).toBeGreaterThan(0);
- expect(counts.incidents).toBeGreaterThan(0);
- expect(counts.media).toBeGreaterThan(0);
+ expect(counts).toEqual({form:true,triggeredIssue:true,incident:true,photo:true});
 });
 
 
