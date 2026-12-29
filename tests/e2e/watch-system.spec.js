@@ -44,13 +44,14 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  await expect(row).toContainText("35SMD23442946");
  page.once("dialog",dialog=>dialog.accept("Nöbet Noktası Yenilendi"));
  await row.locator("[data-edit-watch-name]").click();
- await expect(page.locator(".point-item").filter({hasText:"Nöbet Noktası Yenilendi"})).toBeVisible();
+ const renamedRow=page.locator(".point-item").filter({hasText:"Nöbet Noktası Yenilendi"});
+ await expect(renamedRow).toBeVisible();
  page.once("dialog",dialog=>dialog.accept("35 SMD 2344-2946"));
- await row.locator("[data-edit-watch-mgrs]").click();
- await expect(page.locator(".point-item").filter({hasText:"Test Nöbet Yeri"})).toContainText("35SMD23442946");
+ await renamedRow.locator("[data-edit-watch-mgrs]").click();
+ await expect(page.locator(".point-item").filter({hasText:"Nöbet Noktası Yenilendi"})).toContainText("35SMD23442946");
  page.once("dialog",dialog=>dialog.accept());
- await row.locator("[data-delete-watch-site]").click();
- await expect(page.getByText("Test Nöbet Yeri")).toHaveCount(0);
+ await renamedRow.locator("[data-delete-watch-site]").click();
+ await expect(page.getByText("Nöbet Noktası Yenilendi")).toHaveCount(0);
 });
 test("aylık devriye görevi oluşturulur, düzenlenir ve personele yansır",async({page})=>{
  await adminWatch(page);
