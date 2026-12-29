@@ -178,6 +178,8 @@ test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işa
  await page.locator("[data-open-watch-map]").click();
  await expect(page.getByRole("heading",{name:"Nöbet Haritası"})).toBeVisible();
  await page.screenshot({path:"test-results/screenshots/11-staff-watch-map-390.png",fullPage:true});
+ expect(await page.locator('.staff-watch-map img[src*="içkuşak.PNG"]').count()).toBe(1);
+ expect(await page.locator('.staff-watch-map img[src*="dışkuşak.PNG"]').count()).toBe(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=390)).toBe(true);
  await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible({timeout:10000});
  await expect(page.locator(".staff-watch-marker.checked")).toHaveCount(1);
@@ -256,4 +258,29 @@ test("IndexedDB v3'ten v4'e geçiş mevcut kayıtları korur ve nöbet depoları
  expect(stores).toContain("watchSites");
  expect(stores).toContain("watchSchedules");
  expect(stores).toContain("watchLogs");
+});
+
+test("eski cihaz harita ayarları varsayılan PNG'ye düzeltilir, kullanıcının yerel harita verisi korunur",async({page})=>{
+ await chooseRole(page,"admin");
+ await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+   const db=req.result,tx=db.transaction(["barracks","maps"],"readwrite"),store=tx.objectStore("barracks"),get=store.get("k1");
+   get.onsuccess=()=>store.put({...get.result,innerMap:"./wrong-inner.PNG",outerMap:"./wrong-outer.PNG"});
+   tx.objectStore("maps").put({id:"k1-inner",barracksId:"k1",zone:"inner",blob:new Blob(["preserve"],{type:"image/png"}),name:"legacy-user-map.png",updatedAt:new Date().toISOString()});
+   tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error);
+  };
+ }));
+ await page.reload();
+ const result=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+   const db=req.result,tx=db.transaction(["barracks","maps"],"readonly");
+   const a=tx.objectStore("barracks").get("k1"),m=tx.objectStore("maps").get("k1-inner");
+   tx.oncomplete=()=>{resolve({barracks:a.result,legacyMap:m.result})};tx.onerror=()=>reject(tx.error);
+  };
+ }));
+ expect(result.barracks.map).toBe("./harita.PNG");
+ expect(result.barracks.innerMap).toBe("./harita.PNG");
+ expect(result.barracks.outerMap).toBe("./harita.PNG");
+ expect(result.legacyMap.name).toBe("legacy-user-map.png");
+ expect(result.legacyMap.blob.size).toBe(8);
 });
