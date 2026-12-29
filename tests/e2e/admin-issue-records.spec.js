@@ -35,7 +35,7 @@ test("Yönetici reddedilen sorunu gerekçeyle İşleniyor durumuna döndürür",
  await page.locator("#issue-evidence").setInputFiles({name:"evidence.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ZQAAAABJRU5ErkJggg==","base64")});
  await page.locator("[data-issue-resolve]").click();
  await page.locator('[data-issue-reject]').click();
- const d=await dialog;await d.accept("Kanıt yeterli değil");
+ page.once("dialog",dialog=>dialog.accept("Kanıt yeterli değil"));
  await expect(page.locator("#toast")).toContainText("İşleniyor durumuna döndürüldü");
  await expect(page.locator("#view")).toContainText("Kanıt yeterli değil");
 });
