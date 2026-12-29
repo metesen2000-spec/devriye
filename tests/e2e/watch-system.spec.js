@@ -54,6 +54,19 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  page.once("dialog",dialog=>dialog.accept("35 SMD 2344-2946"));
  await renamedRow.locator("[data-edit-watch-mgrs]").click();
  await expect(page.locator(".point-item").filter({hasText:"Nöbet Noktası Yenilendi"})).toContainText("35SMD23442946");
+ const pin=page.locator('#watch-map-frame [data-watch-site][title="Nöbet Noktası Yenilendi"]');
+ const pinBox=await pin.boundingBox();
+ if(!pinBox)throw new Error("Nöbet yeri işareti bulunamadı.");
+ await page.mouse.move(pinBox.x+pinBox.width/2,pinBox.y+pinBox.height/2);
+ await page.mouse.down();
+ await page.mouse.move(pinBox.x+pinBox.width/2+12,pinBox.y+pinBox.height/2+12);
+ await page.mouse.up();
+ await expect(page.locator("#toast")).toContainText("konumu kaydedildi");
+ const moved=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("watchSites","readonly"),r=tx.objectStore("watchSites").getAll();r.onsuccess=()=>resolve(r.result.find(x=>x.name==="Nöbet Noktası Yenilendi"));r.onerror=()=>reject(r.error)};
+ }));
+ expect(moved.x).toBeGreaterThan(0);
+ expect(moved.y).toBeGreaterThan(0);
  page.once("dialog",dialog=>dialog.accept());
  await renamedRow.locator("[data-delete-watch-site]").click();
  await expect(page.getByText("Nöbet Noktası Yenilendi")).toHaveCount(0);
