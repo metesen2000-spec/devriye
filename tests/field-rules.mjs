@@ -47,7 +47,7 @@ const questions=[
  {id:"yes",type:"yesno",required:true,weight:50,scoreable:true,trigger:"no"},
  {id:"clean",type:"yesno",required:true,weight:50,scoreable:true,trigger:"no"},
  {id:"note",type:"text",required:false,weight:0,scoreable:false},
- {id:"photo",type:"photo",required:true,weight:0,scoreable:false}
+ {id:"photo",number:4,type:"photo",required:true,weight:0,scoreable:false}
 ];
 const missing=rules.validateFormAnswers(questions,{yes:"yes",clean:"no",note:""});
 assert.deepEqual(missing,{ok:false,missing:[4]});
