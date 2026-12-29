@@ -58,7 +58,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await page.locator("#view [data-open-form]").first().click();
   await expect(page.locator("body")).toHaveAttribute("data-form","form-demo-hygiene");
   await expect(page.locator("#view .page-title")).toContainText("Mutfak Hijyen Denetimi");
-  await expect(page.locator(".question-preview")).toHaveCount(4);
+  await expect(page.locator(".question-field")).toHaveCount(4);
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
   await snap(page,"04-personel-form");
