@@ -1,7 +1,7 @@
 import {test,expect} from "@playwright/test";
 import * as mgrs from "../../src/vendor/mgrs.esm.js";
 
-const TEST_MGRS=mgrs.forward([0,0],4);
+const TEST_MGRS=mgrs.forward([0.1,0.1],4);
 async function setFirstPointMgrs(page){
  await page.evaluate(value=>new Promise((resolve,reject)=>{
   const request=indexedDB.open("devriye-field-demo",4);request.onerror=()=>reject(request.error);request.onsuccess=()=>{
@@ -21,7 +21,7 @@ async function staff(page){
 }
 test("GPS yalnız tanımlı 10 m MGRS karesinde kontrol noktasını kabul eder",async({page,context})=>{
  await context.grantPermissions(["geolocation"]);
- await context.setGeolocation({latitude:0,longitude:0,accuracy:4});
+ await context.setGeolocation({latitude:0.1,longitude:0.1,accuracy:4});
  await staff(page);
  await setFirstPointMgrs(page);
  await page.locator("#view [data-start-task]").click();
