@@ -8,7 +8,7 @@ Esas: Bu sohbette verilen 0–8 maddeleri ve kabul testi. Tamam yalnızca çalı
 
 | Gereksinim | Durum | Kanıt | Eksik |
 |---|---|---|---|
-| Depo mevcut dosya yapısı ve kaynak kod üzerinden incelensin. | Tamam | GitHub tree; src/app.js:30-55; src/db.js:2-131; src/repository.js:1-24; tests/smoke.mjs:1-31; CI 52599199927 | Yok |
+| Depo mevcut dosya yapısı ve kaynak kod üzerinden incelensin. | Tamam | GitHub tree; src/app.js:30-55; src/db.js:2-131; src/repository.js:1-24; tests/smoke.mjs:1-31; CI 52599470497 | Yok |
 | Mevcut işlevler silinmeden korunsun. | Kısmi | legacy.html:1-166; src/app.js:19 bağlantısı | Eski modül ayrı localStorage kullanıyor; yeni veri modeliyle entegre değil ve gerçek tarayıcı regresyon testi yok |
 | Dosya yapısı ve veri modeli açıklansın. | Kısmi | src/db.js:1-84; README.md:1-36 | İlişkiler, iş kuralları ve veri erişim sözleşmesi eksik |
 | Her aşama ayrı branch ve PR olarak teslim edilsin. | Kısmi | phase-1-foundation; PR #3 | Sonraki aşama PR'ları henüz yok |
@@ -121,9 +121,9 @@ Esas: Bu sohbette verilen 0–8 maddeleri ve kabul testi. Tamam yalnızca çalı
 ## Test kanıtı
 
 - Workflow: .github/workflows/validate.yml
-- Son başarılı Aşama 1 E2E CI: https://github.com/metesen2000-spec/devriye/actions/runs/52598666864 — JavaScript sözdizimi, statik test, 390 px staff/admin gezintisi, harita kaynakları, IndexedDB kalıcılığı ve offline PWA açılışı başarılı.
-- Görsel artefakt: https://github.com/metesen2000-spec/devriye/actions/runs/52598666864/artifacts/18178330479 — 390 px ekran görüntüleri ve Playwright HTML raporu.
-- Sonraki 44 px touch target kontrolü için ek E2E koşusu: https://github.com/metesen2000-spec/devriye/actions/runs/52599199927 — bu koşuda E2E adımı başarılı; yeni HEAD 38a746 için final CI ayrıca izleniyor.
+- Son başarılı Aşama 1 E2E CI: https://github.com/metesen2000-spec/devriye/actions/runs/52599470497 — JavaScript sözdizimi, statik test, 390 px staff/admin gezintisi, harita kaynakları, IndexedDB kalıcılığı ve offline PWA açılışı başarılı.
+- Görsel artefakt: https://github.com/metesen2000-spec/devriye/actions/runs/52599470497/artifacts/18178510953 — 390 px ekran görüntüleri ve Playwright HTML raporu.
+- Sonraki 44 px touch target kontrolü için ek E2E koşusu: https://github.com/metesen2000-spec/devriye/actions/runs/52599470497 — bu koşuda E2E adımı başarılı; yeni HEAD 38a746 için final CI ayrıca izleniyor.
 - Smoke test: tests/smoke.mjs:1-24. Test dosya yolları/manifest/depo işaretleyicilerini kontrol eder; gerçek tarayıcı, düğmeler, IndexedDB davranışı veya cihaz API'lerini test etmez.
 - PR #3: https://github.com/metesen2000-spec/devriye/pull/3
 - Fiziksel iPhone Safari, gerçek NFC donanımı, kamera/GPS izin reddi, gerçek MGRS hücre doğrulaması ve uçak modunda yeni kayıt yazma/senkronizasyonu bu ortamda test edilmedi.
@@ -147,3 +147,11 @@ Aşama 1 onarım PR'ında rol/ekran iskeleti, IndexedDB demo verisi, haritalar v
 - Yönetici kontrol noktası ekleme ve sayfa yenileme sonrası IndexedDB kalıcılığı doğrulandı.
 - Service Worker offline yeniden açılış testi geçti. Bu, offline form/olay kaydı senaryosunun geçtiği anlamına gelmez.
 - Görsel artefaktlar PR #5'in Actions artifact alanında saklanır.
+
+
+### Sonraki CI doğrulaması — 29.12.2026
+- Denetlenen commit: `47346b851b03363bc5f7ca57d2c46657dec52dde`.
+- GitHub Actions run `52599470497`: **success**. JavaScript sözdizimi, statik kontroller, 390×844 Chromium rol/ekran E2E, harita PNG yükleme, IndexedDB nokta kalıcılığı, offline uygulama kabuğu ve ekran görüntüsü artefaktı üretimi başarılı.
+- Ekran görüntüsü + Playwright raporu artefaktı: [18178510953](https://github.com/metesen2000-spec/devriye/actions/runs/52599470497/artifacts/18178510953).
+- 44×44 px ölçüm yardımcısı testte görünür buton, input, select ve textarea alanlarını kontrol eder. Bu yalnız Chromium 390×844 doğrulamasıdır; gerçek iPhone cihaz ölçümü değildir.
+- Gerçek iPhone Safari/Web NFC, NFC etiket donanımı, canlı GPS/MGRS izinleri ve uçak modunda yeni form/olay kaydı test edilmemiştir; bu maddeler Tamam sayılmaz.
