@@ -388,13 +388,13 @@ async function submitFieldForm(){
 async function saveIncidentReport(){
  const description=$("incident-description")?.value.trim()||"";
  if(!description)return toast("Olay açıklaması zorunludur.");
- let position=null;try{position=await getCurrentPosition()}catch(error){toast("Konum kaydedilemedi: "+error.message)}
+ let position=null,locationWarning="";try{position=await getCurrentPosition()}catch(error){locationWarning=error.message}
  const file=state.incidentPhoto||$("incident-photo")?.files?.[0]||null,photoIds=[];
  try{
   if(file){const blob=await stampPhoto(file,position),id=crypto.randomUUID();await db.put("media",{id,ownerId:state.staffId,createdAt:new Date().toISOString(),blob,type:"image/jpeg",name:file.name,metadata:position});photoIds.push(id)}
   const createdAt=new Date().toISOString();
   await db.put("incidentReports",{id:crypto.randomUUID(),createdBy:state.staffId,createdByName:state.user?.displayName||"Demo Personel",createdAt,description,status:"Kaydedildi",latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,photoIds,demo:true});
-  state.incidentPhoto=null;state.incidentMode="history";await refresh();render();toast("Olay tutanağı cihazda kaydedildi.");
+  state.incidentPhoto=null;state.incidentMode="history";await refresh();render();toast(locationWarning?"Konum kaydedilemedi; tutanak konum olmadan cihazda kaydedildi.":"Olay tutanağı cihazda kaydedildi.");
  }catch(error){toast("Tutanak kaydedilemedi: "+error.message)}
 }
 async function startPatrol(taskId){
