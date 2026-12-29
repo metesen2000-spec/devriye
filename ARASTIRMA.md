@@ -33,3 +33,10 @@ Kapsam: Devriye/nöbet turu, kontrol noktası doğrulama, saha denetimi, olay tu
 - QR ve NFC donanım erişimi gerçek iPhone/Android cihazında ayrıca doğrulanmalıdır.
 - GPS doğruluğu cihaz, izin, çevre ve uydu görüşüne bağlıdır; 10 m grid kontrolü bildirilen koordinat ve hata payına göre yapılır.
 - Bu aşama Supabase veya çok cihazlı senkronizasyon sağlamaz.
+
+## PNG varlıklarının rol ayrımı — 29.12.2026
+
+- harita.PNG, harita2.PNG, harita3.PNG yalnızca Kışla 1/2/3 arka plan haritalarıdır.
+- içkuşak.PNG ve dışkuşak.PNG arka plan haritası değildir; iç/dış nöbet noktası işaretidir.
+- Harita üzerinde birden fazla işaret yüzde koordinatlarıyla tutulur. İşaret PNG'leri en-boy oranı korunarak gösterilir.
+- İşaretler ve koordinatlar istemci tarafında IndexedDB'de kalır; dış harita servisi kullanılmaz.
