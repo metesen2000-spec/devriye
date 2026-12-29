@@ -122,14 +122,14 @@ export class DevriyeDB {
   }
 }
 export const demoBarracks=[
-  {id:"k1",name:"Kışla 1",map:"./harita.PNG",innerMap:"./içkuşak.PNG",outerMap:"./dışkuşak.PNG",active:true},
-  {id:"k2",name:"Kışla 2",map:"./harita2.PNG",innerMap:"./içkuşak.PNG",outerMap:"./dışkuşak.PNG",active:true},
-  {id:"k3",name:"Kışla 3",map:"./harita3.PNG",innerMap:"./içkuşak.PNG",outerMap:"./dışkuşak.PNG",active:true}
+  {id:"k1",name:"Kışla 1",map:"./harita.PNG",innerMap:"./harita.PNG",outerMap:"./harita.PNG",active:true},
+  {id:"k2",name:"Kışla 2",map:"./harita2.PNG",innerMap:"./harita2.PNG",outerMap:"./harita2.PNG",active:true},
+  {id:"k3",name:"Kışla 3",map:"./harita3.PNG",innerMap:"./harita3.PNG",outerMap:"./harita3.PNG",active:true}
 ];
 export const demoPoints=[
-  {id:"k1-i-01",barracksId:"k1",zone:"inner",name:"Ana giriş kontrolü",code:"IC-01",x:27,y:42,mgrs:positionToMgrs10m(0,0),nfcTagId:"",qrToken:"DEMO-IC-01",active:true,order:1},
-  {id:"k1-i-02",barracksId:"k1",zone:"inner",name:"İç kuşak kontrolü",code:"IC-02",x:68,y:28,mgrs:positionToMgrs10m(0,0),nfcTagId:"",qrToken:"DEMO-IC-02",active:true,order:2},
-  {id:"k1-o-01",barracksId:"k1",zone:"outer",name:"Dış çevre kontrolü",code:"DK-01",x:51,y:73,mgrs:positionToMgrs10m(0,0),nfcTagId:"",qrToken:"DEMO-DK-01",active:true,order:1}
+  {id:"k1-i-01",barracksId:"k1",zone:"inner",name:"Ana giriş kontrolü",code:"IC-01",x:27,y:42,mgrs:"",nfcTagId:"",qrToken:"DEMO-IC-01",active:true,order:1},
+  {id:"k1-i-02",barracksId:"k1",zone:"inner",name:"İç kuşak kontrolü",code:"IC-02",x:68,y:28,mgrs:"",nfcTagId:"",qrToken:"DEMO-IC-02",active:true,order:2},
+  {id:"k1-o-01",barracksId:"k1",zone:"outer",name:"Dış çevre kontrolü",code:"DK-01",x:51,y:73,mgrs:"",nfcTagId:"",qrToken:"DEMO-DK-01",active:true,order:1}
 ];
 export async function seedDemo(db){
   if(await db.get("settings","seed-v4"))return;
@@ -162,12 +162,12 @@ export async function seedDemo(db){
     {id:"building-04",barracksId:"k3",name:"Sosyal Tesis",code:"B-04",active:true}
   ]);
   await db.bulkPut("watchSites",[
-    {id:"watch-k1-i1",barracksId:"k1",zone:"inner",name:"Nöbet Yeri 01",code:"NY-01",x:22,y:24,mgrs:positionToMgrs10m(0,0),active:true,order:1},
-    {id:"watch-k1-o1",barracksId:"k1",zone:"outer",name:"Nöbet Yeri 02",code:"NY-02",x:72,y:68,mgrs:positionToMgrs10m(0,0),active:true,order:1},
-    {id:"watch-k2-i1",barracksId:"k2",zone:"inner",name:"Nöbet Yeri 03",code:"NY-03",x:30,y:35,mgrs:positionToMgrs10m(0,0),active:true,order:1},
-    {id:"watch-k2-o1",barracksId:"k2",zone:"outer",name:"Nöbet Yeri 04",code:"NY-04",x:65,y:70,mgrs:positionToMgrs10m(0,0),active:true,order:1},
-    {id:"watch-k3-i1",barracksId:"k3",zone:"inner",name:"Nöbet Yeri 05",code:"NY-05",x:25,y:45,mgrs:positionToMgrs10m(0,0),active:true,order:1},
-    {id:"watch-k3-o1",barracksId:"k3",zone:"outer",name:"Nöbet Yeri 06",code:"NY-06",x:75,y:55,mgrs:positionToMgrs10m(0,0),active:true,order:1}
+    {id:"watch-k1-i1",barracksId:"k1",zone:"inner",name:"Nöbet Yeri 01",code:"NY-01",x:22,y:24,mgrs:"",active:true,order:1},
+    {id:"watch-k1-o1",barracksId:"k1",zone:"outer",name:"Nöbet Yeri 02",code:"NY-02",x:72,y:68,mgrs:"",active:true,order:1},
+    {id:"watch-k2-i1",barracksId:"k2",zone:"inner",name:"Nöbet Yeri 03",code:"NY-03",x:30,y:35,mgrs:"",active:true,order:1},
+    {id:"watch-k2-o1",barracksId:"k2",zone:"outer",name:"Nöbet Yeri 04",code:"NY-04",x:65,y:70,mgrs:"",active:true,order:1},
+    {id:"watch-k3-i1",barracksId:"k3",zone:"inner",name:"Nöbet Yeri 05",code:"NY-05",x:25,y:45,mgrs:"",active:true,order:1},
+    {id:"watch-k3-o1",barracksId:"k3",zone:"outer",name:"Nöbet Yeri 06",code:"NY-06",x:75,y:55,mgrs:"",active:true,order:1}
   ]);
   await db.bulkPut("points",demoPoints);
   await db.put("routes",route);
