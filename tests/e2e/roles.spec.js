@@ -29,19 +29,22 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   page.on("console",message=>{if(message.type()==="error"||message.type()==="info")consoleMessages.push(message.text())});
   await page.goto("/");
   await expect(page.getByRole("heading",{name:/SAHADAKİ HER KONTROL/i})).toBeVisible();
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
   await snap(page,"00-rol-secimi");
 
   await page.locator('.role-card[data-role="staff"]').click();
   await expect(page.locator("#bottom-nav button")).toHaveCount(5);
   await expect(page.getByRole("heading",{name:"Görevlerin"})).toBeVisible();
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
   await snap(page,"01-personel-bugun");
 
   await page.locator("[data-start-task]").click();
   await expect(page.getByRole("heading",{name:"Devriye"})).toBeVisible();
   await expect(page.locator(".point-item")).toHaveCount(2);
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
   await snap(page,"02-personel-devriye");
 
   await page.locator(".tabs").getByRole("button",{name:"Geçmiş"}).click();
@@ -56,7 +59,8 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await expect(page.locator("body")).toHaveAttribute("data-form","form-demo-hygiene");
   await expect(page.locator("#view .page-title")).toContainText("Mutfak Hijyen Denetimi");
   await expect(page.locator(".question-preview")).toHaveCount(4);
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
   await snap(page,"04-personel-form");
   expect(await page.locator("body").getAttribute("data-current-role")).toBe("staff");
   await expect(page.locator("#view [data-back-forms]")).toBeVisible();
@@ -65,12 +69,14 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await expect(page.locator("#view .page-title")).toHaveText("Form Doldur");
   await page.getByRole("button",{name:"Sorunlar"}).click();
   await expect(page.getByRole("heading",{name:"Sorunlar"})).toBeVisible();
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
   await snap(page,"05-personel-sorunlar");
 
   await page.getByRole("button",{name:"Hesabım"}).click();
   await expect(page.getByRole("heading",{name:"Hesabım"})).toBeVisible();
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
   await snap(page,"06-personel-hesabim");
   expect(pageErrors, "Personel ekranlarında JavaScript çalışma zamanı hatası oluşmamalı").toEqual([]);
 
@@ -78,17 +84,20 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await page.locator('.role-card[data-role="admin"]').click();
   await expect(page.getByRole("heading",{name:"Ana Sayfa"})).toBeVisible();
   await expect(page.locator("#bottom-nav button")).toHaveCount(5);
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
   await snap(page,"07-yonetici-ana-sayfa");
 
   await page.getByRole("button",{name:"Sorunlar"}).click();
   await expect(page.getByRole("heading",{name:"Sorunlar"})).toBeVisible();
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
   await snap(page,"08-yonetici-sorunlar");
 
   await page.locator("#bottom-nav").getByRole("button",{name:"Kayıtlar"}).click();
   await expect(page.getByRole("heading",{name:"Kayıtlar"})).toBeVisible();
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
   await snap(page,"09-yonetici-kayitlar");
 
   await page.locator("#bottom-nav").getByRole("button",{name:"Binalar"}).click();
@@ -98,13 +107,15 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
     await page.locator("#barracks-select").selectOption(id);
     await expect(page.locator(".main-map img")).toHaveAttribute("src","./"+filename);
     await page.waitForFunction(()=>document.querySelector(".main-map img")?.naturalWidth>0);
-    await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+    await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
     await snap(page,"kislalar-"+id);
   }
   await page.locator(".tabs").getByRole("button",{name:"Dış Kuşak"}).click();
   await expect(page.locator("#map-frame img")).toHaveAttribute("src","./dışkuşak.PNG");
   await page.locator(".tabs").getByRole("button",{name:"İç Kuşak"}).click();
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
   await snap(page,"10-yonetici-binalar");
 
   await page.getByRole("button",{name:"Hesabım"}).click();
@@ -161,5 +172,6 @@ test("Service worker çevrimdışı yeniden açılışı sağlar",async({page,co
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole("heading",{name:/SAHADAKİ HER KONTROL/i})).toBeVisible();
-  await noHorizontalOverflow(page);\n  await assertTouchTargets(page);
+  await noHorizontalOverflow(page);
+  await assertTouchTargets(page);
 });
