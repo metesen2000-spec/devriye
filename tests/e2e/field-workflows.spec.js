@@ -31,7 +31,10 @@ async function configureDemoMGRS(page){
  for(const id of ["k1-i-01","k1-i-02"]){
   await page.locator('[data-point-mgrs="'+id+'"]').fill(grid.value);
   await page.locator('[data-save-mgrs="'+id+'"]').click();
+  await expect(page.locator("#toast")).toContainText("MGRS 10 m hedef karesi kaydedildi.");
   await expect(page.locator('[data-point-mgrs="'+id+'"]')).toHaveValue(grid.value);
+  const saved=(await readStore(page,"points")).find(point=>point.id===id);
+  expect(saved?.mgrs).toBe(grid.value);
  }
  return grid;
 }
@@ -100,7 +103,8 @@ test("Kabul: MGRS doğrulaması, çift okuma koruması, QR, form fotoğrafı, ot
  expect((await readStore(page,"events")).filter(x=>x.type==="patrol.point.checked")).toHaveLength(0);
 
  // Permission denial is an explicit failure, never a successful checkpoint.
- await context.grantPermissions([]);
+ await context.clearPermissions();
+ await context.setGeolocation({latitude:grid.latitude,longitude:grid.longitude,accuracy:4});
  await page.locator("#manual-point-code").fill("IC-01");
  await page.locator("[data-submit-manual]").click();
  await expect(page.locator("#toast")).toContainText("Konum izni reddedildi");
