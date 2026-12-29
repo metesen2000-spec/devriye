@@ -43,7 +43,7 @@ assert.match(data,/watchSites:/);
 assert.match(data,/watchSchedules:/);
 assert.match(data,/building-04/);
 assert.match(repository,/export class DevriyeRepository/);
-assert.match(sw,/devriye-phase3-v5/);
+assert.match(sw,/devriye-phase3-v6/);
 for(const asset of ["Arkaplan.PNG","harita.PNG","harita2.PNG","harita3.PNG","içkuşak.PNG","dışkuşak.PNG","icon.png.PNG"]){
  assert.ok(fs.existsSync(asset),`Eksik görsel dosyası: ${asset}`);
 }
