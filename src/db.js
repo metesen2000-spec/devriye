@@ -122,9 +122,9 @@ export class DevriyeDB {
   }
 }
 export const demoBarracks=[
-  {id:"k1",name:"Kışla 1",map:"./harita.PNG",innerMap:"./harita.PNG",outerMap:"./harita.PNG",active:true},
-  {id:"k2",name:"Kışla 2",map:"./harita2.PNG",innerMap:"./harita2.PNG",outerMap:"./harita2.PNG",active:true},
-  {id:"k3",name:"Kışla 3",map:"./harita3.PNG",innerMap:"./harita3.PNG",outerMap:"./harita3.PNG",active:true}
+  {id:"k1",name:"Kışla 1",map:"./harita.PNG",active:true},
+  {id:"k2",name:"Kışla 2",map:"./harita2.PNG",active:true},
+  {id:"k3",name:"Kışla 3",map:"./harita3.PNG",active:true}
 ];
 export const demoPoints=[
   {id:"k1-i-01",barracksId:"k1",zone:"inner",name:"Ana giriş kontrolü",code:"IC-01",x:27,y:42,mgrs:"",nfcTagId:"",qrToken:"DEMO-IC-01",active:true,order:1},
@@ -137,6 +137,13 @@ export async function seedDemo(db){
     for(const store of ["points","watchSites"]){
       for(const item of await db.all(store)){
         if(item.demo!==false&&item.mgrs===zeroMgrs&&/^(k1-[io]-0[12]|watch-k[123]-[io]1)$/.test(item.id)) await db.put(store,{...item,mgrs:""});
+      }
+    }
+    const defaultMaps={k1:"./harita.PNG",k2:"./harita2.PNG",k3:"./harita3.PNG"};
+    for(const barracks of await db.all("barracks")){
+      const map=defaultMaps[barracks.id];
+      if(map&&(barracks.map!==map||barracks.innerMap!==map||barracks.outerMap!==map)){
+        await db.put("barracks",{...barracks,map,innerMap:map,outerMap:map,mapAssetVersion:2});
       }
     }
     return;
