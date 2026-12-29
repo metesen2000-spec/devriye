@@ -132,7 +132,7 @@ function bindDraggablePins(){
   let moving=false;
   pin.onpointerdown=e=>{e.preventDefault();e.stopPropagation();moving=true;pin.setPointerCapture(e.pointerId)};
   pin.onpointermove=e=>{if(!moving)return;const r=stage.getBoundingClientRect(),p=pointsFor(barracks(),managerZone).find(q=>q.id===pin.dataset.adminPin);if(!p)return;const pos=pointerPercent(e,stage);p.x=pos.x;p.y=pos.y;pin.style.setProperty('--x',p.x+'%');pin.style.setProperty('--y',p.y+'%')};
-  const finishMove=()=>{if(!moving)return;moving=false;save();const p=pointsFor(barracks(),managerZone).find(q=>q.id===pin.dataset.adminPin),meta=stage.parentElement.querySelector('[data-point-row="'+pin.dataset.adminPin+'"] small');if(p&&meta)meta.textContent=p.code+' · %'+Number(p.x).toFixed(1)+', %'+Number(p.y).toFixed(1)};pin.onpointerup=finishMove;pin.onpointercancel=finishMove;
+  const finishMove=()=>{if(!moving)return;moving=false;save();const p=pointsFor(barracks(),managerZone).find(q=>q.id===pin.dataset.adminPin),meta=stage.parentElement.querySelector('[data-point-row="'+pin.dataset.adminPin+'"] small');if(p&&meta)meta.textContent=p.code+' · %'+Number(p.x).toFixed(1)+', %'+Number(p.y).toFixed(1)+' · GPS: '+(p.gps?Number(p.gps.latitude).toFixed(6)+', '+Number(p.gps.longitude).toFixed(6):'tanımlı değil')};pin.onpointerup=finishMove;pin.onpointercancel=finishMove;
   pin.onclick=e=>{e.stopPropagation()};
  });
 }
