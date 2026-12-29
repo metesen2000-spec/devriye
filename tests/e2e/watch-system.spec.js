@@ -131,7 +131,7 @@ test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işa
 });
 test("GPS hata payı yüksekse elle teyit ister; nöbet eksikliği sorun akışına düşer",async({page,context})=>{
  await context.grantPermissions(["geolocation"]);
- await context.setGeolocation({latitude:0,longitude:0,accuracy:22});
+ await context.setGeolocation({latitude:0.1,longitude:0.1,accuracy:22});
  await configureFirstWatchSite(page);
  page.once("dialog",dialog=>dialog.accept());
  await page.locator('#bottom-nav [data-tab="patrol"]').click();
