@@ -830,7 +830,7 @@ function bindWatchAdmin(){
     try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri konumu kaydedildi.")}
     catch(error){site.x=old.x;site.y=old.y;toast("Konum kaydedilemedi: "+error.message)}
    };
-   pin.addEventListener("pointerup",finish);pin.addEventListener("pointercancel",finish);
+   pin.addEventListener("pointerup",finish);pin.addEventListener("pointercancel",finish);pin.addEventListener("lostpointercapture",finish);
   });
  }
  document.querySelectorAll("[data-edit-watch-name]").forEach(button=>button.addEventListener("click",async()=>{const site=state.watchSites.find(x=>x.id===button.dataset.editWatchName);if(!site)return;const value=window.prompt("Nöbet yeri adı:",site.name);if(value===null)return;if(!value.trim())return toast("Nöbet yeri adı boş bırakılamaz.");site.name=value.trim();try{await db.put("watchSites",site);await refresh();render();toast("Nöbet yeri adı güncellendi.")}catch(error){toast("Ad güncellenemedi: "+error.message)}}));
