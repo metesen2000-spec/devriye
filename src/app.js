@@ -169,6 +169,7 @@ function accountView(role){
 function adminView(){
  if(state.tab==="account")return accountView("admin");
  if(state.tab==="buildings")return adminBuildingsView();
+ if(state.tab==="watch")return adminWatchView();
  if(state.tab==="issues")return adminIssuesView();
  if(state.tab==="records")return adminRecordsView();
  if(state.tab==="team")return adminTeamView();
@@ -184,7 +185,7 @@ function adminHomeView(){
  (late.length?'<div class="attention-item"><span class="tag red">GECİKMİŞ</span><strong>'+late.length+' sorun termini geçti</strong></div>': '<p class="subtitle">Gecikmiş sorun bulunmuyor.</p>')+
  (open.length?'<div class="attention-item"><span class="tag amber">AÇIK</span><strong>'+open.length+' açık sorun</strong></div>':'<p class="subtitle">Açık sorun bulunmuyor.</p>')+
  (missed.length?'<div class="attention-item"><span class="tag red">KAÇIRILDI</span><strong>'+missed.length+' görev süresi geçti</strong></div>':'<p class="subtitle">Kaçırılan görev görünmüyor.</p>')+
- '</section><div class="nav-grid"><button class="nav-card" data-tab-go="buildings" type="button"><strong>▦ Binalar</strong><small>Haritalar ve kontrol noktaları</small></button><button class="nav-card" data-tab-go="records" type="button"><strong>▤ Kayıtlar</strong><small>Denetim kayıtları</small></button></div>';
+ '</section><div class="nav-grid"><button class="nav-card" data-tab-go="buildings" type="button"><strong>▦ Binalar</strong><small>Haritalar ve kontrol noktaları</small></button><button class="nav-card" data-tab-go="watch" type="button"><strong>◉ Nöbet Sistemi</strong><small>Kuşak haritaları, nöbet yerleri ve aylık plan</small></button><button class="nav-card" data-tab-go="records" type="button"><strong>▤ Kayıtlar</strong><small>Denetim kayıtları</small></button></div>';
 }
 function adminIssuesView(){
  const open=state.issues.filter(x=>x.status!=="Doğrulandı");
