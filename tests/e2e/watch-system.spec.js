@@ -74,7 +74,7 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
   await page.locator("#watch-barracks-select").selectOption(barracks);
   for(const zone of ["inner","inner","outer","outer"]){
    const index=added.length+1,name="KONTROL-"+barracks+"-"+zone+"-"+index,code="T-"+barracks+"-"+zone+"-"+index;
-   const prompts=[name,code,TEST_MGRS,added.length===0?"39.123450":"",added.length===0?"32.123450":""];
+   const prompts=[name,code,TEST_MGRS,added.length===0?"0.100000":"",added.length===0?"0.100000":""];
    const handler=dialog=>dialog.accept(prompts.shift()??"");
    page.on("dialog",handler);
    await page.locator(zone==="inner"?"#watch-add-inner":"#watch-add-outer").click();
@@ -96,7 +96,7 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("watchSites","readonly"),r=tx.objectStore("watchSites").getAll();r.onsuccess=()=>resolve(r.result.filter(x=>x.name.startsWith("KONTROL-")).map(x=>({barracksId:x.barracksId,zone:x.zone,name:x.name,x:x.x,y:x.y})));r.onerror=()=>reject(r.error)};
  }));
  expect(persisted).toHaveLength(12);
- expect(persisted.find(x=>x.name==="KONTROL-k1-inner-1")).toMatchObject({gpsLatitude:39.12345,gpsLongitude:32.12345});
+ expect(persisted.find(x=>x.name==="KONTROL-k1-inner-1")).toMatchObject({gpsLatitude:0.1,gpsLongitude:0.1});
  for(const barracks of ["k1","k2","k3"]){
   await page.locator("#watch-barracks-select").selectOption(barracks);
   for(const zone of ["inner","outer"])expect(persisted.filter(x=>x.barracksId===barracks&&x.zone===zone)).toHaveLength(2);
