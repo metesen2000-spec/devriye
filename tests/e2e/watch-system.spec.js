@@ -26,8 +26,10 @@ async function configureFirstWatchSite(page){
 test("üç kışlanın iç/dış kuşak PNG haritaları yüklenir ve IndexedDB'de korunur",async({page})=>{
  await adminWatch(page);
  await expect(page.locator("#watch-barracks-select option")).toHaveCount(3);
- for(const id of ["k1","k2","k3"]){
+ for(const [id,map] of [["k1","./harita.PNG"],["k2","./harita2.PNG"],["k3","./harita3.PNG"]]){
   await page.locator("#watch-barracks-select").selectOption(id);
+  await expect(page.locator("#watch-map-base-inner")).toHaveAttribute("src",map);
+  await expect(page.locator("#watch-map-base-outer")).toHaveAttribute("src",map);
   await expect(page.locator("#watch-map-img-inner")).toHaveAttribute("src","./içkuşak.PNG");
   await expect(page.locator("#watch-map-img-outer")).toHaveAttribute("src","./dışkuşak.PNG");
  }
