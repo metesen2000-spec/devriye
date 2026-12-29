@@ -1,19 +1,12 @@
 {
-  "name": "Devriye Kontrol Sistemi",
+  "name": "Devriye Saha Yönetim Sistemi",
   "short_name": "Devriye",
-  "description": "Devriye Kontrol Sistemi",
+  "description": "Saha denetimi ve devriye yönetimi demo uygulaması",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0A0E12",
-  "theme_color": "#0A0E12",
-  "icons": [
-    {
-      "src": "./icon.png.PNG",
-      "sizes": "any",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
-  ]
+  "background_color": "#090e14",
+  "theme_color": "#090e14",
+  "icons": [{"src":"./icon.png.PNG","sizes":"any","type":"image/png","purpose":"any maskable"}]
 }

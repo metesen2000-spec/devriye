@@ -1,61 +1,30 @@
-import fs from 'node:fs';
-import vm from 'node:vm';
-import assert from 'node:assert/strict';
-
-const html = fs.readFileSync('index.html', 'utf8');
-const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
-const script = html.match(/<script>\s*([\s\S]*?)\s*<\/script>/)?.[1];
-
-assert.ok(script, 'Uygulama JavaScript bloğu bulunamadı.');
-new vm.Script(script, { filename: 'index.html:inline-script' });
-
-assert.equal(manifest.name, 'Devriye Kontrol Sistemi');
-assert.equal(manifest.display, 'standalone');
-assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'PWA ikonu tanımlı olmalı.');
-
-const assets = [
-  'Arkaplan.PNG',
-  'Devriyetuşu.PNG',
-  'harita.PNG',
-  'harita2.PNG',
-  'harita3.PNG',
-  'içkuşak.PNG',
-  'dışkuşak.PNG',
-  'icon.png.PNG'
-];
-for (const asset of assets) {
-  assert.ok(fs.existsSync(asset), `Eksik görsel dosyası: ${asset}`);
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const read=path=>fs.readFileSync(path,"utf8");
+const html=read("index.html");
+const manifest=JSON.parse(read("manifest.webmanifest"));
+const app=read("src/app.js");
+const data=read("src/db.js");
+const repository=read("src/repository.js");
+const sw=read("sw.js");
+assert.match(html,/<html lang="tr">/);
+assert.match(html,/src="\.\/src\/app\.js"/);
+assert.equal(manifest.short_name,"Devriye");
+assert.equal(manifest.display,"standalone");
+assert.match(app,/function pointList\(/,"Devriye listesi yardımcı fonksiyonu bulunmalı.");
+assert.match(app,/Form Doldur/);
+assert.match(app,/Ana Sayfa/);
+assert.match(app,/data-start-task/);
+assert.match(app,/formVersions=formVersions/);
+assert.match(data,/indexedDB\.open/);
+assert.match(data,/DB_VERSION = 2/);
+assert.match(data,/seed-v2/);
+assert.match(repository,/export class DevriyeRepository/);
+assert.match(sw,/devriye-phase1-v2/);
+for(const asset of ["Arkaplan.PNG","harita.PNG","harita2.PNG","harita3.PNG","içkuşak.PNG","dışkuşak.PNG","icon.png.PNG"]){
+ assert.ok(fs.existsSync(asset),`Eksik görsel dosyası: ${asset}`);
 }
-
-const requiredIds = [
-  'appMain',
-  'bottomNav',
-  'exitBtn',
-  'tourOverlay',
-  'tourBarracks',
-  'gpsToggle',
-  'tourNote',
-  'confirmStart',
-  'toast'
-];
-for (const id of requiredIds) {
-  assert.ok(html.includes(`id="${id}"`), `Eksik arayüz bileşeni: #${id}`);
+for(const file of ["src/app.js","src/db.js","src/repository.js","src/styles.css","sw.js","playwright.config.js","tests/e2e/roles.spec.js"]){
+ assert.ok(fs.existsSync(file),`Eksik dosya: ${file}`);
 }
-
-for (const feature of [
-  "function welcomeView()",
-  "function historicalView(t)",
-  "function bindHistorical()",
-  "function safePercent(v)",
-  "function codeExists(b,code,exceptId)",
-  "if(activeTour())return notify(",
-  "new Set(pointKeys).size!==pointKeys.length",
-  "window.addEventListener('storage'",
-  "if(!save()){db.tours.pop();return}",
-  "if(!save()){delete current.checks[code];render();return}"
-]) {
-  assert.ok(script.includes(feature), `Kritik işlev eksik: ${feature}`);
-}
-
-assert.ok(!/dışa\s*aktar|export\s+data/i.test(html), 'İstenmeyen dışa aktarma arayüzü bulundu.');
-console.log('Devriye Kontrol Sistemi smoke testleri başarılı.');
+console.log("Devriye Aşama 1 statik kontrolleri başarılı.");
