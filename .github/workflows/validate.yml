@@ -1,14 +1,11 @@
 name: Devriye uygulama doğrulaması
-
 on:
   push:
-    branches: [main]
+    branches: [main, phase-1-foundation]
   pull_request:
     branches: [main]
-
 permissions:
   contents: read
-
 jobs:
   smoke-test:
     runs-on: ubuntu-latest
@@ -19,5 +16,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: JavaScript sözdizimi
+        run: |
+          node --check src/app.js
+          node --check src/db.js
+          node --check sw.js
       - name: Statik ve varlık testleri
         run: node tests/smoke.mjs
