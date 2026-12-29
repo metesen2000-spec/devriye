@@ -177,10 +177,11 @@ test("aylık devriye görevi oluşturulur, düzenlenir ve personele yansır",asy
  await page.getByRole("button",{name:"Rol değiştir"}).click();
  await chooseRole(page,"staff");
  await expect(page.getByText("Devriye · Kışla 1")).toBeVisible();
- const schedules=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("watchSchedules","readonly"),q=tx.objectStore("watchSchedules").getAll();q.onsuccess=()=>resolve(q.result.filter(item=>item.userId==="demo-staff"&&item.taskId));q.onerror=()=>reject(q.error)};
+ const persisted=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction(["tasks","watchSchedules"],"readonly"),t=tx.objectStore("tasks").getAll(),w=tx.objectStore("watchSchedules").getAll();let tasks,schedules;t.onsuccess=()=>{tasks=t.result.filter(item=>item.monthly&&item.assignedTo==="demo-staff")};w.onsuccess=()=>{schedules=w.result};tx.oncomplete=()=>resolve({tasks,schedules});tx.onerror=()=>reject(tx.error)};
  }));
- expect(schedules.length).toBeGreaterThan(0);
+ expect(persisted.tasks).toHaveLength(1);
+ expect(persisted.schedules).toContainEqual(expect.objectContaining({taskId:persisted.tasks[0].id,userId:"demo-staff",barracksId:"k1",siteIds:["watch-k1-i1"]}));
  await page.locator('#bottom-nav [data-tab="patrol"]').click();
  await page.locator("[data-open-watch-map]").click();
  await expect(page.locator("#staff-watch-barracks option")).toHaveCount(1);
