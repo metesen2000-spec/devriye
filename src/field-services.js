@@ -113,13 +113,13 @@ export async function scanQrCamera(video,onDecoded){
 }
 export async function writeNfcToken(token){
  if(!isNdefSupported())throw new Error("Bu cihaz/tarayıcı Web NFC desteklemiyor. QR veya elle kod kullanın.");
- const reader=new NDEFReader();
+ const reader=new window.NDEFReader();
  await reader.write({records:[{recordType:"text",data:"DEVRIYE:"+token}]});
  return true;
 }
 export async function readNfcToken(timeoutMs=30000){
  if(!isNdefSupported())throw new Error("Bu cihaz/tarayıcı Web NFC desteklemiyor. QR veya elle kod kullanın.");
- const reader=new NDEFReader(),controller=new AbortController();
+ const reader=new window.NDEFReader(),controller=new AbortController();
  return new Promise(async(resolve,reject)=>{
   let settled=false;
   const finish=(error,value)=>{
