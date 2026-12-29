@@ -408,6 +408,41 @@ async function startNfcScanner(){
  try{toast("NFC kartını telefona yaklaştırın.");const token=await readNfcToken(30000);await handlePointCode(token,"NFC")}
  catch(error){toast("NFC okunamadı: "+error.message)}
 }
+async function handlePointCode(rawCode,method){
+ const token=normalizeVerificationToken(rawCode);
+ const point=state.points.find(item=>[item.code,item.qrToken,item.nfcTagId].filter(Boolean).some(value=>normalizeVerificationToken(value)===token));
+ if(!point)return toast("Okutulan kod tanımlı bir kontrol noktasıyla eşleşmiyor.");
+ const patrol=activePatrol(state.staffId);
+ if(!patrol)return toast("Önce atanmış devriyeyi başlatın.");
+ const next=patrol.pointIds.map(id=>state.points.find(item=>item.id===id)).find(item=>item&&!patrol.checks?.[item.id]);
+ if(!next)return toast("Bu devriyenin bütün noktaları tamamlandı.");
+ if(point.id!==next.id)return toast("Sıradaki kontrol noktası: "+next.name);
+ if(!point.mgrs)return toast("Bu nokta için yönetici MGRS hedef karesi tanımlamalı.");
+ if(operationPending)return;
+ operationPending=true;
+ try{
+  const position=await getCurrentPosition();
+  const assessment=assessGpsForGrid(point.mgrs,position,10);
+  if(!assessment.inside)throw new Error(assessment.reason||"Telefon konumu MGRS karesinin dışında.");
+  let gpsMethod="GPS";
+  if(assessment.requiresManual){
+   if(!window.confirm("GPS hata payı ±"+Math.round(position.accuracy)+" m. Konum bildirilen MGRS karesi içinde. Elle teyit ederek kaydedilsin mi?"))return;
+   gpsMethod="Elle GPS teyidi";
+  }
+  const checkedAt=new Date().toISOString(),methodLabel=method+" · "+gpsMethod;
+  const updatedPatrol={...patrol,checks:{...(patrol.checks||{}),[point.id]:{checkedAt,method:methodLabel,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,mgrs:assessment.actual}}};
+  const completed=updatedPatrol.pointIds.every(id=>updatedPatrol.checks[id]);
+  if(completed){updatedPatrol.status="completed";updatedPatrol.completedAt=checkedAt;}
+  await db.put("patrols",updatedPatrol);
+  await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"patrol.point.checked",patrolId:patrol.id,pointId:point.id,pointName:point.name,method:methodLabel,methodLabel,occurredAt:checkedAt,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,mgrs:assessment.actual});
+  if(completed){const task=state.tasks.find(t=>t.id===patrol.taskId);if(task)await db.put("tasks",{...task,status:"completed",completedAt:checkedAt});}
+  await refresh();
+  if(point.formId){state.tab="forms";state.selectedFormId=point.formId;state.pendingPhotos={};}
+  else{state.tab="patrol";state.patrolView="active";}
+  render();toast(completed?"Devriye tamamlandı.":"Kontrol noktası doğrulandı.");
+ }catch(error){toast(error.message||"Kontrol noktası doğrulanamadı.");}
+ finally{operationPending=false;}
+}
 async function stampPhoto(file,position){
  const url=URL.createObjectURL(file);
  try{
@@ -503,6 +538,9 @@ async function startPatrol(taskId){
  const task=state.tasks.find(t=>t.id===taskId&&t.assignedTo===state.staffId);
  if(!task||task.kind!=="patrol")return toast("Başlatılabilecek devriye görevi bulunamadı.");
  if(activePatrol(state.staffId))return toast("Zaten aktif bir devriyen bulunuyor.");
+ const now=Date.now(),startsAt=new Date(task.startsAt).getTime(),dueAt=new Date(task.dueAt).getTime();
+ if(now<startsAt)return toast("Görev başlangıç saati henüz gelmedi.");
+ if(now>dueAt){await db.put("tasks",{...task,status:"missed",missedAt:new Date().toISOString()});await refresh();render();return toast("Görev zaman penceresi sona erdi. Görev kaçırıldı olarak işaretlendi.");}
  const route=state.routes.find(r=>r.id===task.routeId);
  if(!route)return toast("Göreve bağlı rota bulunamadı.");
  const ids=route.pointIds||[];
