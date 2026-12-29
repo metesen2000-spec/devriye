@@ -23,13 +23,13 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await noHorizontalOverflow(page);
   await snap(page,"00-rol-secimi");
 
-  await page.getByRole("button",{name:/Saha Personeli/i}).click();
+  await page.locator('.role-card[data-role="staff"]').click();
   await expect(page.locator("#bottom-nav button")).toHaveCount(5);
   await expect(page.getByRole("heading",{name:"Görevlerin"})).toBeVisible();
   await noHorizontalOverflow(page);
   await snap(page,"01-personel-bugun");
 
-  await page.getByRole("button",{name:/Devriyeye başla/i}).click();
+  await page.locator("[data-start-task]").click();
   await expect(page.getByRole("heading",{name:"Devriye"})).toBeVisible();
   await expect(page.locator(".point-item")).toHaveCount(2);
   await noHorizontalOverflow(page);
@@ -41,7 +41,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
 
   await page.getByRole("button",{name:/Form Doldur/i}).click();
   await expect(page.getByRole("heading",{name:"Form Doldur"})).toBeVisible();
-  await page.getByRole("button",{name:"Formu aç"}).click();
+  await page.locator("[data-open-form]").first().click();
   await expect(page.getByRole("heading",{name:"Mutfak Hijyen Denetimi"})).toBeVisible();
   await expect(page.locator(".question-preview")).toHaveCount(4);
   await noHorizontalOverflow(page);
@@ -59,8 +59,8 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   await snap(page,"06-personel-hesabim");
   expect(pageErrors, "Personel ekranlarında JavaScript çalışma zamanı hatası oluşmamalı").toEqual([]);
 
-  await page.getByRole("button",{name:"Rol değiştir"}).click();
-  await page.getByRole("button",{name:/Yönetici/i}).click();
+  await page.locator("#role-switch").click();
+  await page.locator('.role-card[data-role="admin"]').click();
   await expect(page.getByRole("heading",{name:"Ana Sayfa"})).toBeVisible();
   await expect(page.locator("#bottom-nav button")).toHaveCount(5);
   await noHorizontalOverflow(page);
