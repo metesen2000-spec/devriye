@@ -1,4 +1,6 @@
 import {test,expect} from "@playwright/test";
+import fs from "node:fs";
+fs.mkdirSync("test-results/screenshots",{recursive:true});
 
 async function chooseRole(page,role){
  await page.goto("/");
@@ -18,6 +20,7 @@ test("dört bina ve üç kışla verisi yüklenir; iç/dış PNG haritası yaln�
  await page.locator('#bottom-nav [data-tab="home"]').click();
  await page.locator('[data-tab-go="watch"]').click();
  await expect(page.locator("#watch-barracks-select option")).toHaveCount(3);
+ await page.screenshot({path:"test-results/screenshots/10-admin-watch-map-390.png",fullPage:true});
  const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC","base64");
  await page.locator("#watch-map-upload").setInputFiles({name:"inner-demo.png",mimeType:"image/png",buffer:png});
  await expect(page.locator("#watch-map-img")).toHaveAttribute("src",/^blob:/);
@@ -92,6 +95,7 @@ test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işa
  await page.locator('#bottom-nav [data-tab="patrol"]').click();
  await page.locator("[data-open-watch-map]").click();
  await expect(page.getByRole("heading",{name:"Nöbet Haritası"})).toBeVisible();
+ await page.screenshot({path:"test-results/screenshots/11-staff-watch-map-390.png",fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=390)).toBe(true);
  await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible({timeout:10000});
  await expect(page.locator(".staff-watch-marker.checked")).toHaveCount(1);
