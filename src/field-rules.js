@@ -94,3 +94,26 @@ export function triggerQuestions(questions,answers){
 export function isNdefSupported(){
   return typeof window!=="undefined"&&"NDEFReader" in window&&window.isSecureContext===true;
 }
+
+export function taskWindowStatus(task,now=Date.now()){
+ const start=Date.parse(task?.startsAt),end=Date.parse(task?.dueAt??task?.endsAt);
+ if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return "invalid";
+ if(now<start)return "upcoming";
+ if(now>end)return "missed";
+ return "active";
+}
+export function transitionIssue(issue,action,{reason="",now=new Date().toISOString()}={}){
+ const status=issue?.status;
+ if(action==="start"&&status==="Açık")return {...issue,status:"İşleniyor",startedAt:now};
+ if(action==="resolve"&&status==="İşleniyor")return {...issue,status:"Çözüldü",solvedAt:now};
+ if(action==="verify"&&status==="Çözüldü")return {...issue,status:"Doğrulandı",verifiedAt:now};
+ if(action==="reject"&&status==="Çözüldü"){
+  if(!String(reason).trim())throw new Error("Ret gerekçesi zorunludur.");
+  return {...issue,status:"İşleniyor",rejectionReason:String(reason).trim(),rejectedAt:now};
+ }
+ throw new Error("Geçersiz sorun durum geçişi: "+status+" / "+action);
+}
+export function displayIssueStatus(issue,now=Date.now()){
+ if(issue?.status!=="Doğrulandı"&&issue?.dueAt&&Date.parse(issue.dueAt)<now)return "Gecikmiş";
+ return issue?.status||"Açık";
+}
