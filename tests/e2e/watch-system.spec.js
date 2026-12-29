@@ -92,6 +92,7 @@ test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işa
  await page.locator('#bottom-nav [data-tab="patrol"]').click();
  await page.locator("[data-open-watch-map]").click();
  await expect(page.getByRole("heading",{name:"Nöbet Haritası"})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=390)).toBe(true);
  await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible({timeout:10000});
  await expect(page.locator(".staff-watch-marker.checked")).toHaveCount(1);
  const count=await page.evaluate(()=>new Promise((resolve,reject)=>{
