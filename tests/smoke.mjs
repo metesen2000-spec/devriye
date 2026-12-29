@@ -20,7 +20,7 @@ assert.match(data,/indexedDB\.open/);
 assert.match(data,/DB_VERSION = 2/);
 assert.match(data,/seed-v2/);
 assert.match(repository,/export class DevriyeRepository/);
-assert.match(sw,/devriye-phase1-v1/);
+assert.match(sw,/devriye-phase1-v2/);
 for(const asset of ["Arkaplan.PNG","harita.PNG","harita2.PNG","harita3.PNG","içkuşak.PNG","dışkuşak.PNG","icon.png.PNG"]){
  assert.ok(fs.existsSync(asset),`Eksik görsel dosyası: ${asset}`);
 }
