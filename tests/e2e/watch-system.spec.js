@@ -37,7 +37,8 @@ test("dört bina ve üç kışla verisi yüklenir; iç/dış PNG haritası yaln�
 test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  await adminWatch(page);
  const answers=["Test Nöbet Yeri","NY-TEST-01","35 SMD 2344-2946"];
- page.on("dialog",dialog=>dialog.accept(answers.shift()??""));
+ const creationDialog=dialog=>dialog.accept(answers.shift()??"");
+ page.on("dialog",creationDialog);
  await page.locator("#watch-add-site").click();
  const image=page.locator("#watch-map-img"),box=await image.boundingBox();
  if(!box)throw new Error("Nöbet haritası boyutlandırılamadı.");
@@ -45,6 +46,7 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  const row=page.locator(".point-item").filter({hasText:"Test Nöbet Yeri"});
  await expect(row).toBeVisible();
  await expect(row).toContainText("35SMD23442946");
+ page.off("dialog",creationDialog);
  page.once("dialog",dialog=>dialog.accept("Nöbet Noktası Yenilendi"));
  await row.locator("[data-edit-watch-name]").click();
  const renamedRow=page.locator(".point-item").filter({hasText:"Nöbet Noktası Yenilendi"});
