@@ -35,6 +35,7 @@ test("GPS kare dışında ise kontrol reddedilir",async({page,context})=>{
  await context.grantPermissions(["geolocation"]);
  await context.setGeolocation({latitude:1,longitude:1,accuracy:4});
  await staff(page);
+ await setFirstPointMgrs(page);
  await page.locator("#view [data-start-task]").click();
  page.once("dialog",dialog=>dialog.accept("DEMO-IC-01"));
  await page.locator("[data-manual-code]").click();
@@ -107,8 +108,7 @@ test("termini geçen devriye görevi Kaçırıldı olarak kaydedilir",async({pag
  const now=Date.now();
  await setTaskWindow(page,"task-demo-tour",new Date(now-7200000).toISOString(),new Date(now-3600000).toISOString());
  await staff(page);
- await page.locator("#view [data-start-task]").click();
- await expect(page.locator("#toast")).toContainText("Görev zaman penceresi sona erdi");
+ await expect(page.getByText("Kaçırıldı").first()).toBeVisible();
  const status=await page.evaluate(()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("tasks","readonly"),get=tx.objectStore("tasks").get("task-demo-tour");get.onsuccess=()=>resolve(get.result.status);get.onerror=()=>reject(get.error)};
  }));
