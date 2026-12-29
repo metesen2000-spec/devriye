@@ -9,8 +9,8 @@ function parseLocalDateTime(date,time){
  if(value.getFullYear()!==year||value.getMonth()!==month-1||value.getDate()!==day||value.getHours()!==hour||value.getMinutes()!==minute)throw new Error("Tarih veya saat geçersiz.");
  return value;
 }
-function addMonthsClamped(date,months=1){
- const year=date.getFullYear(),month=date.getMonth()+months,day=date.getDate();
+function addMonthsClamped(date,months=1,anchorDay=date.getDate()){
+ const year=date.getFullYear(),month=date.getMonth()+months,day=anchorDay;
  const first=new Date(year,month,1);
  const lastDay=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
  return new Date(first.getFullYear(),first.getMonth(),Math.min(day,lastDay),date.getHours(),date.getMinutes(),0,0);
@@ -30,7 +30,7 @@ export function buildTaskOccurrences({date,startTime,endTime,repeat="none",repea
  const until=parseLocalDateTime(repeatUntil,"23:59");
  if(until<firstStart)throw new Error("Tekrar bitiş tarihi başlangıç tarihinden önce olamaz.");
  const occurrences=[];
- let cursor=new Date(firstStart);
+ let cursor=new Date(firstStart),anchorDay=firstStart.getDate();
  while(cursor<=until){
   const occurrenceStart=new Date(cursor);
   const occurrenceEnd=parseLocalDateTime(dateOnly(occurrenceStart),endTime);
@@ -39,7 +39,7 @@ export function buildTaskOccurrences({date,startTime,endTime,repeat="none",repea
   if(occurrences.length>90)throw new Error("Tekrarlı görev en fazla 90 kez oluşturulabilir.");
   if(repeat==="daily")cursor.setDate(cursor.getDate()+1);
   else if(repeat==="weekly")cursor.setDate(cursor.getDate()+7);
-  else cursor=addMonthsClamped(cursor,1);
+  else cursor=addMonthsClamped(cursor,1,anchorDay);
  }
  if(!occurrences.length)throw new Error("Tekrar aralığında görev oluşmadı.");
  return occurrences;
