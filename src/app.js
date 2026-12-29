@@ -433,9 +433,10 @@ async function handlePointCode(rawCode,method){
   const updatedPatrol={...patrol,checks:{...(patrol.checks||{}),[point.id]:{checkedAt,method:methodLabel,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,mgrs:assessment.actual}}};
   const completed=updatedPatrol.pointIds.every(id=>updatedPatrol.checks[id]);
   if(completed){updatedPatrol.status="completed";updatedPatrol.completedAt=checkedAt;}
-  await db.put("patrols",updatedPatrol);
-  await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"patrol.point.checked",patrolId:patrol.id,pointId:point.id,pointName:point.name,method:methodLabel,methodLabel,occurredAt:checkedAt,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,mgrs:assessment.actual});
-  if(completed){const task=state.tasks.find(t=>t.id===patrol.taskId);if(task)await db.put("tasks",{...task,status:"completed",completedAt:checkedAt});}
+  const event={id:crypto.randomUUID(),actorId:state.staffId,type:"patrol.point.checked",patrolId:patrol.id,pointId:point.id,pointName:point.name,method:methodLabel,methodLabel,occurredAt:checkedAt,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,mgrs:assessment.actual};
+  const task=completed?state.tasks.find(t=>t.id===patrol.taskId):null;
+  const updatedTask=task?{...task,status:"completed",completedAt:checkedAt}:null;
+  await db.savePatrolCheck(updatedPatrol,event,updatedTask);
   await refresh();
   if(point.formId){state.tab="forms";state.selectedFormId=point.formId;state.pendingPhotos={};}
   else{state.tab="patrol";state.patrolView="active";}
@@ -514,9 +515,9 @@ async function submitFieldForm(){
   passingScore:version.passingScore??form.passingScore,photoIds:Object.values(state.pendingPhotos),demo:true
  };
  try{
-  await db.put("records",record);if(issues.length)await db.bulkPut("issues",issues);
-  if(formTask)await db.put("tasks",{...formTask,status:"completed",completedAt:createdAt});
-  await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"form.record.created",recordId,occurredAt:createdAt,issueCount:issues.length});
+  const event={id:crypto.randomUUID(),actorId:state.staffId,type:"form.record.created",recordId,occurredAt:createdAt,issueCount:issues.length};
+  const completedTask=formTask?{...formTask,status:"completed",completedAt:createdAt}:null;
+  await db.saveFormSubmission(record,issues,event,completedTask);
   state.pendingPhotos={};state.selectedFormId=null;await refresh();render();
   toast(issues.length?issues.length+" uygunsuzluk kaydı açıldı. Form puanı: "+(score===null?"—":score):"Form kaydedildi. Puan: "+(score===null?"—":score));
  }catch(error){toast("Form kaydedilemedi: "+error.message)}
@@ -529,7 +530,9 @@ async function saveIncidentReport(){
  try{
   if(file){const blob=await stampPhoto(file,position),id=crypto.randomUUID();await db.put("media",{id,ownerId:state.staffId,createdAt:new Date().toISOString(),blob,type:"image/jpeg",name:file.name,metadata:position});photoIds.push(id)}
   const createdAt=new Date().toISOString();
-  await db.put("incidentReports",{id:crypto.randomUUID(),createdBy:state.staffId,createdByName:state.user?.displayName||"Demo Personel",createdAt,description,status:"Kaydedildi",latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,photoIds,demo:true});
+  const report={id:crypto.randomUUID(),createdBy:state.staffId,createdByName:state.user?.displayName||"Demo Personel",createdAt,description,status:"Kaydedildi",latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,photoIds,demo:true};
+  const event={id:crypto.randomUUID(),actorId:state.staffId,type:"incident.created",incidentId:report.id,occurredAt:createdAt};
+  await db.saveIncidentReport(report,event);
   state.incidentPhoto=null;state.incidentMode="history";await refresh();render();toast(locationWarning?"Konum kaydedilemedi; tutanak konum olmadan cihazda kaydedildi.":"Olay tutanağı cihazda kaydedildi.");
  }catch(error){toast("Tutanak kaydedilemedi: "+error.message)}
 }
