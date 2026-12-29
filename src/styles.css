@@ -188,3 +188,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .button.danger{background:var(--red,#a83232);color:#fff}
 @media(max-width:390px){.detail-grid{grid-template-columns:1fr}.team-meta{flex-wrap:wrap}}
 @media print{#bottom-nav,#role-switch,.text-button,.action-stack{display:none!important}.card{break-inside:avoid}}
+
+[data-theme="light"]{
+ color-scheme:light;--bg:#f0ede5;--surface:#fffdf8;--surface2:#f1ede5;--line:#d8d0c2;
+ --text:#252622;--muted:#6f706d;--amber:#a9792e;--amber2:#8a6429;--green:#28784e;--red:#b44040;--blue:#3879af;
+}
+:root[data-theme="light"] body{background:var(--bg);color:var(--text)}
+:root[data-theme="light"] .app-shell{background:linear-gradient(180deg,rgba(240,237,229,.94),rgba(240,237,229,.98)),url("../Arkaplan.PNG") center/cover fixed}
+:root[data-theme="light"] .topbar,:root[data-theme="light"] .bottom-nav{background:#f8f5eef2;border-color:#d8d0c2}
+:root[data-theme="light"] .brand,:root[data-theme="light"] .page-title,:root[data-theme="light"] .card h2{color:var(--text)}
+:root[data-theme="light"] .card,:root[data-theme="light"] .role-card,:root[data-theme="light"] .nav-card,:root[data-theme="light"] .point-item{background:#fffdf8;color:var(--text);border-color:var(--line)}
+:root[data-theme="light"] .field input,:root[data-theme="light"] .field select,:root[data-theme="light"] textarea,:root[data-theme="light"] input[type="file"]{background:#fff;color:#222;border-color:#cfc6b7}
+:root[data-theme="light"] .tabs{background:#e8e2d7;border-color:#d3c9b9}
+:root[data-theme="light"] .tab.active{background:#ddd2bf;color:#5e4218}
+:root[data-theme="light"] .point-copy small,:root[data-theme="light"] .subtitle{color:#60635f}
