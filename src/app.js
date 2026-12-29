@@ -22,7 +22,7 @@ async function refresh(){
   const repo=new DevriyeRepository(db);
   const [users,barracks,buildings,points,routes,tasks,forms,formVersions,records,issues,patrols,events,incidentReports,maps,watchSites,watchSchedules,watchLogs]=await Promise.all([
     db.all("users"),repo.listBarracks(),db.all("buildings"),db.all("points"),db.all("routes"),db.all("tasks"),
-    repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols(),db.all("events"),db.all("incidentReports"),db.all("maps"),db.all("watchSites"),db.all("watchSchedules"),db.all("watchLogs")
+    repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols(),db.all("events"),db.all("incidentReports"),db.all("media"),db.all("maps"),db.all("watchSites"),db.all("watchSchedules"),db.all("watchLogs")
   ]);
   state.users=users;state.barracks=barracks;state.buildings=buildings;state.points=points;state.routes=routes;state.tasks=tasks;
   state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;state.maps=maps;state.watchSites=watchSites;state.watchSchedules=watchSchedules;state.watchLogs=watchLogs;
@@ -676,6 +676,51 @@ function bindAdmin(){
  }));
  document.querySelectorAll("[data-register-nfc]").forEach(button=>button.addEventListener("click",()=>registerNfcTag(button.dataset.registerNfc)));
  document.querySelectorAll("[data-write-nfc]").forEach(button=>button.addEventListener("click",()=>writeNfcTag(button.dataset.writeNfc)));
+ document.querySelectorAll("[data-open-issue]").forEach(button=>button.addEventListener("click",()=>{state.selectedIssueId=button.dataset.openIssue;render()}));
+ document.querySelectorAll("[data-issues-back]").forEach(button=>button.addEventListener("click",()=>{state.selectedIssueId=null;render()}));
+ document.querySelectorAll("[data-save-assignee]").forEach(button=>button.addEventListener("click",async()=>{
+  const issue=state.issues.find(i=>i.id===button.dataset.saveAssignee),assigneeId=$("issue-assignee")?.value||"";if(!issue)return;
+  issue.assigneeId=assigneeId;
+  try{await db.put("issues",issue);await refresh();render();toast("Sorun sorumlusu kaydedildi.")}catch(error){toast("Atama kaydedilemedi: "+error.message)}
+ }));
+ document.querySelectorAll("[data-issue-transition]").forEach(button=>button.addEventListener("click",async()=>{
+  const issue=state.issues.find(i=>i.id===state.selectedIssueId);if(!issue)return;
+  const next=button.dataset.issueTransition,allowed={"Açık":["İşleniyor"],"Çözüldü":["Doğrulandı"]};
+  if(!allowed[issue.status]?.includes(next))return toast("Bu durum geçişine izin verilmiyor.");
+  issue.status=next;issue.updatedAt=new Date().toISOString();
+  try{await db.put("issues",issue);await refresh();render();toast("Sorun durumu güncellendi: "+next)}catch(error){toast("Durum kaydedilemedi: "+error.message)}
+ }));
+ document.querySelectorAll("[data-issue-resolve]").forEach(button=>button.addEventListener("click",async()=>{
+  const issue=state.issues.find(i=>i.id===button.dataset.issueResolve),file=$("issue-evidence")?.files?.[0];if(!issue)return;
+  if(!file)return toast("Çözüm kanıtı fotoğrafı zorunludur.");
+  try{
+   let position=null;try{position=await getCurrentPosition()}catch{}
+   const blob=await stampPhoto(file,position),id=crypto.randomUUID(),createdAt=new Date().toISOString();
+   await db.put("media",{id,ownerId:state.adminId,createdAt,blob,type:"image/jpeg",name:file.name,metadata:position});
+   issue.evidenceIds=[...(issue.evidenceIds||[]),id];issue.status="Çözüldü";issue.resolvedAt=createdAt;issue.resolvedBy=state.adminId;
+   await db.put("issues",issue);await refresh();render();toast("Kanıt kaydedildi; sorun doğrulama bekliyor.");
+  }catch(error){toast("Çözüm kanıtı kaydedilemedi: "+error.message)}
+ }));
+ document.querySelectorAll("[data-issue-reject]").forEach(button=>button.addEventListener("click",async()=>{
+  const issue=state.issues.find(i=>i.id===button.dataset.issueReject);if(!issue)return;
+  const reason=window.prompt("Ret gerekçesini yazın:");if(reason===null)return;if(!reason.trim())return toast("Ret gerekçesi zorunludur.");
+  issue.status="İşleniyor";issue.rejectionReason=reason.trim();issue.rejectedAt=new Date().toISOString();issue.rejectedBy=state.adminId;
+  try{await db.put("issues",issue);await refresh();render();toast("Sorun gerekçeyle İşleniyor durumuna döndürüldü.")}catch(error){toast("Ret kaydedilemedi: "+error.message)}
+ }));
+ document.querySelectorAll("[data-open-record]").forEach(button=>button.addEventListener("click",()=>{state.selectedRecordId=button.dataset.openRecord;render()}));
+ document.querySelectorAll("[data-records-back]").forEach(button=>button.addEventListener("click",()=>{state.selectedRecordId=null;render()}));
+ document.querySelectorAll("[data-record-pdf]").forEach(button=>button.addEventListener("click",()=>{window.print();toast("Yazdır penceresinden PDF olarak kaydedebilirsiniz.")}));
+ document.querySelectorAll("[data-record-send]").forEach(button=>button.addEventListener("click",async()=>{
+  const record=state.records.find(r=>r.id===button.dataset.recordSend);if(!record)return;
+  const summary=[record.formTitle,record.createdByName,localDate(record.createdAt),"Puan: "+record.score,"Form sürümü: "+record.formVersion].join("\n");
+  try{if(navigator.share){await navigator.share({title:"Denetim kaydı",text:summary});toast("Paylaşım ekranı açıldı; alıcıyı siz seçin.")}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(summary);toast("Kayıt özeti panoya kopyalandı; harici gönderim yapılmadı.")}else toast("Bu tarayıcı paylaşım veya pano desteği sunmuyor.")}catch(error){if(error.name!=="AbortError")toast("Paylaşım başlatılamadı: "+error.message)}
+ }));
+ document.querySelectorAll("[data-record-issue]").forEach(button=>button.addEventListener("click",async()=>{
+  const record=state.records.find(r=>r.id===button.dataset.recordIssue);if(!record)return;
+  const title=window.prompt("Bulgu başlığı:");if(title===null)return;if(!title.trim())return toast("Bulgu başlığı zorunludur.");
+  const issue={id:crypto.randomUUID(),title:title.trim(),description:"Kayıt üzerinden yönetici tarafından açıldı.",status:"Açık",priority:"Orta",assigneeId:"",createdAt:new Date().toISOString(),dueAt:new Date(Date.now()+86400000).toISOString(),formId:record.formId,formTitle:record.formTitle,formVersion:record.formVersion,recordId:record.id,barracksId:"",demo:true};
+  try{await db.put("issues",issue);await refresh();state.selectedRecordId=null;state.selectedIssueId=issue.id;state.tab="issues";render();toast("Bulgu kaydı oluşturuldu.")}catch(error){toast("Bulgu açılamadı: "+error.message)}
+ }));
  document.querySelectorAll("[data-delete-point]").forEach(button=>button.addEventListener("click",async()=>{
   if(operationPending)return;
   const point=state.points.find(p=>p.id===button.dataset.deletePoint);if(!point)return;
