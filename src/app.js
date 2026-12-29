@@ -326,6 +326,7 @@ function bindStaff(){
  document.querySelectorAll("[data-open-patrol]").forEach(button=>button.addEventListener("click",()=>{state.tab="patrol";state.patrolView="active";state.incidentMode=null;render()}));
  document.querySelectorAll("#view [data-open-form]").forEach(button=>button.addEventListener("click",()=>{state.tab="forms";state.selectedFormId=button.dataset.openForm;render()}));
  document.querySelectorAll("[data-back-forms]").forEach(button=>button.addEventListener("click",()=>{state.selectedFormId=null;state.pendingPhotos={};render()}));
+  document.querySelectorAll("[data-theme-toggle]").forEach(button=>button.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";render()}));
  document.querySelectorAll("[data-patrol-view]").forEach(button=>button.addEventListener("click",()=>{state.patrolView=button.dataset.patrolView;state.incidentMode=null;render()}));
  document.querySelectorAll("[data-open-watch-map]").forEach(button=>button.addEventListener("click",()=>{state.watchView=true;state.incidentMode=null;state.watchBarracksId=state.watchSchedules.find(x=>x.userId===state.staffId)?.barracksId||"k1";render()}));
  document.querySelectorAll("[data-close-watch-map]").forEach(button=>button.addEventListener("click",()=>{state.watchView=false;state.watchIssueSiteId=null;stopWatchGps();render()}));
