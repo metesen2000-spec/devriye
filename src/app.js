@@ -104,7 +104,7 @@ function pointList(points,patrol){
 }
 function staffPatrolView(){
  const active=activePatrol(state.staffId),history=state.patrols.filter(p=>p.userId===state.staffId&&p.status!=="active");
- const patrol=active|| (state.patrolView==="history"?history[0]:null);
+ const patrol=state.patrolView==="active"?active:history[0]||null;
  const points=patrol?patrol.pointIds.map(id=>state.points.find(p=>p.id===id)).filter(Boolean):[];
  const done=patrol?Object.keys(patrol.checks||{}).length:0;
  return pageHeading("SAHA PERSONELİ","Devriye","Atanan rota ve geçmiş kayıtları.")+
