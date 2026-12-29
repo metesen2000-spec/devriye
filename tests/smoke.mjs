@@ -67,4 +67,18 @@ assert.ok(script.includes('function pointerPercent(e,stage)'), 'Yakınlaştırma
 assert.ok(script.includes('id="zoomIn"') && script.includes('id="zoomOut"'), 'Harita yakınlaştırma kontrolleri eksik.');
 assert.ok(script.includes('gps:null') && script.includes('GPS enlemi (opsiyonel)'), 'GPS koordinatı yüzde konumdan ayrı saklanmalı.');
 assert.ok(!/dışa\s*aktar|export\s+data/i.test(html), 'İstenmeyen dışa aktarma arayüzü bulundu.');
+const mapFunction = script.match(/function barracksMapSrc\(b\)\{[^}]+\}/)?.[0] || '';
+assert.match(mapFunction, /k1[\s\S]*harita\.PNG/);
+assert.match(mapFunction, /k2[\s\S]*harita2\.PNG/);
+assert.match(mapFunction, /harita3\.PNG/);
+assert.match(script, /function markerSrc\(z\)\{return z==='inner'\?'\.\/içkuşak\.PNG':'\.\/dışkuşak\.PNG'\}/);
+assert.match(script, /function normalizeBarracks\(saved\)/);
+assert.match(script, /x:safePercent\(p\.x\),y:safePercent\(p\.y\)/);
+assert.match(script, /gps:p\.gps[\s\S]*latitude[\s\S]*longitude/);
+assert.match(script, /function mapMarkup\(t,z\)[\s\S]*barracksMapSrc\(b\)[\s\S]*markerSrc\(z\)/);
+assert.match(script, /function bindDraggablePins\(\)[\s\S]*pointerPercent\(e,stage\)/);
+assert.match(script, /data-mzone="inner"[\s\S]*İç nöbet yerleri[\s\S]*data-mzone="outer"[\s\S]*Dış nöbet yerleri/);
+assert.match(html, /\.map-pin img\{[^}]*height:auto;[^}]*object-fit:contain/);
+assert.doesNotMatch(script, /function markerSrc\(z\)[\s\S]{0,120}background/);
+
 console.log('Devriye Kontrol Sistemi smoke testleri başarılı.');
