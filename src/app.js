@@ -440,30 +440,50 @@ async function submitFieldForm(){
  if(!formElement||!form)return;
  const version=state.formVersions.filter(x=>x.formId===form.id).sort((a,b)=>b.version-a.version)[0];
  if(!version)return toast("Form sürümü bulunamadı.");
- const answers={},issues=[];let possible=0,earned=0;
+ const answers={};
  for(const q of version.questions){
   const control=formElement.elements.namedItem("answer-"+q.id);
   let answer=null;
-  if(q.type==="yesno")answer=control?formElement.querySelector('input[name="answer-'+q.id+'"]:checked')?.value||null:null;
+  if(q.type==="yesno")answer=formElement.querySelector('input[name="answer-'+q.id+'"]:checked')?.value||null;
   else if(q.type==="text")answer=control?.value?.trim()||null;
   else if(q.type==="photo")answer=state.pendingPhotos[q.id]||null;
-  if(q.required&&!answer)return toast(q.number+". soru zorunludur.");
-  if(answer!==null){
-   answers[q.id]=answer;possible+=Number(q.weight||0);
-   const failed=q.type==="yesno"&&q.trigger&&answer===q.trigger;
-   if(!failed)earned+=Number(q.weight||0);
-   if(failed)issues.push({id:crypto.randomUUID(),title:q.label,description:"Tetikleyen cevap: "+(answer==="yes"?"Evet":"Hayır"),status:"Açık",priority:"Orta",assigneeId:"",createdAt:new Date().toISOString(),dueAt:new Date(Date.now()+24*3600000).toISOString(),formId:form.id,formTitle:form.title,formVersion:version.version,sourceQuestionId:q.id,triggerAnswer:answer,barracksId:assignedTasks(state.staffId).find(t=>t.formId===form.id)?.barracksId||"",recordId:null});
+  if(answer!==null)answers[q.id]=answer;
+ }
+ const validation=validateFormAnswers(version.questions,answers);
+ if(!validation.ok)return toast("Zorunlu sorular eksik: "+validation.missing.join(", "));
+ const score=calculateWeightedScore(version.questions,answers);
+ const triggered=triggerQuestions(version.questions,answers);
+ const createdAt=new Date().toISOString(),recordId=crypto.randomUUID();
+ const formTask=assignedTasks(state.staffId).find(t=>t.kind==="form"&&t.formId===form.id);
+ if(formTask){
+  const now=Date.now(),startsAt=new Date(formTask.startsAt).getTime(),dueAt=new Date(formTask.dueAt).getTime();
+  if(now<startsAt)return toast("Form görevinin başlangıç saati henüz gelmedi.");
+  if(now>dueAt){
+   await db.put("tasks",{...formTask,status:"missed",missedAt:createdAt});await refresh();render();
+   return toast("Form görevinin zaman penceresi sona erdi; görev kaçırıldı.");
   }
  }
- const score=possible?Math.round(earned/possible*100):0,createdAt=new Date().toISOString();
- const recordId=crypto.randomUUID(),record={id:recordId,formId:form.id,formTitle:form.title,formVersion:version.version,createdBy:state.staffId,createdByName:state.user?.displayName||"Demo Personel",createdAt,answers,score,passed:score>=Number(form.passingScore||0),photoIds:Object.values(state.pendingPhotos),demo:true};
- issues.forEach(issue=>issue.recordId=recordId);
+ const issues=triggered.map(question=>({
+  id:crypto.randomUUID(),title:question.label,
+  description:"Tetikleyen cevap: "+(answers[question.id]==="yes"?"Evet":"Hayır"),
+  status:"Açık",priority:"Orta",assigneeId:"",createdAt,dueAt:new Date(Date.now()+24*3600000).toISOString(),
+  formId:form.id,formTitle:form.title,formVersion:version.version,
+  sourceQuestionId:question.id,sourceQuestionLabel:question.label,triggerAnswer:answers[question.id],
+  barracksId:formTask?.barracksId||"",recordId,sourceRecordId:recordId
+ }));
+ const record={
+  id:recordId,formId:form.id,formTitle:form.title,formVersion:version.version,
+  createdBy:state.staffId,createdByName:state.user?.displayName||"Demo Personel",
+  createdAt,answers,questions:version.questions.map(q=>({...q})),
+  score,passed:score===null?null:score>=Number(form.passingScore||0),
+  passingScore:version.passingScore??form.passingScore,photoIds:Object.values(state.pendingPhotos),demo:true
+ };
  try{
   await db.put("records",record);if(issues.length)await db.bulkPut("issues",issues);
-  const task=assignedTasks(state.staffId).find(t=>t.kind==="form"&&t.formId===form.id);
-  if(task)await db.put("tasks",{...task,status:"completed",completedAt:createdAt});
+  if(formTask)await db.put("tasks",{...formTask,status:"completed",completedAt:createdAt});
+  await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"form.record.created",recordId,occurredAt:createdAt,issueCount:issues.length});
   state.pendingPhotos={};state.selectedFormId=null;await refresh();render();
-  toast(issues.length?issues.length+" uygunsuzluk kaydı açıldı. Form puanı: "+score:"Form kaydedildi. Puan: "+score);
+  toast(issues.length?issues.length+" uygunsuzluk kaydı açıldı. Form puanı: "+(score===null?"—":score):"Form kaydedildi. Puan: "+(score===null?"—":score));
  }catch(error){toast("Form kaydedilemedi: "+error.message)}
 }
 async function saveIncidentReport(){
