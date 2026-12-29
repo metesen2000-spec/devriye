@@ -32,6 +32,8 @@ assert.match(app,/dışkuşak\.PNG/);
 assert.match(app,/data-watch-map-upload/);
 assert.match(app,/PNG harita dosyası geçersiz/);
 assert.match(app,/watchMapSource\(b\.id,zone\)/);
+assert.match(app,/watch-base-map/);
+assert.match(app,/watch-zone-overlay/);
 assert.match(app,/staffWatchView/);
 assert.match(app,/activeWatchSchedule/);
 assert.match(app,/async function checkWatchSite\(/);
