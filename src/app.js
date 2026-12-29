@@ -9,7 +9,7 @@ const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",
   user:null,users:[],media:[],institutionName:"Demo Birlik",theme:"dark",barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
-  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{}
+  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{}
 };
 let toastTimer=null,operationPending=false;
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -541,33 +541,37 @@ async function submitFieldForm(){
 async function checkWatchSite(siteId,method="Elle kontrol",position=null){
  const site=state.watchSites.find(x=>x.id===siteId&&x.active!==false);
  if(!site)return toast("Nöbet yeri bulunamadı.");
- const schedule=activeWatchSchedule(state.staffId);
- if(!schedule||!schedule.siteIds?.includes(site.id))return toast("Bu nöbet yeri için etkin görevlendirmeniz bulunmuyor.");
- const today=new Date().toDateString();
- if(state.watchLogs.some(x=>x.siteId===site.id&&x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today))return toast("Bu nöbet yeri bugün zaten kontrol edilmiş.");
- let checkedBy=method;
- if(method!=="Elle onay"&&method!=="GPS otomatik"){
-  try{position=position||await getCurrentPosition()}catch(error){state.watchGpsError=error.message;render();return toast(error.message)}
-  const assessment=assessGpsForGrid(site.mgrs,position,10);
-  if(!assessment.accepted){
-   if(!assessment.requiresManual)return toast(assessment.reason);
-   if(!window.confirm(assessment.reason+"\n\nBu noktada bulunduğunuzu elle teyit ediyor musunuz?"))return;
-   checkedBy="Elle onay";
-  }else checkedBy="GPS doğrulandı";
- }else if(method==="GPS otomatik"){
-  const assessment=assessGpsForGrid(site.mgrs,position,10);
-  if(!assessment.accepted){
-   if(!assessment.requiresManual)return;
-   if(state.watchManualPromptedSite===site.id)return;
-   state.watchManualPromptedSite=site.id;
-   if(!window.confirm(assessment.reason+"\n\nBu noktada bulunduğunuzu elle teyit ediyor musunuz?"))return;
-   checkedBy="Elle onay";
+ if(state.watchCheckPending[site.id])return toast("Bu nöbet yeri için kontrol işlemi zaten sürüyor.");
+ state.watchCheckPending[site.id]=true;
+ try{
+  const schedule=activeWatchSchedule(state.staffId);
+  if(!schedule||!schedule.siteIds?.includes(site.id))return toast("Bu nöbet yeri için etkin görevlendirmeniz bulunmuyor.");
+  const today=new Date().toDateString();
+  if(state.watchLogs.some(x=>x.siteId===site.id&&x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today))return toast("Bu nöbet yeri bugün zaten kontrol edilmiş.");
+  let checkedBy=method;
+  if(method!=="Elle onay"&&method!=="GPS otomatik"){
+   try{position=position||await getCurrentPosition()}catch(error){state.watchGpsError=error.message;render();return toast(error.message)}
+   const assessment=assessGpsForGrid(site.mgrs,position,10);
+   if(!assessment.accepted){
+    if(!assessment.requiresManual)return toast(assessment.reason);
+    if(!window.confirm(assessment.reason+"\n\nBu noktada bulunduğunuzu elle teyit ediyor musunuz?"))return;
+    checkedBy="Elle onay";
+   }else checkedBy="GPS doğrulandı";
+  }else if(method==="GPS otomatik"){
+   const assessment=assessGpsForGrid(site.mgrs,position,10);
+   if(!assessment.accepted){
+    if(!assessment.requiresManual)return;
+    if(state.watchManualPromptedSite===site.id)return;
+    state.watchManualPromptedSite=site.id;
+    if(!window.confirm(assessment.reason+"\n\nBu noktada bulunduğunuzu elle teyit ediyor musunuz?"))return;
+    checkedBy="Elle onay";
+   }
   }
- }
- const checkedAt=new Date().toISOString();
- const log={id:crypto.randomUUID(),siteId:site.id,siteName:site.name,userId:state.staffId,userName:state.user?.displayName||"Demo Personel",barracksId:site.barracksId,zone:site.zone,scheduleId:schedule.id,checkedAt,method:checkedBy,latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,mgrs:position?positionToMgrs10m(position.longitude,position.latitude):null};
- try{await db.put("watchLogs",log);await refresh();render();toast("Nöbet yeri kontrolü kaydedildi · "+checkedBy)}
- catch(error){toast("Kontrol kaydedilemedi: "+error.message)}
+  const checkedAt=new Date().toISOString();
+  const log={id:crypto.randomUUID(),siteId:site.id,siteName:site.name,userId:state.staffId,userName:state.user?.displayName||"Demo Personel",barracksId:site.barracksId,zone:site.zone,scheduleId:schedule.id,checkedAt,method:checkedBy,latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,mgrs:position?positionToMgrs10m(position.longitude,position.latitude):null};
+  try{await db.put("watchLogs",log);await refresh();render();toast("Nöbet yeri kontrolü kaydedildi · "+checkedBy)}
+  catch(error){toast("Kontrol kaydedilemedi: "+error.message)}
+ }finally{delete state.watchCheckPending[site.id]}
 }
 function stopWatchGps(){
  if(state.watchGpsId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(state.watchGpsId);
