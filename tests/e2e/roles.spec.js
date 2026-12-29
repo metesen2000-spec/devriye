@@ -37,7 +37,6 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
 
   await page.locator(".tabs").getByRole("button",{name:"Geçmiş"}).click();
   await expect(page.getByText("Geçmiş devriye yok")).toBeVisible();
-  await page.locator(".tabs").getByRole("button",{name:"Devriye"}).click();
   await snap(page,"03-personel-devriye-gecmis");
 
   await page.getByRole("button",{name:/Form Doldur/i}).click();
@@ -110,6 +109,7 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
 test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunur",async({page})=>{
   await page.goto("/");
   await page.getByRole("button",{name:/Yönetici/i}).click();
+  await expect(page.getByRole("heading",{name:"Ana Sayfa"})).toBeVisible();
   await page.locator("#bottom-nav").getByRole("button",{name:"Binalar"}).click();
   await page.getByRole("button",{name:/Kontrol noktası oluştur/i}).click();
   const promptAnswers=["E2E Test Noktası","E2E-01"];
