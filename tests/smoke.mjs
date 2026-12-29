@@ -28,15 +28,15 @@ assert.match(app,/incidentFormView/);
 assert.match(app,/adminWatchView/);
 assert.match(app,/staffWatchView/);
 assert.match(app,/activeWatchSchedule/);
-assert.match(db,/watchSites:/);
-assert.match(db,/watchSchedules:/);
-assert.match(db,/building-04/);
+assert.match(data,/watchSites:/);
+assert.match(data,/watchSchedules:/);
+assert.match(data,/building-04/);
 assert.match(repository,/export class DevriyeRepository/);
-assert.match(sw,/devriye-phase1-v2/);
+assert.match(sw,/devriye-phase3-v4/);
 for(const asset of ["Arkaplan.PNG","harita.PNG","harita2.PNG","harita3.PNG","içkuşak.PNG","dışkuşak.PNG","icon.png.PNG"]){
  assert.ok(fs.existsSync(asset),`Eksik görsel dosyası: ${asset}`);
 }
 for(const file of ["src/app.js","src/db.js","src/repository.js","src/geo.js","src/vendor/jsQR.js","src/vendor/mgrs.esm.js","src/vendor/qrcode.js","src/vendor/qrcode_UTF8.js","src/styles.css","sw.js","playwright.config.js","tests/e2e/roles.spec.js","tests/geo.test.mjs","tests/e2e/watch-system.spec.js"]){
  assert.ok(fs.existsSync(file),`Eksik dosya: ${file}`);
 }
-console.log("Devriye Aşama 1 statik kontrolleri başarılı.");
+console.log("Devriye Aşama 3 statik kontrolleri başarılı.");
