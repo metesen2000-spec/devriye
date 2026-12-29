@@ -32,6 +32,12 @@ test("üç kışlanın iç/dış kuşak PNG haritaları yüklenir ve IndexedDB'd
   await expect(page.locator("#watch-map-img-outer")).toHaveAttribute("src","./dışkuşak.PNG");
  }
  await page.locator("#watch-barracks-select").selectOption("k1");
+ await page.locator("#watch-map-upload-inner").setInputFiles({name:"invalid.png",mimeType:"image/png",buffer:Buffer.from("not a png file")});
+ await expect(page.locator("#toast")).toContainText("Dosya içeriği geçerli PNG değil");
+ const invalidSaved=await page.evaluate(()=>new Promise(resolve=>{
+  const req=indexedDB.open("devriye-field-demo",4);req.onsuccess=()=>{const tx=req.result.transaction("maps","readonly"),q=tx.objectStore("maps").get("k1-inner");q.onsuccess=()=>resolve(!!q.result)};
+ }));
+ expect(invalidSaved).toBe(false);
  const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC","base64");
  await page.locator("#watch-map-upload-inner").setInputFiles({name:"inner-demo.png",mimeType:"image/png",buffer:png});
  await expect(page.locator("#watch-map-img-inner")).toHaveAttribute("src",/^blob:/);
