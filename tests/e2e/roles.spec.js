@@ -150,7 +150,7 @@ test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunu
   const img=page.locator("#map-frame img");
   const box=await img.boundingBox();
   if(!box)throw new Error("Harita görseli boyutlandırılamadı.");
-  await page.mouse.click(box.x+box.width*.5,box.y+box.height*.5);
+  await page.mouse.click(box.x+box.width*.12,box.y+box.height*.12);
   await expect(page.getByText("E2E Test Noktası")).toBeVisible();
   await page.reload();
   await page.getByRole("button",{name:/Yönetici/i}).click();
