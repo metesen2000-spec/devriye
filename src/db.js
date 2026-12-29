@@ -98,6 +98,28 @@ export class DevriyeDB {
     tx.objectStore(name).delete(id);
     await done;
   }
+  async savePatrolCheck(patrol,event,task){
+    const names=task?["patrols","events","tasks"]:["patrols","events"];
+    names.forEach(name=>this.assertStore(name));
+    const tx=this.db.transaction(names,"readwrite"),done=transactionDone(tx);
+    tx.objectStore("patrols").put(patrol);tx.objectStore("events").put(event);
+    if(task)tx.objectStore("tasks").put(task);
+    await done;
+  }
+  async saveFormSubmission(record,issues,event,task){
+    const names=["records","issues","events",...(task?["tasks"]:[])];
+    names.forEach(name=>this.assertStore(name));
+    const tx=this.db.transaction(names,"readwrite"),done=transactionDone(tx);
+    tx.objectStore("records").put(record);issues.forEach(issue=>tx.objectStore("issues").put(issue));
+    tx.objectStore("events").put(event);if(task)tx.objectStore("tasks").put(task);
+    await done;
+  }
+  async saveIncidentReport(report,event){
+    ["incidentReports","events"].forEach(name=>this.assertStore(name));
+    const tx=this.db.transaction(["incidentReports","events"],"readwrite"),done=transactionDone(tx);
+    tx.objectStore("incidentReports").put(report);tx.objectStore("events").put(event);
+    await done;
+  }
 }
 export const demoBarracks=[
   {id:"k1",name:"Kışla 1",map:"./harita.PNG",innerMap:"./içkuşak.PNG",outerMap:"./dışkuşak.PNG",active:true},
