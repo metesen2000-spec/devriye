@@ -43,6 +43,7 @@ test("Zorunlu form alanları, ağırlıklı skor ve tetikleyici cevap",()=>{
  const answers={yes:"yes",clean:"no",note:"Not",photo:"media-1"};
  assert.deepEqual(rules.validateFormAnswers(questions,answers),{ok:true,missing:[]});
  assert.equal(rules.calculateWeightedScore(questions,answers),50);
+ assert.equal(rules.calculateWeightedScore(questions,{yes:"yes",clean:"no"}),50);
  assert.deepEqual(rules.triggerQuestions(questions,answers).map(q=>q.id),["clean"]);
 });
 test("NFC yalnız desteklenen güvenli bağlamda etkin kabul edilir",()=>{
