@@ -132,6 +132,7 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  const siteId=await renamedRow.locator("[data-edit-watch-name]").getAttribute("data-edit-watch-name");
  const pin=page.locator('#watch-map-frame [data-watch-site="'+siteId+'"]');
  await expect(pin).toHaveAttribute("title","Nöbet Noktası Yenilendi");
+ await pin.scrollIntoViewIfNeeded();
  const pinBox=await pin.boundingBox();
  if(!pinBox)throw new Error("Nöbet yeri işareti bulunamadı.");
  const beforePosition=await pin.evaluate(el=>({x:el.style.getPropertyValue("--x"),y:el.style.getPropertyValue("--y")}));
