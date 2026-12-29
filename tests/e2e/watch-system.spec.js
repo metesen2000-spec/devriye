@@ -71,8 +71,9 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
    await page.locator(zone==="inner"?"#watch-add-inner":"#watch-add-outer").click();
    const image=page.locator("#watch-map-img-"+zone),box=await image.boundingBox();
    if(!box)throw new Error("Kışla haritası boyutlandırılamadı.");
-   const x=zone==="inner"?(index%2?0.28:0.38):(index%2?0.68:0.78);
-   const y=zone==="inner"?(index%2?0.25:0.40):(index%2?0.62:0.76);
+   const localIndex=added.filter(item=>item.barracks===barracks&&item.zone===zone).length;
+   const positions=zone==="inner"?[[0.10,0.85],[0.50,0.10]]:[[0.90,0.15],[0.50,0.90]];
+   const [x,y]=positions[localIndex];
    await page.mouse.click(box.x+box.width*x,box.y+box.height*y);
    await expect(page.locator("#toast")).toContainText("Nöbet yeri cihazda kaydedildi");
    page.off("dialog",handler);
