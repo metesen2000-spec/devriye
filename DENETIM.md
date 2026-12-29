@@ -189,3 +189,48 @@ Not: Aşağıdaki durumlar yalnızca bu aşamanın eklediği/iyileştirdiği kap
 - Merkez sistemine gönderim için hedef/entegrasyon tanımı bulunmadığından yalnızca yerel paylaşım/pano özeti vardır.
 - Web NFC ve GPS otomatik işaretleme gerçek cihazlarda (özellikle iPhone Safari) doğrulanmalıdır; iPhone'da Web NFC desteklenmez.
 - Demo rol seçimi gerçek kimlik doğrulaması veya veri güvenliği sağlamaz. Supabase/RLS aşaması gerekir.
+
+
+## Düzeltme — harita ve işaret PNG'lerinin ayrılması (29.12.2026)
+
+Kullanıcının son düzeltmesi esas alınmıştır. İç/dış kuşak PNG'leri harita değildir; aynı kışla haritası üzerinde gösterilen iki ayrı nöbet yeri simgesidir.
+
+### PNG envanteri
+
+| Dosya | Rol | PNG özellikleri | Kullanım |
+|---|---|---|---|
+| harita.PNG | Varsayılan arka plan haritası | 1152 × 863, RGB | Kışla 1 |
+| harita2.PNG | Varsayılan arka plan haritası | 1152 × 864, RGB | Kışla 2 |
+| harita3.PNG | Varsayılan arka plan haritası | 1152 × 864, RGB | Kışla 3 |
+| içkuşak.PNG | İç nöbet yeri simgesi | 1024 × 1024, RGBA | Harita üstü işaret |
+| dışkuşak.PNG | Dış nöbet yeri simgesi | 1024 × 1024, RGBA | Harita üstü işaret |
+
+PNG dosyaları GitHub main dalındaki dosya adlarıyla karşılaştırıldı; dosya imzası, boyut ve renk türü okundu. CI tarayıcı testi dosyaların yüklenmesini, doğal boyutlarını ve alfa kanalında saydam örnekleri doğrular. Bu kanıt, gerçek iPhone ekranında görsel kabulün yerine geçmez.
+
+### Gereksinim denetimi
+
+| Gereksinim | Durum | Kanıt | Eksik |
+|---|---|---|---|
+| Üç kışla kendi varsayılan arka plan haritasını kullansın. | Kısmi | src/db.js demoBarracks; src/app.js watchMapSource; tests/e2e/watch-system.spec.js | Güncel CI sonucu bekleniyor |
+| İç/dış PNG yalnızca simge olsun; harita kaynağı olarak kullanılmasın. | Kısmi | src/app.js adminWatchView, staffWatchView; sw.js | Güncel CI sonucu bekleniyor |
+| Yönetici aynı haritada ayrı iç/dış nöbet yeri ekleme eylemi kullansın. | Kısmi | src/app.js adminWatchView, bindWatchAdmin | Güncel CI sonucu bekleniyor |
+| Bir haritaya çok sayıda iç ve dış işaret eklenebilsin. | Kısmi | watchSites IndexedDB deposu; tests/e2e/watch-system.spec.js | Güncel CI sonucu bekleniyor |
+| İşaretler taşınsın, adlandırılsın ve silinsin. | Kısmi | bindWatchAdmin; data-edit-watch-name, pointer drag, data-delete-watch-site; E2E testi | Güncel CI sonucu bekleniyor |
+| Konum yüzde olarak saklansın ve yakınlaştırmada korunsun. | Kısmi | watchSites.x/y; tests/e2e/watch-system.spec.js yakınlaştırma testi | Gerçek cihaz pinch-zoom testi |
+| MGRS ve GPS koordinatları ayrı alanlarda saklansın. | Kısmi | watchSites.mgrs, gpsLatitude, gpsLongitude; E2E testi | Güncel CI sonucu bekleniyor |
+| Simge oranı ve saydamlığı korunsun. | Kısmi | src/styles.css .watch-marker-icon; PNG RGBA metadata; E2E canvas alfa testi | Görsel kabul iPhone'da ayrıca yapılmalı |
+| Personel haritasında iç/dış işaretler birlikte görünsün; kontrol edilmemiş soluk, kontrol edilmiş canlı olsun. | Kısmi | staffWatchView; .staff-watch-marker.unchecked/.checked; E2E | Güncel CI sonucu bekleniyor |
+| Eski hatalı harita seçimi kullanıcı verisi silinmeden düzelsin. | Kısmi | seedDemo mevcut seed-v4 dalı; barracks harita alanları sabitlenir; maps IndexedDB kayıtları silinmez; E2E migrasyon testi | Güncel CI sonucu bekleniyor |
+| İç/dış kuşak dosyaları service worker ile çevrimdışı önbelleğe alınsın. | Kısmi | sw.js devriye-phase3-v8 CORE | Güncel CI sonucu bekleniyor |
+
+### Veri koruma yaklaşımı
+
+- maps deposundaki eski yerel PNG/blob kayıtları silinmez.
+- Uygulama harita görüntüsü için artık maps deposundaki iç/dış dosyalarını okumaz; her kışlanın map alanındaki depo PNG'sini kullanır.
+- Eski innerMap ve outerMap seçimleri varsayılan kışla haritasına eşitlenir. Noktaların x/y, MGRS, GPS, kayıt ve görev verileri değiştirilmez.
+- Yeni harita veya koordinat verisi depoya, örnek veriye ya da harici servise gönderilmez.
+
+### Bu düzeltmenin açık sınırları
+
+- Gerçek iPhone Safari üzerinde pinch-zoom, simge yerleşimi ve GPS davranışı fiziksel cihazda henüz doğrulanmadı.
+- CI ekran görüntüleri Chromium 390 px emülasyonudur; kullanıcı tarafından sağlanan referans görsellerle son görsel kabul karşılaştırması ayrıca yapılmalıdır.
