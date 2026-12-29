@@ -106,14 +106,32 @@ function pointList(points,patrol){
  }).join("")+'</div>';
 }
 function staffPatrolView(){
+ if(state.incidentMode==="new")return incidentFormView();
+ if(state.incidentMode==="history")return incidentHistoryView();
  const active=activePatrol(state.staffId),history=state.patrols.filter(p=>p.userId===state.staffId&&p.status!=="active");
  const patrol=state.patrolView==="active"?active:history[0]||null;
  const points=patrol?patrol.pointIds.map(id=>state.points.find(p=>p.id===id)).filter(Boolean):[];
  const done=patrol?Object.keys(patrol.checks||{}).length:0;
+ const readings=state.events.filter(e=>e.type==="patrol.point.checked"&&(!patrol||e.patrolId===patrol.id)).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
+ const gps=state.gps?("±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5)):"Henüz konum alınmadı";
  return pageHeading("SAHA PERSONELİ","Devriye","Atanan rota ve geçmiş kayıtları.")+
  '<div class="tabs"><button class="tab '+(state.patrolView==="active"?"active":"")+'" data-patrol-view="active" type="button">Devriye</button><button class="tab '+(state.patrolView==="history"?"active":"")+'" data-patrol-view="history" type="button">Geçmiş</button></div>'+
- (patrol?'<section class="card"><div class="task-top"><span class="tag '+(active?"green":"muted")+'">'+(active?"DEVAM EDİYOR":"GEÇMİŞ KAYIT")+'</span><span class="tag">'+done+"/"+points.length+'</span></div><h2>'+esc(patrol.routeName||"Devriye rotası")+'</h2><p class="subtitle">'+esc(state.barracks.find(b=>b.id===patrol.barracksId)?.name||"")+' · Başlangıç '+localTime(patrol.startedAt)+'</p><div class="progress-track"><div class="progress-fill" style="width:'+(points.length?done/points.length*100:0)+'%"></div></div>'+pointList(points,patrol)+'</section>':state.patrolView==="history"?emptyState("Geçmiş devriye yok","Tamamlanan devriyeler burada listelenir."):emptyState("Aktif devriye bulunmuyor","Bugün ekranından atanmış bir çevre turu başlatabilirsiniz."))+
+ (patrol?'<section class="card"><div class="task-top"><span class="tag '+(active?"green":"muted")+'">'+(active?"DEVAM EDİYOR":"GEÇMİŞ KAYIT")+'</span><span class="tag">'+done+"/"+points.length+'</span></div><h2>'+esc(patrol.routeName||"Devriye rotası")+'</h2><p class="subtitle">'+esc(state.barracks.find(b=>b.id===patrol.barracksId)?.name||"")+' · Başlangıç '+localTime(patrol.startedAt)+'</p><div class="progress-track"><div class="progress-fill" style="width:'+(points.length?done/points.length*100:0)+'%"></div></div>'+pointList(points,patrol)+'</section>'+
+ '<section class="card scan-card"><div class="eyebrow">KONTROL NOKTASI</div><h2>DEVRİYE NOKTASI OKUTUN</h2><p class="subtitle">Sıradaki nokta: '+esc(points.find(p=>!patrol.checks?.[p.id])?.name||"Rota tamamlandı")+'</p><div class="gps-panel"><strong>GPS: '+(state.gps?"Aktif":"Bekliyor")+'</strong><small>'+esc(gps)+'</small><button class="button secondary full" data-refresh-gps type="button">GPS durumunu yenile</button></div><div class="scan-actions"><button class="button primary" data-qr-scan type="button">QR okut</button><button class="button secondary" data-nfc-scan type="button">NFC kart okut</button><button class="button secondary" data-manual-code type="button">Elle kod gir</button></div><div id="qr-reader" class="qr-reader" hidden><video id="qr-video" autoplay playsinline></video><button class="button secondary full" data-stop-qr type="button">Okuyucuyu kapat</button></div></section>':
+ state.patrolView==="history"?emptyState("Geçmiş devriye yok","Tamamlanan devriyeler burada listelenir."):emptyState("Aktif devriye bulunmuyor","Bugün ekranından atanmış bir çevre turu başlatabilirsiniz."))+
+ '<div class="nav-grid"><button class="nav-card" data-new-incident type="button"><strong>▣ Olay Tutanağı</strong><small>Yeni olay kaydı oluştur</small></button><button class="nav-card" data-incident-history type="button"><strong>▤ Geçmiş Tutanaklar</strong><small>Kaydedilmiş tutanakları görüntüle</small></button></div>'+
+ '<section class="card"><h2>Bugünkü Okumalar</h2>'+(readings.length?readings.map(e=>'<div class="record-row"><strong>'+esc(e.pointName||"Kontrol noktası")+'</strong><small>'+localTime(e.occurredAt)+' · '+esc(e.methodLabel||e.method||"")+' · ±'+Math.round(e.accuracy||0)+' m</small></div>').join(""):emptyState("Bugün henüz okuma yok","Nokta doğrulandığında burada görünecek."))+'</section>'+
  (state.patrolView==="history"&&history.length>1?'<section class="card"><h2>Diğer devriyeler</h2>'+history.slice(1).map(h=>'<div class="record-row"><strong>'+esc(h.routeName)+'</strong><small>'+localDate(h.startedAt)+' · '+localTime(h.startedAt)+'</small></div>').join("")+'</section>':"");
+}
+function incidentFormView(){
+ return pageHeading("SAHA PERSONELİ","Olay Tutanağı","Saat ve konum otomatik kaydedilir.")+
+ '<button class="text-button" data-incident-back type="button">← Devriyeye dön</button><section class="card"><label class="field"><span>Açıklama</span><textarea id="incident-description" rows="4" maxlength="2000" placeholder="Olayı ve alınan ilk tedbirleri açıklayın."></textarea></label><label class="field"><span>Fotoğraf</span><input id="incident-photo" type="file" accept="image/*" capture="environment"></label><p class="footer-note">Fotoğraf cihazda saklanır. Konum izni verilmezse tutanak konum bilgisi olmadan kaydedilir.</p><button class="button primary full" data-save-incident type="button">Tutanağı kaydet</button></section>';
+}
+function incidentHistoryView(){
+ const reports=state.incidentReports.filter(r=>r.createdBy===state.staffId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ return pageHeading("SAHA PERSONELİ","Geçmiş Tutanaklar",reports.length+" kayıt")+
+ '<button class="text-button" data-incident-back type="button">← Devriyeye dön</button>'+
+ (reports.length?reports.map(r=>'<section class="card"><span class="tag amber">'+esc(r.status||"Kaydedildi")+'</span><h2>'+localDate(r.createdAt)+' · '+localTime(r.createdAt)+'</h2><p class="subtitle">'+esc(r.description)+'</p><small class="muted">'+(r.latitude!=null?r.latitude.toFixed(5)+", "+r.longitude.toFixed(5)+" · ±"+Math.round(r.accuracy||0)+" m":"Konum kaydedilmedi")+'</small></section>').join(""):emptyState("Tutanak bulunmuyor","Yeni olay tutanağı oluşturduğunuzda burada listelenir."));
 }
 function staffFormsView(){
  const assigned=assignedTasks(state.staffId).filter(t=>t.kind==="form"&&t.status!=="completed");
@@ -126,9 +144,15 @@ function formPreviewView(formId){
  const form=state.forms.find(x=>x.id===formId);
  if(!form)return emptyState("Form bulunamadı","Form görevi artık mevcut değil.");
  const questions=state.formVersions.filter(x=>x.formId===formId).sort((a,b)=>b.version-a.version)[0]?.questions||[];
- return '<button class="text-button" data-back-forms type="button">← Form listesi</button>'+pageHeading("FORM ÖNİZLEME",esc(form.title),"Sürüm "+form.currentVersion+" · Demo form şeması")+
- '<section class="card">'+questions.map(q=>'<div class="question-preview"><strong>'+q.number+'. '+esc(q.label)+(q.required?' <span class="required">*</span>':"")+'</strong><small>'+esc(q.type==="yesno"?"Evet / Hayır":q.type==="text"?"Metin yanıtı":"Fotoğraf")+'</small></div>').join("")+
- '<div class="notice">Bu Aşama 1 görünümü form şemasını doğrular; cevap kaydı ve fotoğraf damgası Aşama 2 işlevidir.</div></section>';
+ return '<button class="text-button" data-back-forms type="button">← Form listesi</button>'+pageHeading("SAHA PERSONELİ · FORM",esc(form.title),"Sürüm "+form.currentVersion+" · Zorunlu soruları yanıtlayın")+
+ '<form id="field-form" class="card">'+questions.map(q=>{
+  const required=q.required?' <span class="required">*</span>':"";
+  if(q.type==="yesno")return '<fieldset class="question-field"><legend>'+q.number+'. '+esc(q.label)+required+'</legend><div class="answer-actions"><label><input type="radio" name="answer-'+q.id+'" value="yes" '+(q.required?"required":"")+'> Evet</label><label><input type="radio" name="answer-'+q.id+'" value="no"> Hayır</label></div></fieldset>';
+  if(q.type==="text")return '<label class="field question-field"><span>'+q.number+'. '+esc(q.label)+required+'</span><textarea name="answer-'+q.id+'" rows="3" '+(q.required?"required":"")+'></textarea></label>';
+  if(q.type==="photo")return '<label class="field question-field"><span>'+q.number+'. '+esc(q.label)+required+'</span><input type="file" accept="image/*" capture="environment" data-form-photo="'+q.id+'" '+(q.required?"required":"")+'><small class="muted">Fotoğrafa tarih, saat, koordinat ve GPS hata payı damgalanır.</small><div class="photo-preview" data-photo-preview="'+q.id+'"></div></label>';
+  return "";
+ }).join("")+
+ '<div class="form-score-note">Uygunsuz cevaplar otomatik sorun kaydı oluşturur. Puan soru ağırlıklarına göre hesaplanır.</div><button class="button primary full" type="submit">Formu kaydet ve gönder</button></form>';
 }
 function staffIssuesView(){
  const issues=state.issues.filter(i=>i.assigneeId===state.staffId);
