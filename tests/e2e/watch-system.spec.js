@@ -1,7 +1,7 @@
 import {test,expect} from "@playwright/test";
 import * as mgrs from "../../src/vendor/mgrs.esm.js";
 
-const TEST_MGRS=mgrs.forward([0,0],4);
+const TEST_MGRS=mgrs.forward([0.1,0.1],4);
 import fs from "node:fs";
 fs.mkdirSync("test-results/screenshots",{recursive:true});
 
@@ -115,7 +115,7 @@ test("aylık devriye görevi oluşturulur, düzenlenir ve personele yansır",asy
 });
 test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işaretlenir",async({page,context})=>{
  await context.grantPermissions(["geolocation"]);
- await context.setGeolocation({latitude:0,longitude:0,accuracy:4});
+ await context.setGeolocation({latitude:0.1,longitude:0.1,accuracy:4});
  await configureFirstWatchSite(page);
  await page.locator('#bottom-nav [data-tab="patrol"]').click();
  await page.locator("[data-open-watch-map]").click();
