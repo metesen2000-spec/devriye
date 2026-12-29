@@ -1,17 +1,14 @@
-name: Devriye uygulama doğrulaması
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
+name: Devriye doğrulama
+concurrency:
+  group: devriye-validation-${{ github.ref }}
+  cancel-in-progress: true
+on: [push, pull_request]
 permissions:
   contents: read
-
 jobs:
-  smoke-test:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Depoyu al
         uses: actions/checkout@v4
@@ -19,5 +16,35 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Statik ve varlık testleri
-        run: node tests/smoke.mjs
+      - name: Bağımlılıkları kur
+        run: npm install --no-audit --no-fund
+      - name: Bağımlılık güvenlik denetimi
+        run: npm audit --audit-level=high
+      - name: Chromium kur
+        run: npx playwright install --with-deps chromium
+      - name: JavaScript sözdizimini denetle
+        run: |
+          node --check src/app.js
+          node --check src/db.js
+          node --check src/repository.js
+          node --check src/geo.js
+          node --check src/field-rules.js
+          node --check src/field-services.js
+          node --check src/app.js
+          node --check sw.js
+          node --check playwright.config.js
+      - name: Statik kontroller
+        run: npm run test:static
+      - name: MGRS ve GPS birim testleri
+        run: npm run test:unit
+      - name: 390 px iki rol E2E testleri ve ekran görüntüleri
+        run: npm run test:e2e
+      - name: Ekran görüntüsü ve test raporu
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devriye-phase1-mobile-screenshots
+          path: |
+            test-results/screenshots/
+            playwright-report/
+          if-no-files-found: warn

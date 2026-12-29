@@ -1,84 +1,58 @@
-import fs from 'node:fs';
-import vm from 'node:vm';
-import assert from 'node:assert/strict';
-
-const html = fs.readFileSync('index.html', 'utf8');
-const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
-const script = html.match(/<script>\s*([\s\S]*?)\s*<\/script>/)?.[1];
-
-assert.ok(script, 'Uygulama JavaScript bloğu bulunamadı.');
-new vm.Script(script, { filename: 'index.html:inline-script' });
-
-assert.equal(manifest.name, 'Devriye Kontrol Sistemi');
-assert.equal(manifest.display, 'standalone');
-assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'PWA ikonu tanımlı olmalı.');
-
-const assets = [
-  'Arkaplan.PNG',
-  'Devriyetuşu.PNG',
-  'harita.PNG',
-  'harita2.PNG',
-  'harita3.PNG',
-  'içkuşak.PNG',
-  'dışkuşak.PNG',
-  'icon.png.PNG'
-];
-for (const asset of assets) {
-  assert.ok(fs.existsSync(asset), `Eksik görsel dosyası: ${asset}`);
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const read=path=>fs.readFileSync(path,"utf8");
+const html=read("index.html");
+const manifest=JSON.parse(read("manifest.webmanifest"));
+const app=read("src/app.js");
+const data=read("src/db.js");
+const repository=read("src/repository.js");
+const sw=read("sw.js");
+assert.match(html,/<html lang="tr">/);
+assert.match(html,/src="\.\/src\/app\.js"/);
+assert.equal(manifest.short_name,"Devriye");
+assert.equal(manifest.display,"standalone");
+assert.match(app,/function pointList\(/,"Devriye listesi yardımcı fonksiyonu bulunmalı.");
+assert.match(app,/Form Doldur/);
+assert.match(app,/Ana Sayfa/);
+assert.match(app,/data-start-task/);
+assert.match(app,/formVersions=formVersions/);
+assert.match(data,/indexedDB\.open/);
+assert.match(data,/DB_VERSION = 4/);
+assert.match(data,/seed-v4/);
+assert.match(app,/DEVRİYE NOKTASI OKUTUN/);
+assert.match(app,/startNfcScanner/);
+assert.match(app,/pointQrDataUrl/);
+assert.match(html,/src="\.\/src\/vendor\/qrcode\.js"/);
+assert.match(app,/captureFormPhoto/);
+assert.match(app,/incidentFormView/);
+assert.match(app,/adminWatchView/);
+assert.match(app,/function watchMapSource\(barracksId\)/);
+assert.doesNotMatch(app,/function watchMapSource\(barracksId,zone\)/);
+assert.match(app,/içkuşak\.PNG/);
+assert.match(app,/dışkuşak\.PNG/);
+assert.doesNotMatch(app,/id="watch-map-upload"/);
+assert.match(app,/staffWatchView/);
+assert.match(app,/activeWatchSchedule/);
+assert.match(app,/async function checkWatchSite\(/);
+assert.match(app,/function startWatchGps\(/);
+assert.match(app,/function stopWatchGps\(/);
+assert.match(app,/async function saveWatchIssue\(/);
+assert.match(app,/data-edit-watch-name/);
+assert.match(app,/handlePointCode/);
+assert.match(app,/validateFormAnswers/);
+assert.match(app,/calculateWeightedScore/);
+assert.match(app,/readNfcToken/);
+assert.match(app,/transitionIssue/);
+assert.match(app,/taskWindowStatus/);
+assert.match(data,/watchSites:/);
+assert.match(data,/watchSchedules:/);
+assert.match(data,/building-04/);
+assert.match(repository,/export class DevriyeRepository/);
+assert.match(sw,/devriye-phase3-v\d+/);
+for(const asset of ["Arkaplan.PNG","harita.PNG","harita2.PNG","harita3.PNG","içkuşak.PNG","dışkuşak.PNG","icon.png.PNG"]){
+ assert.ok(fs.existsSync(asset),`Eksik görsel dosyası: ${asset}`);
 }
-
-const requiredIds = [
-  'appMain',
-  'bottomNav',
-  'exitBtn',
-  'tourOverlay',
-  'tourBarracks',
-  'gpsToggle',
-  'tourNote',
-  'confirmStart',
-  'toast'
-];
-for (const id of requiredIds) {
-  assert.ok(html.includes(`id="${id}"`), `Eksik arayüz bileşeni: #${id}`);
+for(const file of ["src/app.js","src/db.js","src/repository.js","src/geo.js","src/field-rules.js","src/field-services.js","src/vendor/jsQR.js","src/vendor/mgrs.esm.js","src/vendor/qrcode.js","src/vendor/qrcode_UTF8.js","src/styles.css","sw.js","playwright.config.js","tests/e2e/roles.spec.js","tests/geo.test.mjs","tests/field-rules.test.mjs","tests/e2e/watch-system.spec.js","tests/e2e/admin-issue-records.spec.js","tests/e2e/nfc-mock.spec.js"]){
+ assert.ok(fs.existsSync(file),`Eksik dosya: ${file}`);
 }
-
-for (const feature of [
-  "function welcomeView()",
-  "function historicalView(t)",
-  "function bindHistorical()",
-  "function safePercent(v)",
-  "function codeExists(b,code,exceptId)",
-  "if(activeTour())return notify(",
-  "new Set(pointKeys).size!==pointKeys.length",
-  "window.addEventListener('storage'",
-  "if(!save()){db.tours.pop();return}",
-  "if(!save()){delete current.checks[code];render();return}"
-]) {
-  assert.ok(script.includes(feature), `Kritik işlev eksik: ${feature}`);
-}
-
-assert.ok(script.includes('function normalizeBarracks(saved)'), 'Mevcut kışla verilerini koruyan geçiş eksik.');
-assert.ok(script.includes('function barracksMapSrc(b)'), 'Kışla haritası eşlemesi eksik.');
-assert.ok(script.includes('function markerSrc(z)'), 'İç/dış işaret görseli eşlemesi eksik.');
-assert.ok(!script.includes('function zoneMapSrc(z)'), 'İşaret PNG dosyaları harita kaynağı olarak kullanılmamalı.');
-assert.ok(script.includes('barracksMapSrc(b)'), 'Personel ve yönetici haritası kışla PNG kaynağını kullanmalı.');
-assert.ok(script.includes("src=\"'+markerSrc(z)+'\""), 'Nöbet noktalarında kuşak işaret görseli kullanılmalı.');
-assert.ok(script.includes('function pointerPercent(e,stage)'), 'Yakınlaştırma altında yüzde koordinat hesabı eksik.');
-assert.ok(script.includes('id="zoomIn"') && script.includes('id="zoomOut"'), 'Harita yakınlaştırma kontrolleri eksik.');
-assert.ok(script.includes('gps:null') && script.includes('GPS enlemi (opsiyonel)'), 'GPS koordinatı yüzde konumdan ayrı saklanmalı.');
-assert.ok(!/dışa\s*aktar|export\s+data/i.test(html), 'İstenmeyen dışa aktarma arayüzü bulundu.');
-const mapFunction = script.match(/function barracksMapSrc\(b\)\{[^}]+\}/)?.[0] || '';
-assert.match(mapFunction, /k1[\s\S]*harita\.PNG/);
-assert.match(mapFunction, /k2[\s\S]*harita2\.PNG/);
-assert.match(mapFunction, /harita3\.PNG/);
-assert.match(script, /function markerSrc\(z\)\{return z==='inner'\?'\.\/içkuşak\.PNG':'\.\/dışkuşak\.PNG'\}/);
-assert.match(script, /function normalizeBarracks\(saved\)/);
-assert.match(script, /x:safePercent\(p\.x\),y:safePercent\(p\.y\)/);
-assert.match(script, /gps:p\.gps[\s\S]*latitude[\s\S]*longitude/);
-assert.match(script, /function mapMarkup\(t,z\)[\s\S]*barracksMapSrc\(b\)[\s\S]*markerSrc\(z\)/);
-assert.match(script, /function bindDraggablePins\(\)[\s\S]*pointerPercent\(e,stage\)/);
-assert.match(script, /data-mzone="inner"[\s\S]*İç nöbet yerleri[\s\S]*data-mzone="outer"[\s\S]*Dış nöbet yerleri/);
-assert.match(html, /\.map-pin img\{[^}]*height:auto;[^}]*object-fit:contain/);
-assert.doesNotMatch(script, /function markerSrc\(z\)[\s\S]{0,120}background/);
-
-console.log('Devriye Kontrol Sistemi smoke testleri başarılı.');
+console.log("Devriye Aşama 3 statik kontrolleri başarılı.");
