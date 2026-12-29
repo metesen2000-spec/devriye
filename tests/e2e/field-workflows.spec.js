@@ -140,7 +140,7 @@ test("form ekranı açık/koyu temayı cihazda saklar",async({page})=>{
 test("Uçak modunda form ve olay tutanağı kaydı yenilemeden sonra korunur",async({page,context})=>{
  await context.grantPermissions([]);
  await staff(page);
- await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));});
  await context.setOffline(true);
  await page.locator('#bottom-nav [data-tab="forms"]').click();
  await page.locator("#view [data-open-form]").first().click();
