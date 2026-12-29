@@ -40,6 +40,24 @@ test("üç kışlanın varsayılan haritası ve iç/dış işaret PNG'leri doğr
  const icons=page.locator("#watch-map-frame .watch-marker-icon");
  await expect(icons.first()).toBeVisible();
  await expect.poll(()=>icons.first().evaluate(img=>img.naturalWidth>0)).toBe(true);
+ await page.locator("#watch-barracks-select").selectOption("k1");
+ const assetInfo=await page.evaluate(async()=>{
+  const inspect=async selector=>{
+   const img=document.querySelector(selector);if(!img)throw new Error("İşaret PNG bulunamadı: "+selector);
+   await img.decode();const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+   const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
+   const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;let transparent=0;
+   for(let i=3;i<data.length;i+=16)if(data[i]<250)transparent++;
+   return {width:img.naturalWidth,height:img.naturalHeight,transparentSamples:transparent};
+  };
+  const map=document.querySelector("#watch-map-img");await map.decode();
+  return {map:{width:map.naturalWidth,height:map.naturalHeight},inner:await inspect('img[src*="içkuşak.PNG"]'),outer:await inspect('img[src*="dışkuşak.PNG"]')};
+ });
+ expect(assetInfo.map.width).toBe(1152);
+ expect(assetInfo.inner.width).toBe(1024);expect(assetInfo.inner.height).toBe(1024);
+ expect(assetInfo.outer.width).toBe(1024);expect(assetInfo.outer.height).toBe(1024);
+ expect(assetInfo.inner.transparentSamples).toBeGreaterThan(0);
+ expect(assetInfo.outer.transparentSamples).toBeGreaterThan(0);
  await page.screenshot({path:"test-results/screenshots/10-admin-watch-map-390.png",fullPage:true});
 });
 test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınlaştırmada yüzde koordinatları korunur",async({page})=>{
