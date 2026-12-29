@@ -109,3 +109,19 @@ test("Kontrol noktası ekleme IndexedDB'ye yazılır ve yenilemeden sonra korunu
   await page.getByRole("button",{name:"Binalar"}).click();
   await expect(page.getByText("E2E Test Noktası")).toBeVisible();
 });
+
+test("Service worker çevrimdışı yeniden açılışı sağlar",async({page,context})=>{
+  await page.goto("/");
+  await page.evaluate(async()=>{
+    await navigator.serviceWorker.ready;
+    if(!navigator.serviceWorker.controller){
+      await new Promise(resolve=>navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));
+    }
+  });
+  await page.reload();
+  await expect(page.getByRole("heading",{name:/SAHADAKİ HER KONTROL/i})).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading",{name:/SAHADAKİ HER KONTROL/i})).toBeVisible();
+  await noHorizontalOverflow(page);
+});
