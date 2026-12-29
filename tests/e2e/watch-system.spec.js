@@ -122,7 +122,9 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  page.once("dialog",dialog=>dialog.accept("35 SMD 2344-2946"));
  await renamedRow.locator("[data-edit-watch-mgrs]").click();
  await expect(page.locator(".point-item").filter({hasText:"Nöbet Noktası Yenilendi"})).toContainText("35SMD23442946");
- const pin=page.locator('#watch-map-frame [data-watch-site][title="Nöbet Noktası Yenilendi"]');
+ const siteId=await renamedRow.locator("[data-edit-watch-name]").getAttribute("data-edit-watch-name");
+ const pin=page.locator('#watch-map-frame [data-watch-site="'+siteId+'"]');
+ await expect(pin).toHaveAttribute("title","Nöbet Noktası Yenilendi");
  const pinBox=await pin.boundingBox();
  if(!pinBox)throw new Error("Nöbet yeri işareti bulunamadı.");
  await page.mouse.move(pinBox.x+pinBox.width/2,pinBox.y+pinBox.height/2);
