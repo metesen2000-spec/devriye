@@ -9,7 +9,7 @@ test("Yönetici sorun atar, işleme alır, kanıtla çözer ve doğrular",async(
  await admin(page);
  await page.locator('#bottom-nav [data-tab="issues"]').click();
  await page.locator("[data-open-issue]").first().click();
- await expect(page.getByText("Örnek uygunsuzluk")).toBeVisible();
+ await expect(page.getByText("Örnek uygunsuzluk").first()).toBeVisible();
  await page.locator("#issue-assignee").selectOption("demo-staff");
  await page.locator("[data-save-assignee]").click();
  await expect(page.locator("#toast")).toContainText("sorumlusu kaydedildi");
