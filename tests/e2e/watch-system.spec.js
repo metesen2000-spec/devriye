@@ -49,6 +49,7 @@ test("üç kışlanın iç/dış kuşak PNG haritaları yüklenir ve IndexedDB'd
  await adminWatch(page);
  await expect(page.locator("#watch-map-img-inner")).toHaveAttribute("src",/^blob:/);
  await expect(page.locator("#watch-map-img-outer")).toHaveAttribute("src",/^blob:/);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
  await page.screenshot({path:"test-results/screenshots/10-admin-watch-map-390.png",fullPage:true});
 });
 test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınlaştırmada yüzde koordinatları korunur",async({page})=>{
