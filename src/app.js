@@ -7,7 +7,7 @@ const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",
   user:null,users:[],barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
-  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,watchZone:"inner",watchAddPoint:false,watchView:false,watchIssueSiteId:null,watchGpsId:null,watchAutoCheckBusy:false,watchMapUrl:null
+  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchMapUrl:null
 };
 let toastTimer=null,operationPending=false;
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -208,6 +208,33 @@ function adminAnalyticsView(){
 function pointQrDataUrl(point){
  if(!window.qrcode)throw new Error("QR üretici yüklenemedi.");
  const qr=window.qrcode(0,"M");qr.addData(point.qrToken||point.code);qr.make();return qr.createDataURL(5,10);
+}
+function watchMapSource(barracksId,zone){
+ const uploaded=state.maps.find(m=>m.barracksId===barracksId&&m.zone===zone);
+ if(uploaded?.blob){
+  if(state.watchMapUrl)URL.revokeObjectURL(state.watchMapUrl);
+  state.watchMapUrl=URL.createObjectURL(uploaded.blob);
+  return state.watchMapUrl;
+ }
+ const barracks=state.barracks.find(b=>b.id===barracksId);
+ return zone==="inner"?(barracks?.innerMap||"./içkuşak.PNG"):(barracks?.outerMap||"./dışkuşak.PNG");
+}
+function adminWatchView(){
+ const b=state.barracks.find(x=>x.id===state.watchBarracksId)||state.barracks[0];
+ if(!b)return pageHeading("YÖNETİCİ","Nöbet Sistemi")+emptyState("Kışla bulunamadı","Önce kışla tanımlayın.");
+ const sites=state.watchSites.filter(x=>x.barracksId===b.id&&x.zone===state.watchZone&&x.active!==false).sort((a,b)=>a.order-b.order);
+ const month=state.monthlyMonth||new Date().toISOString().slice(0,7);
+ const monthlyTasks=state.tasks.filter(t=>t.kind==="patrol"&&t.startsAt?.slice(0,7)===month).sort((a,b)=>a.startsAt.localeCompare(b.startsAt));
+ const editing=state.tasks.find(t=>t.id===state.editTaskId)||null;
+ const routes=state.routes.filter(r=>r.barracksId===b.id&&r.active!==false);
+ const staff=state.users.filter(u=>u.role==="staff"&&u.active!==false);
+ return pageHeading("YÖNETİCİ","Nöbet Sistemi","Üç kışlanın iç/dış kuşak haritaları ve aylık devriye planı.")+
+ '<label class="field"><span>Kışla seç</span><select id="watch-barracks-select">'+state.barracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
+ '<div class="tabs"><button class="tab '+(state.watchZone==="inner"?"active":"")+'" data-watch-zone="inner" type="button">İç Kuşak</button><button class="tab '+(state.watchZone==="outer"?"active":"")+'" data-watch-zone="outer" type="button">Dış Kuşak</button></div>'+
+ '<section class="card"><div class="task-top"><h2>'+esc(b.name)+' · '+(state.watchZone==="inner"?"İç Kuşak":"Dış Kuşak")+'</h2><span class="tag amber">'+sites.length+' NÖBET YERİ</span></div><div class="map-frame admin-map" id="watch-map-frame"><img id="watch-map-img" src="'+esc(watchMapSource(b.id,state.watchZone))+'" alt="'+esc(b.name)+' '+(state.watchZone==="inner"?"iç":"dış")+' kuşak haritası">'+sites.map(p=>'<button class="map-marker admin-marker" data-watch-site="'+p.id+'" style="--x:'+p.x+'%;--y:'+p.y+'%" type="button" title="'+esc(p.name)+'">'+esc(p.code.slice(-2))+'</button>').join("")+'</div><label class="field"><span>Bu kuşağın PNG haritası (yalnız bu cihazda saklanır)</span><input id="watch-map-upload" type="file" accept="image/png,.png"></label><button class="button primary full" id="watch-add-site" type="button">'+(state.watchAddPoint?"Haritada yer seçin":"＋ Nöbet yeri oluştur")+'</button><p class="footer-note">Harita üzerine dokunarak nöbet yeri ekleyin. İşaretleri sürükleyerek taşıyabilir, MGRS koordinatını düzenleyebilirsiniz.</p></section>'+
+ '<section class="card"><h2>Nöbet yerleri</h2>'+(sites.length?'<div class="point-list">'+sites.map(p=>'<div class="point-item"><span class="point-bullet">'+esc(p.code.slice(-2))+'</span><div class="point-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · '+esc(p.mgrs||"MGRS tanımsız")+'</small><div class="point-actions"><button class="text-button" data-edit-watch-mgrs="'+p.id+'" type="button">MGRS düzenle</button><button class="text-button" data-delete-watch-site="'+p.id+'" type="button">Sil</button></div></div></div>').join("")+'</div>':emptyState("Nöbet yeri tanımlı değil","Harita üzerinde konum seçerek ekleyin."))+'</section>'+
+ '<section class="card"><div class="task-top"><h2>Aylık devriye planı</h2><span class="tag">'+monthlyTasks.length+' GÖREV</span></div><label class="field"><span>Ay</span><input id="monthly-month" type="month" value="'+esc(month)+'"></label><form id="monthly-patrol-form"><input type="hidden" name="taskId" value="'+esc(editing?.id||"")+'"><label class="field"><span>Personel</span><select name="assignedTo" required>'+staff.map(u=>'<option value="'+u.id+'" '+(u.id===(editing?.assignedTo||staff[0]?.id)?"selected":"")+'>'+esc(u.displayName)+'</option>').join("")+'</select></label><label class="field"><span>Kışla</span><select name="barracksId" required>'+state.barracks.map(x=>'<option value="'+x.id+'" '+(x.id===(editing?.barracksId||b.id)?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label><label class="field"><span>Devriye rotası</span><select name="routeId" required>'+routes.map(r=>'<option value="'+r.id+'" '+(r.id===(editing?.routeId||routes[0]?.id)?"selected":"")+'>'+esc(r.name)+'</option>').join("")+'</select></label><div class="grid-two"><label class="field"><span>Tarih</span><input name="date" type="date" required value="'+esc(editing?.startsAt?.slice(0,10)||new Date().toISOString().slice(0,10))+'"></label><label class="field"><span>Başlangıç saati</span><input name="startTime" type="time" required value="'+esc(editing?new Date(editing.startsAt).toTimeString().slice(0,5):"08:00")+'"></label></div><label class="field"><span>Bitiş saati</span><input name="endTime" type="time" required value="'+esc(editing?new Date(editing.dueAt).toTimeString().slice(0,5):"09:00")+'"></label><label class="field"><span>Görev notu</span><textarea name="note" rows="2">'+esc(editing?.note||"Aylık devriye görevi.")+'</textarea></label><button class="button primary full" type="submit">'+(editing?"Görevi güncelle":"Aylık devriye görevi oluştur")+'</button>'+(editing?'<button class="text-button full" data-cancel-task-edit type="button">Düzenlemeyi iptal et</button>':"")+'</form></section>'+
+ '<section class="card"><h2>'+esc(month)+' · Planlanan devriyeler</h2>'+(monthlyTasks.length?monthlyTasks.map(t=>'<div class="record-row"><strong>'+esc(t.title)+'</strong><small>'+esc(state.users.find(u=>u.id===t.assignedTo)?.displayName||"Personel")+' · '+localDate(t.startsAt)+' · '+localTime(t.startsAt)+'–'+localTime(t.dueAt)+'</small><button class="text-button" data-edit-monthly-task="'+t.id+'" type="button">Düzenle</button></div>').join(""):emptyState("Bu ay için devriye planı yok","Yukarıdaki formdan görev oluşturun."))+'</section>';
 }
 function adminBuildingsView(){
  const b=activeBarracks();
