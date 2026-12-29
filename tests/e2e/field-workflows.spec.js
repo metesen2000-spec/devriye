@@ -1,4 +1,18 @@
 import {test,expect} from "@playwright/test";
+import * as mgrs from "../../src/vendor/mgrs.esm.js";
+
+const TEST_MGRS=mgrs.forward([0,0],4);
+async function setFirstPointMgrs(page){
+ await page.evaluate(value=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open("devriye-field-demo",4);request.onerror=()=>reject(request.error);request.onsuccess=()=>{
+   const db=request.result,tx=db.transaction("points","readwrite"),store=tx.objectStore("points"),get=store.get("k1-i-01");
+   get.onsuccess=()=>{store.put({...get.result,mgrs:value})};get.onerror=()=>reject(get.error);
+   tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error);
+  };
+ }),TEST_MGRS);
+ await page.reload();
+ await staff(page);
+}
 
 async function staff(page){
  await page.goto("/");
@@ -9,6 +23,7 @@ test("GPS yalnız tanımlı 10 m MGRS karesinde kontrol noktasını kabul eder",
  await context.grantPermissions(["geolocation"]);
  await context.setGeolocation({latitude:0,longitude:0,accuracy:4});
  await staff(page);
+ await setFirstPointMgrs(page);
  await page.locator("#view [data-start-task]").click();
  await expect(page.locator("[data-manual-code]")).toBeVisible();
  page.once("dialog",dialog=>dialog.accept("DEMO-IC-01"));
