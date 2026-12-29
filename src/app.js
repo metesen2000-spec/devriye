@@ -212,7 +212,7 @@ function adminHomeView(){
  (late.length?'<div class="attention-item"><span class="tag red">GECİKMİŞ</span><strong>'+late.length+' sorun termini geçti</strong></div>':'<p class="subtitle">Gecikmiş sorun bulunmuyor.</p>')+
  (open.length?'<div class="attention-item"><span class="tag amber">AÇIK</span><strong>'+open.length+' açık sorun (atanmamış dahil)</strong></div>':'<p class="subtitle">Açık sorun bulunmuyor.</p>')+
  (recentMissed.length?'<div class="attention-item"><span class="tag red">SON 7 GÜN</span><strong>'+recentMissed.length+' kaçırılan kontrol</strong></div>':'<p class="subtitle">Son 7 günde kaçırılan kontrol yok.</p>')+
- '</section><div class="nav-grid"><button class="nav-card" data-tab-go="issues" type="button"><strong>! Sorunları yönet</strong><small>Atama, kanıt ve doğrulama</small></button><button class="nav-card" data-tab-go="records" type="button"><strong>▤ Kayıtlar</strong><small>Denetim kayıtları</small></button></div>';
+ '</section><div class="nav-grid"><button class="nav-card" data-tab-go="issues" type="button"><strong>! Sorunları yönet</strong><small>Atama, kanıt ve doğrulama</small></button><button class="nav-card" data-tab-go="watch" type="button"><strong>◉ Nöbet Sistemi</strong><small>İç/dış kuşak haritaları ve aylık plan</small></button><button class="nav-card" data-tab-go="records" type="button"><strong>▤ Kayıtlar</strong><small>Denetim kayıtları</small></button></div>';
 }
 function adminIssuesView(){
  if(state.selectedIssueId)return adminIssueDetailView(state.selectedIssueId);
