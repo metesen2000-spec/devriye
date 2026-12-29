@@ -271,6 +271,7 @@ test("eski cihaz harita ayarları varsayılan PNG'ye düzeltilir, kullanıcını
   };
  }));
  await page.reload();
+ await page.locator('#view .role-card').first().waitFor();
  const result=await page.evaluate(()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
    const db=req.result,tx=db.transaction(["barracks","maps"],"readonly");
