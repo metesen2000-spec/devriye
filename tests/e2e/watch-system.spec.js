@@ -163,3 +163,30 @@ test("Nöbet yeri çift dokunmada tek kontrol kaydı oluşturur",async({page})=>
  }));
  expect(logs).toBe(1);
 });
+
+
+test("IndexedDB v3'ten v4'e geçiş mevcut kayıtları korur ve nöbet depolarını oluşturur",async({page})=>{
+ await page.goto("/manifest.webmanifest");
+ await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open("devriye-field-demo",3);
+  request.onupgradeneeded=()=>request.result.createObjectStore("records",{keyPath:"id"});
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>{
+   const db=request.result,tx=db.transaction("records","readwrite");
+   tx.objectStore("records").put({id:"migration-record",formTitle:"Migration Koruma Kaydı",createdByName:"Demo Personel",createdAt:new Date().toISOString(),formVersion:1,passed:true,score:100});
+   tx.oncomplete=()=>{db.close();resolve()};
+   tx.onerror=()=>reject(tx.error);
+  };
+ }));
+ await chooseRole(page,"admin");
+ await page.locator('#bottom-nav [data-tab="records"]').click();
+ await expect(page.getByText("Migration Koruma Kaydı")).toBeVisible();
+ const stores=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open("devriye-field-demo",4);
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>{const db=request.result;resolve([...db.objectStoreNames]);db.close()};
+ }));
+ expect(stores).toContain("watchSites");
+ expect(stores).toContain("watchSchedules");
+ expect(stores).toContain("watchLogs");
+});
