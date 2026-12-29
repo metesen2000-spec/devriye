@@ -38,7 +38,7 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  await page.locator("#watch-add-site").click();
  const image=page.locator("#watch-map-img"),box=await image.boundingBox();
  if(!box)throw new Error("Nöbet haritası boyutlandırılamadı.");
- await page.mouse.click(box.x+box.width*.12,box.y+box.height*.12);
+ await page.mouse.click(box.x+box.width*.85,box.y+box.height*.85);
  const row=page.locator(".point-item").filter({hasText:"Test Nöbet Yeri"});
  await expect(row).toBeVisible();
  await expect(row).toContainText("35SMD23442946");
@@ -106,6 +106,7 @@ test("GPS hata payı yüksekse elle teyit ister; nöbet eksikliği sorun akış�
  await page.locator("[data-watch-issue]").first().click();
  await page.locator("#watch-issue-description").fill("Nöbet yerinde örnek eksiklik.");
  await page.locator("[data-save-watch-issue]").click();
+ await expect(page.locator("#toast")).toContainText("Nöbet yeri eksikliği sorun kaydına aktarıldı");
  await page.getByRole("button",{name:"Rol değiştir"}).click();
  await chooseRole(page,"admin");
  await page.locator('#bottom-nav [data-tab="issues"]').click();
