@@ -7,7 +7,7 @@ import {readNfcToken,writeNfcToken} from "./field-services.js";
 const $=id=>document.getElementById(id);
 const db=new DevriyeDB();
 const state={
-  role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",
+  role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",staffIdentity:null,
   user:null,users:[],media:[],institutionName:"Demo Birlik",theme:"dark",barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
   barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{}
 };
@@ -55,6 +55,7 @@ function render(){
   document.body.dataset.tab=state.tab||"";
   document.body.dataset.form=state.selectedFormId||"";
   if(!state.role){nav.hidden=true;view.innerHTML=welcomeView();bindWelcome();return}
+  if(state.role==="staff"&&!state.staffIdentity){nav.hidden=true;view.innerHTML=staffIdentityView();bindStaffIdentity();return}
   nav.hidden=false;
   if(state.role==="admin"){
     view.innerHTML=adminView();
@@ -71,7 +72,22 @@ function renderNav(labels,keys,icons){
   document.querySelectorAll("#bottom-nav [data-tab]").forEach(button=>button.addEventListener("click",()=>{state.tab=button.dataset.tab;state.selectedFormId=null;render()}));
 }
 function welcomeView(){
- return '<div class="eyebrow">SAHA DENETİMİ · DEVRİYE</div><h1 class="page-title">SAHADAKİ HER KONTROL<br><span class="accent">TEK UYGULAMADA</span></h1><p class="subtitle">Saha görevleri, devriye ve denetim kayıtları.</p><section class="card role-select"><span class="tag amber">DEMO SÜRÜMÜ</span><h2>Devam etmek için rol seçin</h2><div class="role-grid"><button class="role-card" data-role="staff" type="button"><span class="role-icon">◉</span><strong>Saha Personeli</strong><small>Bugün, formlar, devriye ve sorunlar</small></button><button class="role-card" data-role="admin" type="button"><span class="role-icon">▦</span><strong>Yönetici</strong><small>Gözetim, kayıtlar ve bina tanımları</small></button></div></section><p class="footer-note">Bu sürüm yerel demo verileriyle çalışır. Rol seçimi gerçek kimlik doğrulaması değildir.</p>';
+ return '<div class="eyebrow">SAHA DENETİMİ · DEVRİYE</div><section class="card role-select"><span class="tag amber">DEMO SÜRÜMÜ</span><h2>Devam etmek için rol seçin</h2><div class="role-grid"><button class="role-card" data-role="staff" type="button"><span class="role-icon">◉</span><strong>Saha Personeli</strong><small>Bugün, formlar, devriye ve sorunlar</small></button><button class="role-card" data-role="admin" type="button"><span class="role-icon">▦</span><strong>Yönetici</strong><small>Gözetim, kayıtlar ve bina tanımları</small></button></div></section><p class="footer-note">Bu sürüm yerel demo verileriyle çalışır. Rol seçimi gerçek kimlik doğrulaması değildir.</p>';
+}
+function staffIdentityView(){
+ return '<div class="eyebrow">SAHA PERSONELİ · BİLGİ GİRİŞİ</div><section class="card staff-identity-card"><h2>Personel Bilgileri</h2><form id="staff-identity-form"><label class="field"><span>Ad soyad</span><input name="fullName" type="text" autocomplete="name" maxlength="100" required></label><label class="field"><span>Sicil</span><input name="registryNumber" type="text" autocomplete="off" maxlength="40" required></label><label class="field"><span>Birlik</span><input name="unit" type="text" autocomplete="organization" maxlength="120" required></label><label class="field"><span>Devriye saati</span><input name="patrolTime" type="time" required></label><button class="button primary full" type="submit">Devam et</button></form></section>';
+}
+function bindStaffIdentity(){
+ const form=$("staff-identity-form");
+ if(!form)return;
+ form.addEventListener("submit",event=>{
+  event.preventDefault();
+  const values=Object.fromEntries(new FormData(form).entries());
+  const identity={fullName:String(values.fullName||"").trim(),registryNumber:String(values.registryNumber||"").trim(),unit:String(values.unit||"").trim(),patrolTime:String(values.patrolTime||"")};
+  if(!identity.fullName||!identity.registryNumber||!identity.unit||!identity.patrolTime){toast("Lütfen tüm bilgileri doldurun.");return}
+  state.staffIdentity=identity;
+  render();
+ });
 }
 function bindWelcome(){
  document.querySelectorAll("#view .role-card[data-role]").forEach(button=>button.addEventListener("click",async()=>{
@@ -214,7 +230,7 @@ function staffIssuesView(){
 function accountView(role){
  const user=state.user||{displayName:role==="admin"?"Demo Yönetici":"Demo Saha Personeli",phone:""};
  return pageHeading(role==="admin"?"YÖNETİCİ":"SAHA PERSONELİ","Hesabım","Demo oturumu")+
- '<section class="card"><div class="eyebrow">OTURUM BİLGİLERİ</div><h2>'+esc(user.displayName)+'</h2><p class="subtitle">'+esc(role==="admin"?"Yönetici":"Saha Personeli")+'</p><span class="tag amber">DEMO HESAP</span></section>'+
+ '<section class="card"><div class="eyebrow">OTURUM BİLGİLERİ</div><h2>'+esc(role==="staff"&&state.staffIdentity?state.staffIdentity.fullName:user.displayName)+'</h2><p class="subtitle">'+esc(role==="admin"?"Yönetici":"Saha Personeli")+'</p><span class="tag amber">DEMO HESAP</span></section>'+
  (role==="admin"?'<div class="nav-grid"><button class="nav-card" data-admin-sub="team" type="button"><strong>♙ Ekip</strong><small>Personel görev durumu</small></button><button class="nav-card" data-admin-sub="analytics" type="button"><strong>▥ Analitik</strong><small>Faaliyet özeti</small></button></div>':"")+
  '<p class="footer-note">Bu demo oturumu gerçek kullanıcı doğrulaması veya yetki sınırı sağlamaz.</p>';
 }
@@ -877,7 +893,7 @@ function bindWatchAdmin(){
  document.querySelectorAll("[data-edit-monthly-task]").forEach(button=>button.addEventListener("click",()=>{state.editTaskId=button.dataset.editMonthlyTask;render()}));
  document.querySelectorAll("[data-cancel-task-edit]").forEach(button=>button.addEventListener("click",()=>{state.editTaskId=null;render()}));
 }
-$("role-switch").addEventListener("click",()=>{state.role=null;state.tab="today";state.selectedFormId=null;render()});
+$("role-switch").addEventListener("click",()=>{state.role=null;state.tab="today";state.selectedFormId=null;state.staffIdentity=null;render()});
 async function init(){
  try{
   await db.open();await seedDemo(db);
