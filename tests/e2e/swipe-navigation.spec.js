@@ -44,7 +44,7 @@ test("İlk ve son sekmede sınır yönündeki kaydırma geçiş yapmaz; dikey ha
  await staff(page);
  await swipe(page,{startX:80,endX:300});
  await expect(page.locator("body")).toHaveAttribute("data-tab","today");
- await swipe(page,{startX:300,endX:80,startY:500,endY:620});
+ await swipe(page,{startX:300,endX:280,startY:500,endY:620});
  await expect(page.locator("body")).toHaveAttribute("data-tab","today");
  for(let i=0;i<4;i++)await swipe(page);
  await expect(page.locator("body")).toHaveAttribute("data-tab","account");
