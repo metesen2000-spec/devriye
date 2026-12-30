@@ -27,11 +27,13 @@ test("Saha personeli sekmeleri kaydırmayla sıralı değişir ve form yanıtı 
  await expect(page.locator('#bottom-nav [data-tab="forms"]')).toHaveClass(/active/);
  await page.locator("#view [data-open-form]").first().click();
  await page.locator('input[name="answer-q1"][value="yes"]').check();
+ await page.locator('textarea[name="answer-q11"]').fill("Kaydırma sırasında korunacak not.");
  await swipe(page);
  await expect(page.locator("body")).toHaveAttribute("data-tab","patrol");
  await swipe(page,{startX:80,endX:300});
  await expect(page.locator("body")).toHaveAttribute("data-tab","forms");
  await expect(page.locator('input[name="answer-q1"][value="yes"]')).toBeChecked();
+ await expect(page.locator('textarea[name="answer-q11"]')).toHaveValue("Kaydırma sırasında korunacak not.");
  await expect(page.locator('#bottom-nav [data-tab="forms"]')).toHaveClass(/active/);
  await swipe(page);
  await expect(page.locator("body")).toHaveAttribute("data-tab","patrol");
@@ -57,4 +59,27 @@ test("Ekranın kenarından başlayan hareket sayfa değiştirmez",async({page})=
  await expect(page.locator("body")).toHaveAttribute("data-tab","today");
  await swipe(page,{startX:382,endX:180});
  await expect(page.locator("body")).toHaveAttribute("data-tab","today");
+});
+
+test("Nöbet haritasındaki GPS takibi sekme değiştirirken sürer",async({page})=>{
+ await page.addInitScript(()=>{
+  let cleared=0;
+  Object.defineProperty(navigator,"geolocation",{configurable:true,value:{
+   watchPosition:()=>1,
+   clearWatch:()=>{cleared++},
+   getCurrentPosition:()=>{}
+  }});
+  Object.defineProperty(window,"__gpsCleared",{get:()=>cleared});
+ });
+ await staff(page);
+ await page.locator('#bottom-nav [data-tab="patrol"]').click();
+ await page.locator("[data-open-watch-map]").click();
+ await expect.poll(()=>page.evaluate(()=>window.__gpsCleared)).toBe(0);
+ await swipe(page);
+ await expect(page.locator("body")).toHaveAttribute("data-tab","issues");
+ expect(await page.evaluate(()=>window.__gpsCleared)).toBe(0);
+ await swipe(page,{startX:80,endX:300});
+ await expect(page.locator("body")).toHaveAttribute("data-tab","patrol");
+ await page.locator("[data-close-watch-map]").click();
+ expect(await page.evaluate(()=>window.__gpsCleared)).toBe(1);
 });
