@@ -811,39 +811,44 @@ function bindAdmin(){
    catch(error){toast("İşaret kaydedilemedi: "+error.message)}
   }));
   let activeDrag=null;
-  frame.querySelectorAll("[data-building-marker]").forEach(pin=>{
-   pin.addEventListener("pointerdown",event=>{
-    if(event.button!==0&&event.pointerType!=="touch")return;
-    event.preventDefault();event.stopPropagation();
-    activeDrag={pin,pointerId:event.pointerId,legacy:pin.dataset.buildingMarker.startsWith("legacy:"),id:pin.dataset.buildingMarker.slice(pin.dataset.buildingMarker.indexOf(":")+1)};
-    try{pin.setPointerCapture(event.pointerId)}catch{}
-   });
-   pin.addEventListener("pointermove",event=>{
-    if(!activeDrag||activeDrag.pin!==pin||activeDrag.pointerId!==event.pointerId)return;
-    event.preventDefault();event.stopPropagation();
-    const pos=getPosition(event);pin.dataset.x=String(pos.x);pin.dataset.y=String(pos.y);
-    pin.style.setProperty("--x",pos.x+"%");pin.style.setProperty("--y",pos.y+"%");
-   });
-   const finish=event=>{
-    if(!activeDrag||activeDrag.pin!==pin||event.pointerId!==activeDrag.pointerId)return;
-    event.preventDefault();event.stopPropagation();
-    const drag=activeDrag;activeDrag=null;
-    const x=Number(pin.dataset.x),y=Number(pin.dataset.y);
-    (async()=>{
-     try{
-      if(drag.legacy){
-       const point=state.points.find(p=>p.id===drag.id);if(!point)return;
-       point.x=x;point.y=y;await db.put("points",point);
-      }else{
-       const item=state.buildingMarkers.find(p=>p.id===drag.id&&p.barracksId===state.barracksId);
-       if(!item)return;await db.put("buildingMarkers",{...item,x,y,updatedAt:new Date().toISOString()});state.buildingMarkers=await db.all("buildingMarkers");
-      }
-      toast("İşaret konumu otomatik kaydedildi.");
-     }catch(error){toast("Konum kaydedilemedi: "+error.message);render()}
-    })();
-   };
-   pin.addEventListener("pointerup",finish);pin.addEventListener("pointercancel",finish);
-  });
+  const saveDraggedMarker=async()=>{
+   if(!activeDrag)return;
+   const drag=activeDrag;activeDrag=null;
+   const x=Number(drag.pin.dataset.x),y=Number(drag.pin.dataset.y);
+   try{
+    if(drag.legacy){
+     const point=state.points.find(p=>p.id===drag.id);if(!point)return;
+     point.x=x;point.y=y;await db.put("points",point);
+    }else{
+     const item=state.buildingMarkers.find(p=>p.id===drag.id&&p.barracksId===state.barracksId);
+     if(!item)return;
+     await db.put("buildingMarkers",{...item,x,y,updatedAt:new Date().toISOString()});
+     state.buildingMarkers=await db.all("buildingMarkers");
+    }
+    toast("İşaret konumu otomatik kaydedildi.");
+   }catch(error){toast("Konum kaydedilemedi: "+error.message);render()}
+  };
+  frame.addEventListener("pointerdown",event=>{
+   const pin=event.target.closest?.("[data-building-marker]");
+   if(!pin||!frame.contains(pin))return;
+   if(event.button!==0&&event.pointerType!=="touch")return;
+   event.preventDefault();event.stopPropagation();
+   activeDrag={pin,pointerId:event.pointerId,legacy:pin.dataset.buildingMarker.startsWith("legacy:"),id:pin.dataset.buildingMarker.slice(pin.dataset.buildingMarker.indexOf(":")+1)};
+   try{pin.setPointerCapture(event.pointerId)}catch{}
+  },{passive:false});
+  window.addEventListener("pointermove",event=>{
+   if(!activeDrag||activeDrag.pointerId!==event.pointerId)return;
+   event.preventDefault();event.stopPropagation();
+   const pos=getPosition(event);activeDrag.pin.dataset.x=String(pos.x);activeDrag.pin.dataset.y=String(pos.y);
+   activeDrag.pin.style.setProperty("--x",pos.x+"%");activeDrag.pin.style.setProperty("--y",pos.y+"%");
+  },{passive:false});
+  const finishDrag=event=>{
+   if(!activeDrag||activeDrag.pointerId!==event.pointerId)return;
+   event.preventDefault();event.stopPropagation();
+   saveDraggedMarker();
+  };
+  window.addEventListener("pointerup",finishDrag,{passive:false});
+  window.addEventListener("pointercancel",finishDrag,{passive:false});
  }
  document.querySelectorAll("[data-show-qr]").forEach(button=>button.addEventListener("click",()=>{state.qrPointId=button.dataset.showQr;render()}));
  document.querySelectorAll("[data-close-qr]").forEach(button=>button.addEventListener("click",()=>{state.qrPointId=null;render()}));
