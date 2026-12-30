@@ -29,7 +29,7 @@ function activePatrol(userId){return state.patrols.find(p=>p.userId===userId&&p.
 function assignedTasks(userId){return state.tasks.filter(t=>t.assignedTo===userId).sort((a,b)=>a.startsAt.localeCompare(b.startsAt))}
 async function refresh(){
   const repo=new DevriyeRepository(db);
-  const [users,barracks,buildings,points,routes,tasks,forms,formVersions,records,issues,patrols,events,incidentReports,media,maps,watchSites,watchSchedules,watchLogs,settings]=await Promise.all([
+  const [users,barracks,buildings,points,routes,tasks,forms,formVersions,records,issues,patrols,events,incidentReports,media,maps,watchSites,watchSchedules,watchLogs,settings,buildingMarkers]=await Promise.all([
     db.all("users"),repo.listBarracks(),db.all("buildings"),db.all("points"),db.all("routes"),db.all("tasks"),
     repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols(),db.all("events"),db.all("incidentReports"),db.all("media"),db.all("maps"),db.all("watchSites"),db.all("watchSchedules"),db.all("watchLogs"),db.all("settings"),db.all("buildingMarkers")
   ]);
@@ -41,7 +41,7 @@ async function refresh(){
       await db.put("tasks",missed);Object.assign(task,missed);
     }
   }
-  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;state.media=media;state.maps=maps;state.watchSites=watchSites;state.watchSchedules=watchSchedules;state.watchLogs=watchLogs;state.buildingMarkers=arguments[19]||[];state.institutionName=settings.find(x=>x.id==="institution")?.name||"Demo Birlik";
+  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;state.media=media;state.maps=maps;state.watchSites=watchSites;state.watchSchedules=watchSchedules;state.watchLogs=watchLogs;state.buildingMarkers=buildingMarkers||[];state.institutionName=settings.find(x=>x.id==="institution")?.name||"Demo Birlik";
   state.user=users.find(u=>u.id===(state.role==="admin"?state.adminId:state.staffId))||null;
 }
 function applyTheme(theme){
