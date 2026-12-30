@@ -8,6 +8,14 @@ fs.mkdirSync("test-results/screenshots",{recursive:true});
 async function chooseRole(page,role){
  await page.goto("/");
  await page.locator('#view .role-card[data-role="'+role+'"]').click();
+ if(role==="staff"){
+  await expect(page.locator("#staff-identity-form")).toBeVisible();
+  await page.locator('input[name="fullName"]').fill("Test Saha Personeli");
+  await page.locator('input[name="registryNumber"]').fill("TEST-01");
+  await page.locator('input[name="unit"]').fill("Test Birliği");
+  await page.locator('input[name="patrolTime"]').fill("08:00");
+  await page.locator("#staff-identity-form button[type=submit]").click();
+ }
  await expect(page.locator("body")).toHaveAttribute("data-current-role",role);
 }
 async function adminWatch(page){
