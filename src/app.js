@@ -9,7 +9,7 @@ const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",staffIdentity:null,
   user:null,users:[],media:[],institutionName:"Demo Birlik",theme:"dark",barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
-  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{}
+  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{},buildingMarkers:[]
 };
 let toastTimer=null,operationPending=false,swipeGesture=null,swipeEnterDirection=0;
 const swipeDrafts=new Map();
@@ -31,7 +31,7 @@ async function refresh(){
   const repo=new DevriyeRepository(db);
   const [users,barracks,buildings,points,routes,tasks,forms,formVersions,records,issues,patrols,events,incidentReports,media,maps,watchSites,watchSchedules,watchLogs,settings]=await Promise.all([
     db.all("users"),repo.listBarracks(),db.all("buildings"),db.all("points"),db.all("routes"),db.all("tasks"),
-    repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols(),db.all("events"),db.all("incidentReports"),db.all("media"),db.all("maps"),db.all("watchSites"),db.all("watchSchedules"),db.all("watchLogs"),db.all("settings")
+    repo.listForms(),db.all("formVersions"),repo.listRecords(),repo.listIssues(),repo.listPatrols(),db.all("events"),db.all("incidentReports"),db.all("media"),db.all("maps"),db.all("watchSites"),db.all("watchSchedules"),db.all("watchLogs"),db.all("settings"),db.all("buildingMarkers")
   ]);
   state.users=users;state.barracks=barracks;state.buildings=buildings;state.points=points;state.routes=routes;state.tasks=tasks;
   const refreshNow=Date.now();
@@ -41,7 +41,7 @@ async function refresh(){
       await db.put("tasks",missed);Object.assign(task,missed);
     }
   }
-  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;state.media=media;state.maps=maps;state.watchSites=watchSites;state.watchSchedules=watchSchedules;state.watchLogs=watchLogs;state.institutionName=settings.find(x=>x.id==="institution")?.name||"Demo Birlik";
+  state.forms=forms;state.formVersions=formVersions;state.records=records;state.issues=issues;state.patrols=patrols;state.events=events;state.incidentReports=incidentReports;state.media=media;state.maps=maps;state.watchSites=watchSites;state.watchSchedules=watchSchedules;state.watchLogs=watchLogs;state.buildingMarkers=arguments[19]||[];state.institutionName=settings.find(x=>x.id==="institution")?.name||"Demo Birlik";
   state.user=users.find(u=>u.id===(state.role==="admin"?state.adminId:state.staffId))||null;
 }
 function applyTheme(theme){
@@ -449,15 +449,7 @@ function adminWatchView(){
  '<section class="card"><div class="task-top"><h2>Aylık devriye planı</h2><span class="tag">'+monthlyTasks.length+' GÖREV</span></div><label class="field"><span>Ay</span><input id="monthly-month" type="month" value="'+esc(month)+'"></label><form id="monthly-patrol-form"><input type="hidden" name="taskId" value="'+esc(editing?.id||"")+'"><label class="field"><span>Personel</span><select name="assignedTo" required>'+staff.map(u=>'<option value="'+u.id+'" '+(u.id===(editing?.assignedTo||staff[0]?.id)?"selected":"")+'>'+esc(u.displayName)+'</option>').join("")+'</select></label><input type="hidden" name="barracksId" value="'+b.id+'"><label class="field"><span>Devriye rotası</span><select name="routeId" required>'+routes.map(r=>'<option value="'+r.id+'" '+(r.id===(editing?.routeId||routes[0]?.id)?"selected":"")+'>'+esc(r.name)+'</option>').join("")+'</select></label><div class="grid-two"><label class="field"><span>Tarih</span><input name="date" type="date" required value="'+esc(editing?.startsAt?.slice(0,10)||new Date().toISOString().slice(0,10))+'"></label><label class="field"><span>Başlangıç saati</span><input name="startTime" type="time" required value="'+esc(editing?new Date(editing.startsAt).toTimeString().slice(0,5):"08:00")+'"></label></div><label class="field"><span>Bitiş saati</span><input name="endTime" type="time" required value="'+esc(editing?new Date(editing.dueAt).toTimeString().slice(0,5):"09:00")+'"></label><label class="field"><span>Görev notu</span><textarea name="note" rows="2">'+esc(editing?.note||"Aylık devriye görevi.")+'</textarea></label><button class="button primary full" type="submit">'+(editing?"Görevi güncelle":"Aylık devriye görevi oluştur")+'</button>'+(editing?'<button class="text-button full" data-cancel-task-edit type="button">Düzenlemeyi iptal et</button>':"")+'</form></section>'+
  '<section class="card"><h2>'+esc(month)+' · Planlanan devriyeler</h2>'+(monthlyTasks.length?monthlyTasks.map(t=>'<div class="record-row"><strong>'+esc(t.title)+'</strong><small>'+esc(state.users.find(u=>u.id===t.assignedTo)?.displayName||"Personel")+' · '+localDate(t.startsAt)+' · '+localTime(t.startsAt)+'–'+localTime(t.dueAt)+'</small><button class="text-button" data-edit-monthly-task="'+t.id+'" type="button">Düzenle</button></div>').join(""):emptyState("Bu ay için devriye planı yok","Yukarıdaki formdan görev oluşturun."))+'</section>';
 }
-function readBuildingMarkers(){
- try{
-  const value=JSON.parse(localStorage.getItem("devriye-building-markers-v1")||"[]");
-  return Array.isArray(value)?value.filter(item=>item&&typeof item.id==="string"&&typeof item.barracksId==="string"&&(item.zone==="inner"||item.zone==="outer")&&Number.isFinite(Number(item.x))&&Number.isFinite(Number(item.y))):[];
- }catch{return []}
-}
-function saveBuildingMarkers(markers){
- localStorage.setItem("devriye-building-markers-v1",JSON.stringify(markers));
-}
+function readBuildingMarkers(){return state.buildingMarkers||[]}
 function adminBuildingsView(){
  const b=activeBarracks();
  if(!b)return pageHeading("YÖNETİCİ · BİNALAR","Binalar")+emptyState("Kışla tanımlı değil","Demo veri tabanında kışla bulunamadı.");
@@ -815,7 +807,7 @@ function bindAdmin(){
   document.querySelectorAll("[data-add-building-marker]").forEach(button=>button.addEventListener("click",()=>{
    const zone=button.dataset.addBuildingMarker,all=readBuildingMarkers();
    const item={id:crypto.randomUUID(),barracksId:state.barracksId,zone,x:50,y:50,createdAt:new Date().toISOString()};
-   try{saveBuildingMarkers([...all,item]);render();toast((zone==="inner"?"İç":"Dış")+" kuşak işareti eklendi.");}
+   try{await db.put("buildingMarkers",item);state.buildingMarkers=await db.all("buildingMarkers");render();toast((zone==="inner"?"İç":"Dış")+" kuşak işareti eklendi.");}
    catch(error){toast("İşaret kaydedilemedi: "+error.message)}
   }));
   let activeDrag=null;
@@ -843,8 +835,8 @@ function bindAdmin(){
        const point=state.points.find(p=>p.id===drag.id);if(!point)return;
        point.x=x;point.y=y;await db.put("points",point);
       }else{
-       const all=readBuildingMarkers(),index=all.findIndex(p=>p.id===drag.id&&p.barracksId===state.barracksId);
-       if(index<0)return;all[index]={...all[index],x,y,updatedAt:new Date().toISOString()};saveBuildingMarkers(all);
+       const item=state.buildingMarkers.find(p=>p.id===drag.id&&p.barracksId===state.barracksId);
+       if(!item)return;await db.put("buildingMarkers",{...item,x,y,updatedAt:new Date().toISOString()});state.buildingMarkers=await db.all("buildingMarkers");
       }
       toast("İşaret konumu otomatik kaydedildi.");
      }catch(error){toast("Konum kaydedilemedi: "+error.message);render()}
