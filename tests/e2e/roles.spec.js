@@ -28,12 +28,21 @@ test("390 px: staff ve admin ekranları açılır, navigasyon çalışır ve ta�
   page.on("pageerror",error=>pageErrors.push(error.message));
   page.on("console",message=>{if(message.type()==="error")consoleMessages.push(message.text())});
   await page.goto("/");
-  await expect(page.getByRole("heading",{name:/SAHADAKİ HER KONTROL/i})).toBeVisible();
+  await expect(page.locator("#view .eyebrow")).toHaveText("SAHA DENETİMİ · DEVRİYE");
+  await expect(page.locator("#view .page-title")).toHaveCount(0);
+  await expect(page.locator("#view .subtitle")).toHaveCount(0);
+  await expect(page.locator(".brand-logo")).toBeVisible();
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
   await snap(page,"00-rol-secimi");
 
   await page.locator('.role-card[data-role="staff"]').click();
+  await expect(page.locator("#staff-identity-form")).toBeVisible();
+  await page.locator('input[name="fullName"]').fill("Demo Saha Personeli");
+  await page.locator('input[name="registryNumber"]').fill("123456");
+  await page.locator('input[name="unit"]').fill("Demo Birlik");
+  await page.locator('input[name="patrolTime"]').fill("08:00");
+  await page.locator("#staff-identity-form button[type=submit]").click();
   await expect(page.locator("#bottom-nav button")).toHaveCount(5);
   await expect(page.getByRole("heading",{name:"Görevlerin"})).toBeVisible();
   await noHorizontalOverflow(page);
@@ -173,10 +182,10 @@ test("Service worker çevrimdışı yeniden açılışı sağlar",async({page,co
     }
   });
   await page.reload();
-  await expect(page.getByRole("heading",{name:/SAHADAKİ HER KONTROL/i})).toBeVisible();
+  await expect(page.locator("#view .eyebrow")).toHaveText("SAHA DENETİMİ · DEVRİYE");
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading",{name:/SAHADAKİ HER KONTROL/i})).toBeVisible();
+  await expect(page.locator("#view .eyebrow")).toHaveText("SAHA DENETİMİ · DEVRİYE");
   await noHorizontalOverflow(page);
   await assertTouchTargets(page);
 });
