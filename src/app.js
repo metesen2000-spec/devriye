@@ -799,7 +799,7 @@ function bindAdmin(){
  if(frame){
   const image=frame.querySelector(".building-base-map");
   const getPosition=event=>{
-   const rect=image.getBoundingClientRect(),half=16;
+   const rect=image.getBoundingClientRect(),half=22;
    const px=Math.max(half,Math.min(rect.width-half,event.clientX-rect.left));
    const py=Math.max(half,Math.min(rect.height-half,event.clientY-rect.top));
    return {x:rect.width?px/rect.width*100:50,y:rect.height?py/rect.height*100:50};
