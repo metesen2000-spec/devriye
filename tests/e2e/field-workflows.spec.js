@@ -17,6 +17,12 @@ async function setFirstPointMgrs(page){
 async function staff(page){
  await page.goto("/");
  await page.locator('#view .role-card[data-role="staff"]').click();
+ await expect(page.locator("#staff-identity-form")).toBeVisible();
+ await page.locator('input[name="fullName"]').fill("Test Saha Personeli");
+ await page.locator('input[name="registryNumber"]').fill("TEST-01");
+ await page.locator('input[name="unit"]').fill("Test Birliği");
+ await page.locator('input[name="patrolTime"]').fill("08:00");
+ await page.locator("#staff-identity-form button[type=submit]").click();
  await expect(page.locator("body")).toHaveAttribute("data-current-role","staff");
 }
 test("GPS yalnız tanımlı 10 m MGRS karesinde kontrol noktasını kabul eder",async({page,context})=>{
