@@ -1,7 +1,7 @@
 const DB_NAME = "devriye-field-demo";
 import {positionToMgrs10m} from "./geo.js";
 
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const STORES = {
   users: [["role","role"],["active","active"]],
   barracks: [["active","active"]],
@@ -22,6 +22,7 @@ const STORES = {
   watchSites: [["barracksId","barracksId"],["zone","zone"],["active","active"]],
   watchSchedules: [["userId","userId"],["barracksId","barracksId"],["month","month"],["startsAt","startsAt"]],
   watchLogs: [["userId","userId"],["siteId","siteId"],["scheduleId","scheduleId"],["checkedAt","checkedAt"]],
+  buildingMarkers: [["barracksId","barracksId"],["zone","zone"]],
   settings: []
 };
 function requestResult(request) {
