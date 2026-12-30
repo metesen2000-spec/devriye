@@ -76,9 +76,9 @@ window.addEventListener("popstate",()=>{
  }
 });
 document.addEventListener("click",event=>{
- const back=event.target instanceof Element&&event.target.closest("[data-back-forms],[data-incident-back],[data-issues-back],[data-records-back],[data-close-watch-map],[data-cancel-watch-issue],[data-close-qr],[data-cancel-task-edit]");
+ const back=event.target instanceof Element&&event.target.closest("[data-back-forms],[data-incident-back],[data-issues-back],[data-records-back],[data-close-watch-map],[data-cancel-watch-issue],[data-close-qr],[data-cancel-task-edit],[data-watch-back]");
  if(!back)return;
- event.preventDefault();event.stopImmediatePropagation();requestAppBack();
+ event.preventDefault();event.stopImmediatePropagation();if(back.matches("[data-close-watch-map]"))stopWatchGps();requestAppBack();
 },true);
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const localDate=value=>new Date(value).toLocaleDateString("tr-TR",{day:"2-digit",month:"long",year:"numeric"});
