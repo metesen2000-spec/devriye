@@ -11,7 +11,8 @@ const state={
   user:null,users:[],media:[],institutionName:"Demo Birlik",theme:"dark",barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
   barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{}
 };
-let toastTimer=null,operationPending=false;
+let toastTimer=null,operationPending=false,swipeGesture=null,swipeEnterDirection=0;
+const swipeDrafts=new Map();
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const localDate=value=>new Date(value).toLocaleDateString("tr-TR",{day:"2-digit",month:"long",year:"numeric"});
 const localTime=value=>new Date(value).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
@@ -66,6 +67,115 @@ function render(){
     renderNav(["Bugün","Form Doldur","Devriye","Sorunlar","Hesabım"],["today","forms","patrol","issues","account"],["⌂","▤","◎","!","○"]);
     bindStaff();
   }
+  restoreSwipeDraft(view);
+  applySwipeEnter(view);
+}
+function swipePageKey(){
+ return [state.role,state.tab,state.selectedFormId||"",state.watchView?"watch":"",state.watchIssueSiteId||"",state.incidentMode||""].join(":");
+}
+function captureSwipeDraft(){
+ const view=$("view");if(!view)return;
+ const controls=[...view.querySelectorAll("input[name],textarea[name],select[name],input[id],textarea[id],select[id]")];
+ if(!controls.length)return;
+ const values=controls.filter(control=>control.type!=="file").map(control=>({
+  key:control.name||control.id,type:control.type||control.tagName.toLowerCase(),value:control.value,checked:!!control.checked
+ }));
+ swipeDrafts.set(swipePageKey(),values);
+}
+function restoreSwipeDraft(view){
+ const values=swipeDrafts.get(swipePageKey());if(!values?.length)return;
+ for(const item of values){
+  const controls=[...view.querySelectorAll("[name],[id]")].filter(control=>(control.name||control.id)===item.key);
+  for(const control of controls){
+   if(item.type==="radio"||item.type==="checkbox")control.checked=control.value===item.value&&item.checked;
+   else if(control.type!=="file")control.value=item.value;
+  }
+ }
+ if(state.selectedFormId){
+  for(const [questionId,mediaId] of Object.entries(state.pendingPhotos)){
+   const preview=view.querySelector('[data-photo-preview="'+questionId+'"]');
+   if(!preview||preview.dataset.restored==="true")continue;
+   preview.dataset.restored="true";
+   db.get("media",mediaId).then(media=>{
+    if(media?.blob&&preview.isConnected){const url=URL.createObjectURL(media.blob);preview.innerHTML='<img alt="Damgalanmış fotoğraf önizlemesi" src="'+url+'">'}
+   }).catch(()=>{});
+  }
+ }
+}
+function applySwipeEnter(view){
+ if(!swipeEnterDirection)return;
+ const direction=swipeEnterDirection;swipeEnterDirection=0;
+ view.style.transition="none";
+ view.style.transform="translate3d("+(direction*100)+"%,0,0)";
+ requestAnimationFrame(()=>{
+  view.style.transition="transform 240ms cubic-bezier(.22,.72,.18,1)";
+  view.style.transform="translate3d(0,0,0)";
+ });
+ view.addEventListener("transitionend",()=>{view.style.transition="";view.style.transform=""},{once:true});
+}
+function swipeExcluded(target){
+ if(!(target instanceof Element))return true;
+ if(target.closest('input,textarea,select,[contenteditable="true"],canvas,video,iframe,.map-frame,.tabs,.answer-actions,[data-swipe-ignore],.signature-pad,.horizontal-scroll'))return true;
+ let node=target;
+ while(node&&node!==$("view")){
+  const style=getComputedStyle(node);
+  if((style.overflowX==="auto"||style.overflowX==="scroll")&&node.scrollWidth>node.clientWidth+4)return true;
+  node=node.parentElement;
+ }
+ return false;
+}
+function installPageSwipe(){
+ const view=$("view");if(!view||view.dataset.swipeReady==="true")return;
+ view.dataset.swipeReady="true";
+ view.addEventListener("pointerdown",event=>{
+  if(event.pointerType!=="touch"||event.isPrimary===false||event.clientX<=24||event.clientX>=window.innerWidth-24||swipeExcluded(event.target))return;
+  swipeGesture={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,dragging:false};
+ });
+ view.addEventListener("pointermove",event=>{
+  const gesture=swipeGesture;if(!gesture||event.pointerId!==gesture.pointerId)return;
+  const dx=event.clientX-gesture.startX,dy=event.clientY-gesture.startY;
+  gesture.lastX=event.clientX;gesture.lastY=event.clientY;
+  if(!gesture.dragging){
+   if(Math.abs(dx)<10||Math.abs(dx)<=Math.abs(dy)*1.25)return;
+   gesture.dragging=true;
+  }
+  if(gesture.dragging){
+   event.preventDefault();
+   view.style.transition="none";
+   view.style.transform="translate3d("+dx+"px,0,0)";
+  }
+ },{passive:false});
+ const finish=event=>{
+  const gesture=swipeGesture;if(!gesture||event.pointerId!==gesture.pointerId)return;
+  swipeGesture=null;
+  if(!gesture.dragging)return;
+  const dx=(event.clientX??gesture.lastX)-gesture.startX;
+  const nav=[...document.querySelectorAll("#bottom-nav [data-tab]")];
+  const current=nav.findIndex(button=>button.dataset.tab===state.tab);
+  const nextIndex=current+(dx<0?1:-1);
+  const enough=Math.abs(dx)>=Math.min(76,window.innerWidth*.19);
+  if(enough&&current>=0&&nextIndex>=0&&nextIndex<nav.length){
+   captureSwipeDraft();
+   const direction=dx<0?-1:1;
+   view.style.transition="transform 190ms cubic-bezier(.22,.72,.18,1)";
+   view.style.transform="translate3d("+(direction*window.innerWidth)+"px,0,0)";
+   let completed=false;
+   const navigate=()=>{
+    if(completed)return;completed=true;
+    state.tab=nav[nextIndex].dataset.tab;
+    swipeEnterDirection=-direction;
+    render();
+   };
+   view.addEventListener("transitionend",navigate,{once:true});
+   setTimeout(navigate,220);
+  }else{
+   view.style.transition="transform 180ms cubic-bezier(.22,.72,.18,1)";
+   view.style.transform="translate3d(0,0,0)";
+   view.addEventListener("transitionend",()=>{view.style.transition="";view.style.transform=""},{once:true});
+  }
+ };
+ view.addEventListener("pointerup",finish);
+ view.addEventListener("pointercancel",event=>{if(swipeGesture?.pointerId===event.pointerId){swipeGesture=null;view.style.transition="transform 160ms ease";view.style.transform="translate3d(0,0,0)"}});
 }
 function renderNav(labels,keys,icons){
   $("bottom-nav").innerHTML=labels.map((label,i)=>'<button class="nav-item '+(state.tab===keys[i]?"active":"")+'" data-tab="'+keys[i]+'" type="button"><span aria-hidden="true">'+icons[i]+'</span>'+label+(keys[i]==="issues"&&state.role==="admin"&&state.issues.filter(x=>x.status!=="Doğrulandı").length?'<b class="nav-badge">'+state.issues.filter(x=>x.status!=="Doğrulandı").length+'</b>':'')+'</button>').join("");
@@ -907,4 +1017,5 @@ async function init(){
   $("view").innerHTML='<section class="card"><h1 class="page-title">Uygulama başlatılamadı</h1><p class="subtitle">'+esc(error.message)+'</p></section>';
  }
 }
+installPageSwipe();
 init();
