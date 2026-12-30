@@ -12,7 +12,73 @@ const state={
   barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{},buildingMarkers:[]
 };
 let toastTimer=null,operationPending=false,swipeGesture=null,swipeEnterDirection=0;
+let navigationStack=[],navigationCurrent=null,navigationBackPending=false,navigationRestoring=false;
 const swipeDrafts=new Map();
+const navigationKeys=["role","tab","barracksId","zone","addPoint","patrolView","selectedFormId","incidentMode","selectedIssueId","selectedRecordId","watchView","watchIssueSiteId","editTaskId","qrPointId","watchBarracksId","watchZone","watchAddPoint","watchAddZone","monthlyMonth"];
+const navigationSubpage=s=>Boolean(s.selectedFormId||s.incidentMode||s.selectedIssueId||s.selectedRecordId||s.watchView||s.watchIssueSiteId||s.editTaskId||s.qrPointId);
+function navigationSnapshot(){
+ const snapshot={};for(const key of navigationKeys)snapshot[key]=state[key];
+ const view=$("view");snapshot.scrollTop=view?.scrollTop||0;snapshot.scrollX=window.scrollX||0;snapshot.scrollY=window.scrollY||0;
+ return snapshot;
+}
+function navigationKey(s){return navigationKeys.map(key=>String(s[key]??"")).join("|")}
+function trackNavigation(){
+ const next=navigationSnapshot(),key=navigationKey(next);
+ if(!navigationCurrent){
+  navigationCurrent={...next,key};
+  try{history.replaceState({devriyeBase:true},"",location.href)}catch{}
+  return;
+ }
+ if(navigationCurrent.key===key)return;
+ const previous=navigationCurrent;
+ const isRoleReset=previous.role!==next.role;
+ const isRootTabSwitch=previous.tab!==next.tab&&!navigationSubpage(next);
+ if(isRoleReset){navigationStack=[];try{history.replaceState({devriyeBase:true},"",location.href)}catch{}}
+ else if(!navigationRestoring&&!isRootTabSwitch&&navigationSubpage(next)){
+  navigationStack.push(previous);
+  try{history.pushState({devriyeAppPage:true},"",location.href)}catch{}
+ }
+ navigationCurrent={...next,key};
+ navigationRestoring=false;
+}
+function restoreNavigationSnapshot(snapshot){
+ if(!snapshot)return;
+ navigationRestoring=true;
+ for(const key of navigationKeys)state[key]=snapshot[key];
+ swipeEnterDirection=1;
+ render();
+ requestAnimationFrame(()=>{const view=$("view");if(view)view.scrollTop=snapshot.scrollTop||0;window.scrollTo(snapshot.scrollX||0,snapshot.scrollY||0)});
+}
+function confirmNavigationAway(){
+ const view=$("view");
+ const dirty=[...(view?.querySelectorAll("form")||[])].some(form=>form.dataset.swipeBaseline!==undefined&&form.dataset.swipeBaseline!==formSignature(form));
+ return !dirty||window.confirm("Değişiklikler silinsin mi?");
+}
+function formSignature(form){
+ return JSON.stringify([...form.elements].filter(el=>el.name||el.id).map(el=>({key:el.name||el.id,type:el.type,value:el.type==="checkbox"||el.type==="radio"?el.checked:el.type==="file"?[...(el.files||[])].map(file=>file.name):el.value})));
+}
+function installFormChangeGuard(){
+ const view=$("view");if(!view)return;
+ view.querySelectorAll("form").forEach(form=>{form.dataset.swipeBaseline=formSignature(form)});
+}
+function requestAppBack(){
+ if(navigationBackPending||!navigationStack.length||!confirmNavigationAway())return false;
+ navigationBackPending=true;
+ try{history.back();setTimeout(()=>{if(navigationBackPending){navigationBackPending=false;const previous=navigationStack.pop();restoreNavigationSnapshot(previous)}},420)}catch{navigationBackPending=false;const previous=navigationStack.pop();restoreNavigationSnapshot(previous)}
+ return true;
+}
+window.addEventListener("popstate",()=>{
+ if(navigationBackPending){navigationBackPending=false;const previous=navigationStack.pop();restoreNavigationSnapshot(previous);return}
+ if(navigationStack.length){
+  if(!confirmNavigationAway()){history.forward();return}
+  const previous=navigationStack.pop();restoreNavigationSnapshot(previous);
+ }
+});
+document.addEventListener("click",event=>{
+ const back=event.target instanceof Element&&event.target.closest("[data-back-forms],[data-incident-back],[data-issues-back],[data-records-back],[data-close-watch-map],[data-cancel-watch-issue],[data-close-qr],[data-cancel-task-edit]");
+ if(!back)return;
+ event.preventDefault();event.stopImmediatePropagation();requestAppBack();
+},true);
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const localDate=value=>new Date(value).toLocaleDateString("tr-TR",{day:"2-digit",month:"long",year:"numeric"});
 const localTime=value=>new Date(value).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
@@ -49,6 +115,7 @@ function applyTheme(theme){
  try{localStorage.setItem("devriye-theme",selected)}catch{}
 }
 function render(){
+  trackNavigation();
   applyTheme(state.theme);
   const view=$("view"),nav=$("bottom-nav"),switchButton=$("role-switch");
   switchButton.hidden=!state.role;
@@ -68,54 +135,42 @@ function render(){
     bindStaff();
   }
   restoreSwipeDraft(view);
+  installFormChangeGuard();
   applySwipeEnter(view);
 }
-function swipePageKey(){
- return [state.role,state.tab,state.selectedFormId||"",state.watchView?"watch":"",state.watchIssueSiteId||"",state.incidentMode||""].join(":");
-}
+function swipePageKey(){return navigationCurrent?.key||navigationKey(navigationSnapshot())}
 function captureSwipeDraft(){
  const view=$("view");if(!view)return;
  const controls=[...view.querySelectorAll("input[name],textarea[name],select[name],input[id],textarea[id],select[id]")];
  if(!controls.length)return;
- const values=controls.filter(control=>control.type!=="file").map(control=>({
-  key:control.name||control.id,type:control.type||control.tagName.toLowerCase(),value:control.value,checked:!!control.checked
- }));
+ const values=controls.filter(control=>control.type!=="file").map(control=>({key:control.name||control.id,type:control.type||control.tagName.toLowerCase(),value:control.value,checked:!!control.checked}));
  swipeDrafts.set(swipePageKey(),values);
 }
 function restoreSwipeDraft(view){
  const values=swipeDrafts.get(swipePageKey());if(!values?.length)return;
  for(const item of values){
   const controls=[...view.querySelectorAll("[name],[id]")].filter(control=>(control.name||control.id)===item.key);
-  for(const control of controls){
-   if(item.type==="radio"||item.type==="checkbox")control.checked=control.value===item.value&&item.checked;
-   else if(control.type!=="file")control.value=item.value;
-  }
+  for(const control of controls){if(item.type==="radio"||item.type==="checkbox")control.checked=control.value===item.value&&item.checked;else if(control.type!=="file")control.value=item.value}
  }
  if(state.selectedFormId){
   for(const [questionId,mediaId] of Object.entries(state.pendingPhotos)){
-   const preview=view.querySelector('[data-photo-preview="'+questionId+'"]');
-   if(!preview||preview.dataset.restored==="true")continue;
+   const preview=view.querySelector('[data-photo-preview="'+questionId+'"]');if(!preview||preview.dataset.restored==="true")continue;
    preview.dataset.restored="true";
-   db.get("media",mediaId).then(media=>{
-    if(media?.blob&&preview.isConnected){const url=URL.createObjectURL(media.blob);preview.innerHTML='<img alt="Damgalanmış fotoğraf önizlemesi" src="'+url+'">'}
-   }).catch(()=>{});
+   db.get("media",mediaId).then(media=>{if(media?.blob&&preview.isConnected){const url=URL.createObjectURL(media.blob);preview.innerHTML='<img alt="Damgalanmış fotoğraf önizlemesi" src="'+url+'">'}}).catch(()=>{});
   }
  }
 }
 function applySwipeEnter(view){
  if(!swipeEnterDirection)return;
  const direction=swipeEnterDirection;swipeEnterDirection=0;
- view.style.transition="none";
- view.style.transform="translate3d("+(direction*100)+"%,0,0)";
- requestAnimationFrame(()=>{
-  view.style.transition="transform 240ms cubic-bezier(.22,.72,.18,1)";
-  view.style.transform="translate3d(0,0,0)";
- });
+ view.style.transition="none";view.style.transform="translate3d("+(direction*100)+"%,0,0)";
+ requestAnimationFrame(()=>{view.style.transition="transform 240ms cubic-bezier(.22,.72,.18,1)";view.style.transform="translate3d(0,0,0)"});
  view.addEventListener("transitionend",()=>{view.style.transition="";view.style.transform=""},{once:true});
 }
 function swipeExcluded(target){
  if(!(target instanceof Element))return true;
- if(target.closest('input,textarea,select,[contenteditable="true"],canvas,video,iframe,.map-frame,.tabs,.answer-actions,[data-swipe-ignore],.signature-pad,.horizontal-scroll'))return true;
+ if(target.closest('input,textarea,select,[contenteditable="true"],canvas,video,iframe,.map-frame,.tabs,.answer-actions,[data-swipe-ignore],.signature-pad,.horizontal-scroll,.map-marker,[data-building-marker]'))return true;
+ if(window.getSelection?.()?.toString())return true;
  let node=target;
  while(node&&node!==$("view")){
   const style=getComputedStyle(node);
@@ -128,51 +183,40 @@ function installPageSwipe(){
  const view=$("view");if(!view||view.dataset.swipeReady==="true")return;
  view.dataset.swipeReady="true";
  view.addEventListener("pointerdown",event=>{
-  if(event.pointerType!=="touch"||event.isPrimary===false||event.clientX<=24||event.clientX>=window.innerWidth-24||swipeExcluded(event.target))return;
+  if(event.pointerType!=="touch"||event.isPrimary===false||swipeExcluded(event.target))return;
   swipeGesture={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,dragging:false};
  });
  window.addEventListener("pointermove",event=>{
   const gesture=swipeGesture;if(!gesture||event.pointerId!==gesture.pointerId)return;
-  const dx=event.clientX-gesture.startX,dy=event.clientY-gesture.startY;
-  gesture.lastX=event.clientX;gesture.lastY=event.clientY;
-  if(!gesture.dragging){
-   if(Math.abs(dx)<10||Math.abs(dx)<=Math.abs(dy)*1.25)return;
-   gesture.dragging=true;
-  }
-  if(gesture.dragging){
-   event.preventDefault();
-   view.style.transition="none";
-   view.style.transform="translate3d("+dx+"px,0,0)";
-  }
+  const dx=event.clientX-gesture.startX,dy=event.clientY-gesture.startY;gesture.lastX=event.clientX;gesture.lastY=event.clientY;
+  if(!gesture.dragging){if(Math.abs(dx)<10||Math.abs(dx)<=Math.abs(dy)*1.35)return;gesture.dragging=true}
+  if(gesture.dragging){event.preventDefault();view.style.transition="none";view.style.transform="translate3d("+Math.max(-window.innerWidth,Math.min(window.innerWidth,dx))+"px,0,0)"}
  },{passive:false});
  const finish=event=>{
-  const gesture=swipeGesture;if(!gesture||event.pointerId!==gesture.pointerId)return;
-  swipeGesture=null;
+  const gesture=swipeGesture;if(!gesture||event.pointerId!==gesture.pointerId)return;swipeGesture=null;
   if(!gesture.dragging)return;
   const dx=(event.clientX??gesture.lastX)-gesture.startX;
-  const nav=[...document.querySelectorAll("#bottom-nav [data-tab]")];
-  const current=nav.findIndex(button=>button.dataset.tab===state.tab);
-  const nextIndex=current+(dx<0?1:-1);
-  const enough=Math.abs(dx)>=Math.min(76,window.innerWidth*.19);
-  if(enough&&current>=0&&nextIndex>=0&&nextIndex<nav.length){
-   captureSwipeDraft();
-   const direction=dx<0?-1:1;
-   view.style.transition="transform 190ms cubic-bezier(.22,.72,.18,1)";
-   view.style.transform="translate3d("+(direction*window.innerWidth)+"px,0,0)";
-   let completed=false;
-   const navigate=()=>{
-    if(completed)return;completed=true;
-    state.tab=nav[nextIndex].dataset.tab;
-    swipeEnterDirection=-direction;
-    render();
-   };
-   view.addEventListener("transitionend",navigate,{once:true});
-   setTimeout(navigate,220);
-  }else{
-   view.style.transition="transform 180ms cubic-bezier(.22,.72,.18,1)";
-   view.style.transform="translate3d(0,0,0)";
-   view.addEventListener("transitionend",()=>{view.style.transition="";view.style.transform=""},{once:true});
+  const threshold=Math.max(60,Math.min(76,window.innerWidth*.19));
+  const nested=navigationStack.length>0;
+  const shouldBack=nested&&dx>=60&&Math.abs(dx)>Math.abs((event.clientY??gesture.lastY)-gesture.startY)*1.35;
+  if(shouldBack){
+   if(confirmNavigationAway()){
+    view.style.transition="transform 170ms cubic-bezier(.22,.72,.18,1)";view.style.transform="translate3d("+window.innerWidth+"px,0,0)";
+    setTimeout(()=>requestAppBack(),175);
+   }else{view.style.transition="transform 180ms cubic-bezier(.22,.72,.18,1)";view.style.transform="translate3d(0,0,0)"}
+   return;
   }
+  if(!nested&&Math.abs(dx)>=threshold){
+   const nav=[...document.querySelectorAll("#bottom-nav [data-tab]")],current=nav.findIndex(button=>button.dataset.tab===state.tab),nextIndex=current+(dx<0?1:-1);
+   if(current>=0&&nextIndex>=0&&nextIndex<nav.length){
+    captureSwipeDraft();const direction=dx<0?-1:1;
+    view.style.transition="transform 190ms cubic-bezier(.22,.72,.18,1)";view.style.transform="translate3d("+(direction*window.innerWidth)+"px,0,0)";
+    let completed=false;const navigate=()=>{if(completed)return;completed=true;state.tab=nav[nextIndex].dataset.tab;state.selectedFormId=null;swipeEnterDirection=-direction;render()};
+    view.addEventListener("transitionend",navigate,{once:true});setTimeout(navigate,220);return;
+   }
+  }
+  view.style.transition="transform 180ms cubic-bezier(.22,.72,.18,1)";view.style.transform="translate3d(0,0,0)";
+  view.addEventListener("transitionend",()=>{view.style.transition="";view.style.transform=""},{once:true});
  };
  window.addEventListener("pointerup",finish);
  window.addEventListener("pointercancel",event=>{if(swipeGesture?.pointerId===event.pointerId){swipeGesture=null;view.style.transition="transform 160ms ease";view.style.transform="translate3d(0,0,0)"}});
