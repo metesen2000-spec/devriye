@@ -449,19 +449,24 @@ function adminWatchView(){
  '<section class="card"><div class="task-top"><h2>Aylık devriye planı</h2><span class="tag">'+monthlyTasks.length+' GÖREV</span></div><label class="field"><span>Ay</span><input id="monthly-month" type="month" value="'+esc(month)+'"></label><form id="monthly-patrol-form"><input type="hidden" name="taskId" value="'+esc(editing?.id||"")+'"><label class="field"><span>Personel</span><select name="assignedTo" required>'+staff.map(u=>'<option value="'+u.id+'" '+(u.id===(editing?.assignedTo||staff[0]?.id)?"selected":"")+'>'+esc(u.displayName)+'</option>').join("")+'</select></label><input type="hidden" name="barracksId" value="'+b.id+'"><label class="field"><span>Devriye rotası</span><select name="routeId" required>'+routes.map(r=>'<option value="'+r.id+'" '+(r.id===(editing?.routeId||routes[0]?.id)?"selected":"")+'>'+esc(r.name)+'</option>').join("")+'</select></label><div class="grid-two"><label class="field"><span>Tarih</span><input name="date" type="date" required value="'+esc(editing?.startsAt?.slice(0,10)||new Date().toISOString().slice(0,10))+'"></label><label class="field"><span>Başlangıç saati</span><input name="startTime" type="time" required value="'+esc(editing?new Date(editing.startsAt).toTimeString().slice(0,5):"08:00")+'"></label></div><label class="field"><span>Bitiş saati</span><input name="endTime" type="time" required value="'+esc(editing?new Date(editing.dueAt).toTimeString().slice(0,5):"09:00")+'"></label><label class="field"><span>Görev notu</span><textarea name="note" rows="2">'+esc(editing?.note||"Aylık devriye görevi.")+'</textarea></label><button class="button primary full" type="submit">'+(editing?"Görevi güncelle":"Aylık devriye görevi oluştur")+'</button>'+(editing?'<button class="text-button full" data-cancel-task-edit type="button">Düzenlemeyi iptal et</button>':"")+'</form></section>'+
  '<section class="card"><h2>'+esc(month)+' · Planlanan devriyeler</h2>'+(monthlyTasks.length?monthlyTasks.map(t=>'<div class="record-row"><strong>'+esc(t.title)+'</strong><small>'+esc(state.users.find(u=>u.id===t.assignedTo)?.displayName||"Personel")+' · '+localDate(t.startsAt)+' · '+localTime(t.startsAt)+'–'+localTime(t.dueAt)+'</small><button class="text-button" data-edit-monthly-task="'+t.id+'" type="button">Düzenle</button></div>').join(""):emptyState("Bu ay için devriye planı yok","Yukarıdaki formdan görev oluşturun."))+'</section>';
 }
+function readBuildingMarkers(){
+ try{
+  const value=JSON.parse(localStorage.getItem("devriye-building-markers-v1")||"[]");
+  return Array.isArray(value)?value.filter(item=>item&&typeof item.id==="string"&&typeof item.barracksId==="string"&&(item.zone==="inner"||item.zone==="outer")&&Number.isFinite(Number(item.x))&&Number.isFinite(Number(item.y))):[];
+ }catch{return []}
+}
+function saveBuildingMarkers(markers){
+ localStorage.setItem("devriye-building-markers-v1",JSON.stringify(markers));
+}
 function adminBuildingsView(){
  const b=activeBarracks();
- if(!b)return pageHeading("YÖNETİCİ · BİNALAR","Binalar")+emptyState("Bina tanımlı değil","Demo veri tabanında bina bulunamadı.");
- const points=pointsFor(b.id,state.zone),qrPoint=state.points.find(p=>p.id===state.qrPointId);
- let qrPanel="";
- if(qrPoint){try{qrPanel='<section class="card qr-print" id="qr-print"><div class="eyebrow">KONTROL NOKTASI QR</div><h2>'+esc(qrPoint.name)+'</h2><img id="point-qr" class="point-qr" src="'+pointQrDataUrl(qrPoint)+'" alt="'+esc(qrPoint.name)+' QR kodu"><p class="subtitle">'+esc(qrPoint.code)+' · '+esc(qrPoint.mgrs||"MGRS tanımsız")+'</p><button class="button primary full" data-print-qr type="button">QR kodunu yazdır</button><button class="text-button full" data-close-qr type="button">Kapat</button></section>'}catch(error){qrPanel='<div class="notice">'+esc(error.message)+'</div>'}}
- return pageHeading("YÖNETİCİ · BİNALAR","Harita yönetimi","Kışla haritası üzerinde iç ve dış kontrol noktaları.")+
- '<section class="card"><h2>Binalar</h2><div class="building-list">'+state.buildings.map(x=>'<div class="record-row"><strong>'+esc(x.name)+'</strong><small>'+esc(state.barracks.find(b=>b.id===x.barracksId)?.name||"Kışla")+' · '+esc(x.code)+'</small></div>').join("")+'</div></section><label class="field"><span>Kışla seç</span><select id="barracks-select">'+state.barracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
- '<section class="card"><h2>'+esc(b.name)+' · Genel harita</h2><div class="map-frame main-map"><img src="'+esc(b.map)+'" alt="'+esc(b.name)+' genel haritası"></div></section>'+
- '<div class="tabs"><button class="tab '+(state.zone==="inner"?"active":"")+'" data-zone="inner" type="button">İç Kontrol Noktaları</button><button class="tab '+(state.zone==="outer"?"active":"")+'" data-zone="outer" type="button">Dış Kontrol Noktaları</button></div>'+
- '<section class="card"><h2>'+esc(b.name)+' · Kontrol Noktaları</h2><div class="map-frame admin-map" id="map-frame"><img src="'+esc(b.map||watchMapSource(b.id))+'" alt="'+esc(b.name)+' varsayılan haritası">'+points.map(p=>'<button class="map-marker admin-marker" data-point="'+p.id+'" style="--x:'+p.x+'%;--y:'+p.y+'%" title="'+esc(p.name)+'" type="button">'+esc(p.code.slice(-2))+'</button>').join("")+'</div><button class="button primary full" id="add-point" type="button" '+(operationPending?"disabled":"")+' style="margin-top:13px">'+(state.addPoint?"Haritada yer seçin":"＋ Kontrol noktası oluştur")+'</button><p class="footer-note">Yeni nokta eklemek için haritada yer seçin. Var olan işaretleri sürükleyerek konumlarını düzenleyebilirsiniz.</p></section>'+
- '<div class="points-head"><h2>Kontrol noktaları</h2><span class="tag">'+points.length+' NOKTA</span></div>'+
- (points.length?'<div class="point-list">'+points.map(p=>'<div class="point-item"><span class="point-bullet">'+esc(p.code.slice(-2))+'</span><div class="point-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · '+esc(p.mgrs||"MGRS tanımsız")+'</small><div class="point-actions"><button class="text-button" data-show-qr="'+p.id+'" type="button">QR üret</button><button class="text-button" data-register-nfc="'+p.id+'" type="button">Kart okut/kaydet</button><button class="text-button" data-write-nfc="'+p.id+'" type="button">Karta kod yaz</button><button class="text-button" data-edit-mgrs="'+p.id+'" type="button">MGRS düzenle</button></div></div><button class="icon-button small" data-delete-point="'+p.id+'" type="button" aria-label="'+esc(p.name)+' sil">×</button></div>').join("")+'</div>':emptyState("Bu kuşakta kontrol noktası yok","Haritada konum seçerek ilk noktayı tanımlayın."))+qrPanel;
+ if(!b)return pageHeading("YÖNETİCİ · BİNALAR","Binalar")+emptyState("Kışla tanımlı değil","Demo veri tabanında kışla bulunamadı.");
+ const legacyPoints=state.points.filter(p=>p.barracksId===b.id&&p.active!==false);
+ const placed=readBuildingMarkers().filter(p=>p.barracksId===b.id);
+ const marker=(p,isLegacy=false)=>'<button class="map-marker admin-marker building-placement '+(p.zone==="inner"?"inner":"outer")+'" data-building-marker="'+(isLegacy?"legacy:":"new:")+p.id+'" data-x="'+Number(p.x)+'" data-y="'+Number(p.y)+'" style="--x:'+Number(p.x)+'%;--y:'+Number(p.y)+'%" type="button" aria-label="'+(p.zone==="inner"?"İç kuşak":"Dış kuşak")+' işareti"><img class="building-marker-icon" src="'+(p.zone==="inner"?"./içkuşak.PNG":"./dışkuşak.PNG")+'" alt=""></button>';
+ return pageHeading("YÖNETİCİ · BİNALAR","Binalar","Kışla haritası üzerinde nöbet yeri işaretlerini düzenleyin.")+
+ '<label class="field"><span>Kışla seç</span><select id="barracks-select">'+state.barracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
+ '<section class="card building-map-card"><div class="task-top"><h2>'+esc(b.name)+' · Genel harita</h2><span class="tag">'+(legacyPoints.length+placed.length)+' İŞARET</span></div><div class="map-frame main-map building-map-frame" id="building-map-frame"><img class="building-base-map" src="'+esc(b.map||watchMapSource(b.id))+'" alt="'+esc(b.name)+' genel haritası">'+legacyPoints.map(p=>marker(p,true)).join("")+placed.map(p=>marker(p,false)).join("")+'</div><div class="building-marker-actions"><button class="building-marker-add" data-add-building-marker="outer" type="button" aria-label="Dış kuşak işareti ekle" title="Dış kuşak"><img src="./dışkuşak.PNG" alt=""><span>Dış kuşak</span></button><button class="building-marker-add" data-add-building-marker="inner" type="button" aria-label="İç kuşak işareti ekle" title="İç kuşak"><img src="./içkuşak.PNG" alt=""><span>İç kuşak</span></button></div></section>';
 }
 function bindStaff(){
  document.querySelectorAll("[data-start-task]").forEach(button=>button.addEventListener("click",()=>startPatrol(button.dataset.startTask)));
@@ -798,51 +803,52 @@ function bindAdmin(){
  document.querySelectorAll("[data-tab-go]").forEach(button=>button.addEventListener("click",()=>{state.tab=button.dataset.tabGo;render()}));
  document.querySelectorAll("[data-admin-sub]").forEach(button=>button.addEventListener("click",()=>{state.tab=button.dataset.adminSub;render()}));
  const select=$("barracks-select");if(select)select.addEventListener("change",()=>{state.barracksId=select.value;state.addPoint=false;render()});
- document.querySelectorAll("[data-zone]").forEach(button=>button.addEventListener("click",()=>{state.zone=button.dataset.zone;state.addPoint=false;render()}));
- const add=$("add-point");if(add)add.addEventListener("click",()=>{state.addPoint=!state.addPoint;render();toast(state.addPoint?"Haritada nöbet yeri konumunu seçin.":"Nokta ekleme iptal edildi.")});
- const frame=$("map-frame");
+ const frame=$("building-map-frame");
  if(frame){
-  frame.addEventListener("click",async event=>{
-   if(!state.addPoint||event.target.closest("[data-point]"))return;
-   const image=frame.querySelector("img");
-   const rect=image.getBoundingClientRect();
-   const x=Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100));
-   const y=Math.max(0,Math.min(100,(event.clientY-rect.top)/rect.height*100));
-   const current=pointsFor(state.barracksId,state.zone);
-   const name=window.prompt("Kontrol noktası adı:");
-   if(name===null)return;
-   const prefix=state.zone==="inner"?"IC":"DK";
-   const code=window.prompt("Kontrol noktası kodu:",prefix+"-"+String(current.length+1).padStart(2,"0"));
-   if(code===null)return;
-   const mgrs=window.prompt("MGRS koordinatı (10 m hassasiyet):","35 SMD 2344-2946");
-   if(mgrs===null)return;
-   try{parseMgrs10m(mgrs)}catch(error){return toast(error.message)}
-   if(!name.trim()||!code.trim())return toast("Ad ve kod boş bırakılamaz.");
-   if(state.points.some(p=>p.barracksId===state.barracksId&&p.code.toLocaleLowerCase("tr-TR")===code.trim().toLocaleLowerCase("tr-TR")))return toast("Bu kontrol noktası kodu zaten kullanılıyor.");
-   if(operationPending)return;
-   operationPending=true;
-   try{
-    await db.put("points",{id:crypto.randomUUID(),barracksId:state.barracksId,zone:state.zone,name:name.trim(),code:code.trim(),x,y,mgrs:parseMgrs10m(mgrs).canonical,nfcTagId:"",qrToken:"DEMO-"+code.trim(),active:true,order:current.length+1});
-    state.addPoint=false;await refresh();render();toast("Kontrol noktası kaydedildi.");
-   }catch(error){toast("Nokta kaydedilemedi: "+error.message)}
-   finally{operationPending=false}
-  });
-  frame.querySelectorAll("[data-point]").forEach(pin=>{
-   let dragging=false;
-   pin.addEventListener("pointerdown",event=>{event.preventDefault();dragging=true;pin.setPointerCapture(event.pointerId)});
-   pin.addEventListener("pointermove",event=>{
-    if(!dragging)return;
-    const image=frame.querySelector("img"),rect=image.getBoundingClientRect();
-    pin.dataset.x=Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100));
-    pin.dataset.y=Math.max(0,Math.min(100,(event.clientY-rect.top)/rect.height*100));
-    pin.style.setProperty("--x",pin.dataset.x+"%");pin.style.setProperty("--y",pin.dataset.y+"%");
+  const image=frame.querySelector(".building-base-map");
+  const getPosition=event=>{
+   const rect=image.getBoundingClientRect(),half=16;
+   const px=Math.max(half,Math.min(rect.width-half,event.clientX-rect.left));
+   const py=Math.max(half,Math.min(rect.height-half,event.clientY-rect.top));
+   return {x:rect.width?px/rect.width*100:50,y:rect.height?py/rect.height*100:50};
+  };
+  document.querySelectorAll("[data-add-building-marker]").forEach(button=>button.addEventListener("click",()=>{
+   const zone=button.dataset.addBuildingMarker,all=readBuildingMarkers();
+   const item={id:crypto.randomUUID(),barracksId:state.barracksId,zone,x:50,y:50,createdAt:new Date().toISOString()};
+   try{saveBuildingMarkers([...all,item]);render();toast((zone==="inner"?"İç":"Dış")+" kuşak işareti eklendi.");}
+   catch(error){toast("İşaret kaydedilemedi: "+error.message)}
+  }));
+  let activeDrag=null;
+  frame.querySelectorAll("[data-building-marker]").forEach(pin=>{
+   pin.addEventListener("pointerdown",event=>{
+    if(event.button!==0&&event.pointerType!=="touch")return;
+    event.preventDefault();event.stopPropagation();
+    activeDrag={pin,pointerId:event.pointerId,legacy:pin.dataset.buildingMarker.startsWith("legacy:"),id:pin.dataset.buildingMarker.slice(pin.dataset.buildingMarker.indexOf(":")+1)};
+    try{pin.setPointerCapture(event.pointerId)}catch{}
    });
-   const finish=async()=>{
-    if(!dragging)return;dragging=false;
-    const point=state.points.find(p=>p.id===pin.dataset.point);if(!point)return;
-    const old={x:point.x,y:point.y};point.x=Number(pin.dataset.x??point.x);point.y=Number(pin.dataset.y??point.y);
-    try{await db.put("points",point);await refresh();render();toast("Nöbet yeri konumu kaydedildi.")}
-    catch(error){point.x=old.x;point.y=old.y;toast("Konum kaydedilemedi: "+error.message)}
+   pin.addEventListener("pointermove",event=>{
+    if(!activeDrag||activeDrag.pin!==pin||activeDrag.pointerId!==event.pointerId)return;
+    event.preventDefault();event.stopPropagation();
+    const pos=getPosition(event);pin.dataset.x=String(pos.x);pin.dataset.y=String(pos.y);
+    pin.style.setProperty("--x",pos.x+"%");pin.style.setProperty("--y",pos.y+"%");
+   });
+   const finish=event=>{
+    if(!activeDrag||activeDrag.pin!==pin||event.pointerId!==activeDrag.pointerId)return;
+    event.preventDefault();event.stopPropagation();
+    const drag=activeDrag;activeDrag=null;
+    const x=Number(pin.dataset.x),y=Number(pin.dataset.y);
+    (async()=>{
+     try{
+      if(drag.legacy){
+       const point=state.points.find(p=>p.id===drag.id);if(!point)return;
+       point.x=x;point.y=y;await db.put("points",point);
+      }else{
+       const all=readBuildingMarkers(),index=all.findIndex(p=>p.id===drag.id&&p.barracksId===state.barracksId);
+       if(index<0)return;all[index]={...all[index],x,y,updatedAt:new Date().toISOString()};saveBuildingMarkers(all);
+      }
+      toast("İşaret konumu otomatik kaydedildi.");
+     }catch(error){toast("Konum kaydedilemedi: "+error.message);render()}
+    })();
    };
    pin.addEventListener("pointerup",finish);pin.addEventListener("pointercancel",finish);
   });
