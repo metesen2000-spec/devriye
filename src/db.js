@@ -146,6 +146,41 @@ async function ensureDemoAssignments(db){
  }
 }
 
+const WATCH_FORM_QUESTIONS = [
+  {id:"q1",number:1,label:"Nöbetçi, nöbet mahallinde hazır ve teyakkuz hâlinde midir?",type:"yesno",required:true,weight:10,trigger:"no"},
+  {id:"q2",number:2,label:"Kimlik ve nöbet saati, nöbet çizelgesine uygun mudur?",type:"yesno",required:true,weight:10,trigger:"no"},
+  {id:"q3",number:3,label:"Durdurma, tanıma ve parola-işaret usullerini talimata uygun uygulamakta mıdır?",type:"yesno",required:true,weight:10,trigger:"no"},
+  {id:"q4",number:4,label:"Nöbet talimatlarına, sorumluluk sahasına ve hassas noktalara hâkim midir?",type:"yesno",required:true,weight:10,trigger:"no"},
+  {id:"q5",number:5,label:"Silah kullanma yetkisi, emniyet kuralları ve acil durum tedbirlerine hâkim midir?",type:"yesno",required:true,weight:10,trigger:"no"},
+  {id:"q6",number:6,label:"Silah, mühimmat ve teçhizat noksansız ve faal midir?",type:"yesno",required:true,weight:10,trigger:"no"},
+  {id:"q7",number:7,label:"Kılık kıyafet ve koruyucu teçhizatı talimata uygun mudur?",type:"yesno",required:true,weight:10,trigger:"no"},
+  {id:"q8",number:8,label:"Muhabere ve alarm sistemleri faal, irtibat kontrolü yapılmış mıdır?",type:"yesno",required:true,weight:10,trigger:"no"},
+  {id:"q9",number:9,label:"Aydınlatma, çevre emniyeti ve kamera sistemleri faal midir?",type:"yesno",required:true,weight:10,trigger:"no"},
+  {id:"q10",number:10,label:"Nöbet mahalli düzenli, devir teslim ve vukuat kayıtları eksiksiz midir?",type:"yesno",required:true,weight:10,trigger:"no"},
+  {id:"q11",number:11,label:"İlave Hususlar",type:"text",required:false,weight:0,scoreable:false,trigger:null},
+  {id:"q12",number:12,label:"Uygunsuzluğun fotoğrafı",type:"photo",required:false,weight:0,scoreable:false,trigger:null}
+];
+
+async function ensureWatchInspectionForm(db){
+  const form=await db.get("forms","form-demo-hygiene");
+  if(form){
+    await db.put("forms",{...form,title:"Nöbet Yeri Kontrol Formu",currentVersion:2,passingScore:80});
+    const version={id:"form-demo-hygiene-v2",formId:form.id,version:2,createdAt:new Date().toISOString(),passingScore:80,questions:WATCH_FORM_QUESTIONS};
+    if(!await db.get("formVersions",version.id)) await db.put("formVersions",version);
+  }
+  for(const task of await db.all("tasks")){
+    if(task.formId==="form-demo-hygiene"&&task.title!=="Nöbet Yeri Kontrol Formu"){
+      await db.put("tasks",{...task,title:"Nöbet Yeri Kontrol Formu",note:"Nöbet yeri kontrol formunu eksiksiz doldurun."});
+    }
+  }
+  const sample=await db.get("records","demo-record-01");
+  if(sample&&sample.formId==="form-demo-hygiene"&&sample.formVersion!==2){
+    const answers=Object.fromEntries(WATCH_FORM_QUESTIONS.slice(0,10).map(q=>[q.id,"yes"]));
+    answers.q11="Örnek nöbet yeri kontrol kaydı.";
+    await db.put("records",{...sample,formTitle:"Nöbet Yeri Kontrol Formu",formVersion:2,answers,questions:WATCH_FORM_QUESTIONS.map(q=>({...q})),score:100,passed:true});
+  }
+}
+
 export async function seedDemo(db){
   if(await db.get("settings","seed-v4")){
     const zeroMgrs=positionToMgrs10m(0,0);
@@ -161,6 +196,7 @@ export async function seedDemo(db){
         await db.put("barracks",{...barracks,map,innerMap:map,outerMap:map,mapAssetVersion:2});
       }
     }
+    await ensureWatchInspectionForm(db);
     await ensureDemoAssignments(db);
     return;
   }
@@ -170,16 +206,11 @@ export async function seedDemo(db){
   const route={id:"route-k1-inner",barracksId:"k1",name:"Çevre turu",zone:"inner",pointIds:["k1-i-01","k1-i-02"],active:true,createdAt:iso(now)};
   const tasks=[
     {id:"task-demo-tour",title:"Çevre turu",kind:"patrol",routeId:route.id,barracksId:"k1",assignedTo:staffId,startsAt:iso(now-15*60000),dueAt:iso(now+75*60000),note:"Kontrol noktalarını sırasıyla ziyaret edin.",priority:"normal",status:"waiting",quick:false},
-    {id:"task-demo-form",title:"Mutfak hijyen denetimi",kind:"form",formId:"form-demo-hygiene",barracksId:"k1",assignedTo:staffId,startsAt:iso(now-10*60000),dueAt:iso(now+3*3600000),note:"Denetim formunu eksiksiz doldurun.",priority:"high",status:"waiting",quick:true},
+    {id:"task-demo-form",title:"Nöbet Yeri Kontrol Formu",kind:"form",formId:"form-demo-hygiene",barracksId:"k1",assignedTo:staffId,startsAt:iso(now-10*60000),dueAt:iso(now+3*3600000),note:"Nöbet yeri kontrol formunu eksiksiz doldurun.",priority:"high",status:"waiting",quick:true},
     ...Array.from({length:5},(_,i)=>({id:"task-demo-staff-"+(i+2),title:"Çevre turu",kind:"patrol",routeId:route.id,barracksId:"k1",assignedTo:"demo-staff-"+String(i+2).padStart(2,"0"),startsAt:iso(now+20*60000),dueAt:iso(now+110*60000),note:"Örnek personel devriye görevi.",priority:"normal",status:"waiting",quick:false}))
   ];
-  const form={id:"form-demo-hygiene",title:"Mutfak Hijyen Denetimi",active:true,passingScore:80,currentVersion:1};
-  const version={id:"form-demo-hygiene-v1",formId:form.id,version:1,createdAt:iso(now),passingScore:80,questions:[
-    {id:"q1",number:1,label:"Zemin ve tezgâh temiz mi?",type:"yesno",required:true,weight:20,trigger:"no"},
-    {id:"q2",number:2,label:"Ekipmanlar çalışır durumda mı?",type:"yesno",required:true,weight:30,trigger:"no"},
-    {id:"q3",number:3,label:"Gözlemlerinizi yazın.",type:"text",required:false,weight:10,trigger:null},
-    {id:"q4",number:4,label:"Uygunsuzluğun fotoğrafı",type:"photo",required:false,weight:40,trigger:null}
-  ]};
+  const form={id:"form-demo-hygiene",title:"Nöbet Yeri Kontrol Formu",active:true,passingScore:80,currentVersion:2};
+  const version={id:"form-demo-hygiene-v2",formId:form.id,version:2,createdAt:iso(now),passingScore:80,questions:WATCH_FORM_QUESTIONS};
   await db.bulkPut("users",[
     {id:"demo-admin",role:"admin",displayName:"Demo Yönetici",phone:"",active:true},
     {id:staffId,role:"staff",displayName:"Demo Personel 01",phone:"",barracksIds:["k1"],active:true},
@@ -206,7 +237,7 @@ export async function seedDemo(db){
   await ensureDemoAssignments(db);
   await db.put("forms",form);
   await db.put("formVersions",version);
-  await db.put("records",{id:"demo-record-01",formId:form.id,formTitle:form.title,formVersion:1,createdBy:staffId,createdByName:"Demo Personel 01",createdAt:iso(now-2*3600000),answers:{q1:"yes",q2:"yes",q3:"Örnek kontrol kaydı"},score:100,passed:true,photoIds:[],demo:true});
+  await db.put("records",{id:"demo-record-01",formId:form.id,formTitle:form.title,formVersion:2,createdBy:staffId,createdByName:"Demo Personel 01",createdAt:iso(now-2*3600000),answers:{...Object.fromEntries(WATCH_FORM_QUESTIONS.slice(0,10).map(q=>[q.id,"yes"])),q11:"Örnek nöbet yeri kontrol kaydı."},questions:WATCH_FORM_QUESTIONS.map(q=>({...q})),score:100,passed:true,photoIds:[],demo:true});
   await db.put("issues",{id:"demo-issue-01",title:"Örnek uygunsuzluk",description:"Demo kayıt: kontrol sorusu için takip gerektiren örnek bulgu.",status:"Açık",priority:"Orta",assigneeId:"",createdAt:iso(now-90*60000),dueAt:iso(now+24*3600000),formId:form.id,formTitle:form.title,sourceQuestionId:"q1",triggerAnswer:"no",barracksId:"k1",demo:true});
   await db.put("incidentReports",{id:"demo-incident-01",createdBy:staffId,createdByName:"Demo Personel 01",createdAt:iso(now-50*60000),description:"Örnek olay tutanağı kaydı.",status:"Kaydedildi",latitude:null,longitude:null,accuracy:null,photoIds:[],demo:true});
   await db.put("watchSchedules",{id:"watch-schedule-demo",userId:staffId,barracksId:"k1",month:new Date(now).toISOString().slice(0,7),startsAt:iso(now-15*60000),endsAt:iso(now+8*3600000),startTime:"08:00",endTime:"16:00",siteIds:["watch-k1-i1","watch-k1-o1"],status:"planned",demo:true});
