@@ -102,7 +102,7 @@ test("üç kışlada ikişer iç ve dış işaret eklenir; yenileme ve yakınla�
  page.on("dialog",gpsHandler);await gpsRow.locator("[data-edit-watch-gps]").click();page.off("dialog",gpsHandler);
  await expect(page.locator("#toast")).toContainText("GPS koordinatları ayrı alanlarda kaydedildi");
  const persisted=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("watchSites","readonly"),r=tx.objectStore("watchSites").getAll();r.onsuccess=()=>resolve(r.result.filter(x=>x.name.startsWith("KONTROL-")).map(x=>({barracksId:x.barracksId,zone:x.zone,name:x.name,x:x.x,y:x.y,gpsLatitude:x.gpsLatitude,gpsLongitude:x.gpsLongitude})));r.onerror=()=>reject(r.error)};
+  const req=indexedDB.open("devriye-field-demo");req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("watchSites","readonly"),r=tx.objectStore("watchSites").getAll();r.onsuccess=()=>resolve(r.result.filter(x=>x.name.startsWith("KONTROL-")).map(x=>({barracksId:x.barracksId,zone:x.zone,name:x.name,x:x.x,y:x.y,gpsLatitude:x.gpsLatitude,gpsLongitude:x.gpsLongitude})));r.onerror=()=>reject(r.error)};
  }));
  expect(persisted).toHaveLength(12);
  expect(persisted.find(x=>x.name==="KONTROL-k1-inner-1")).toMatchObject({gpsLatitude:39.12345,gpsLongitude:32.12345});
@@ -151,7 +151,7 @@ test("yönetici nöbet yeri ekler, MGRS düzenler ve siler",async({page})=>{
  await page.mouse.up();
  await expect(page.locator("#toast")).toContainText("Nöbet yeri konumu kaydedildi");
  const moved=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("watchSites","readonly"),r=tx.objectStore("watchSites").getAll();r.onsuccess=()=>resolve(r.result.find(x=>x.name==="Nöbet Noktası Yenilendi"));r.onerror=()=>reject(r.error)};
+  const req=indexedDB.open("devriye-field-demo");req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("watchSites","readonly"),r=tx.objectStore("watchSites").getAll();r.onsuccess=()=>resolve(r.result.find(x=>x.name==="Nöbet Noktası Yenilendi"));r.onerror=()=>reject(r.error)};
  }));
  expect(moved.x).toBeGreaterThan(0);
  expect(moved.y).toBeGreaterThan(0);
@@ -205,7 +205,7 @@ test("atanmış personel MGRS karesine girince nöbet yeri GPS ile otomatik işa
  await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible({timeout:10000});
  await expect(page.locator(".staff-watch-marker.checked")).toHaveCount(1);
  const count=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("watchLogs","readonly"),r=tx.objectStore("watchLogs").getAll();r.onsuccess=()=>resolve(r.result.length);r.onerror=()=>reject(r.error)};
+  const req=indexedDB.open("devriye-field-demo");req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("watchLogs","readonly"),r=tx.objectStore("watchLogs").getAll();r.onsuccess=()=>resolve(r.result.length);r.onerror=()=>reject(r.error)};
  }));
  expect(count).toBeGreaterThan(0);
 });
@@ -246,7 +246,7 @@ test("Nöbet yeri çift dokunmada tek kontrol kaydı oluşturur",async({page})=>
  });
  await expect(page.locator(".watch-site-row").first().getByText("Kontrol edildi")).toBeVisible();
  const logs=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+  const req=indexedDB.open("devriye-field-demo");req.onerror=()=>reject(req.error);req.onsuccess=()=>{
    const tx=req.result.transaction("watchLogs","readonly"),q=tx.objectStore("watchLogs").getAll();
    q.onsuccess=()=>resolve(q.result.filter(item=>item.userId==="demo-staff").length);q.onerror=()=>reject(q.error);
   };
@@ -272,7 +272,7 @@ test("IndexedDB v3'ten v4'e geçiş mevcut kayıtları korur ve nöbet depoları
  await page.locator('#bottom-nav [data-tab="records"]').click();
  await expect(page.getByText("Migration Koruma Kaydı")).toBeVisible();
  const stores=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const request=indexedDB.open("devriye-field-demo",4);
+  const request=indexedDB.open("devriye-field-demo");
   request.onerror=()=>reject(request.error);
   request.onsuccess=()=>{const db=request.result;resolve([...db.objectStoreNames]);db.close()};
  }));
@@ -284,7 +284,7 @@ test("IndexedDB v3'ten v4'e geçiş mevcut kayıtları korur ve nöbet depoları
 test("eski cihaz harita ayarları varsayılan PNG'ye düzeltilir, kullanıcının yerel harita verisi korunur",async({page})=>{
  await chooseRole(page,"admin");
  await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+  const req=indexedDB.open("devriye-field-demo");req.onerror=()=>reject(req.error);req.onsuccess=()=>{
    const db=req.result,tx=db.transaction(["barracks","maps"],"readwrite"),store=tx.objectStore("barracks"),get=store.get("k1");
    get.onsuccess=()=>store.put({...get.result,innerMap:"./wrong-inner.PNG",outerMap:"./wrong-outer.PNG"});
    tx.objectStore("maps").put({id:"k1-inner",barracksId:"k1",zone:"inner",blob:new Blob(["preserve"],{type:"image/png"}),name:"legacy-user-map.png",updatedAt:new Date().toISOString()});
@@ -294,7 +294,7 @@ test("eski cihaz harita ayarları varsayılan PNG'ye düzeltilir, kullanıcını
  await page.reload();
  await page.locator('#view .role-card').first().waitFor();
  const result=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+  const req=indexedDB.open("devriye-field-demo");req.onerror=()=>reject(req.error);req.onsuccess=()=>{
    const db=req.result,tx=db.transaction(["barracks","maps"],"readonly");
    const a=tx.objectStore("barracks").get("k1"),m=tx.objectStore("maps").get("k1-inner");
    tx.oncomplete=()=>{resolve({barracks:a.result,legacyMap:m.result})};tx.onerror=()=>reject(tx.error);
