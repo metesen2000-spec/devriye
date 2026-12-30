@@ -221,7 +221,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 
 /* Binalar: kuşak işaretleri ve dokunmatik sürükleme */
-.building-map-frame{touch-action:none;user-select:none;-webkit-user-select:none}
+.building-map-frame{touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .building-map-frame .building-base-map{display:block;width:100%;height:auto;max-height:42svh;object-fit:contain;pointer-events:none}
 .building-map-frame .building-placement{width:44px;height:44px;min-width:44px;min-height:44px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .building-map-frame .building-placement:before{display:none}
