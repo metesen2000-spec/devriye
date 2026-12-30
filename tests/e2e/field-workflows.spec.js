@@ -4,7 +4,7 @@ import * as mgrs from "../../src/vendor/mgrs.esm.js";
 const TEST_MGRS=mgrs.forward([0.1,0.1],4);
 async function setFirstPointMgrs(page){
  await page.evaluate(value=>new Promise((resolve,reject)=>{
-  const request=indexedDB.open("devriye-field-demo",4);request.onerror=()=>reject(request.error);request.onsuccess=()=>{
+  const request=indexedDB.open("devriye-field-demo");request.onerror=()=>reject(request.error);request.onsuccess=()=>{
    const db=request.result,tx=db.transaction("points","readwrite"),store=tx.objectStore("points"),get=store.get("k1-i-01");
    get.onsuccess=()=>{store.put({...get.result,mgrs:value})};get.onerror=()=>reject(get.error);
    tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error);
@@ -76,7 +76,7 @@ test("Form cevabı, damgalı fotoğraf ve tetiklenen sorun IndexedDB'ye kaydedil
  await page.locator('#bottom-nav [data-tab="issues"]').click();
  await expect(page.getByText("Zemin ve tezgâh temiz mi?")).toBeVisible();
  const counts=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);
+  const req=indexedDB.open("devriye-field-demo");
   req.onerror=()=>reject(req.error);
   req.onsuccess=()=>{const db=req.result,tx=db.transaction(["records","issues","media"],"readonly");Promise.all(["records","issues","media"].map(name=>new Promise((res,rej)=>{const r=tx.objectStore(name).getAll();r.onsuccess=()=>res(r.result.length);r.onerror=()=>rej(r.error)}))).then(([records,issues,media])=>resolve({records,issues,media})).catch(reject)};
  }));
@@ -99,7 +99,7 @@ async function setTaskWindow(page,taskId,startsAt,dueAt){
  await page.goto("/");
  await expect(page.locator('#view .role-card[data-role="staff"]')).toBeVisible();
  await page.evaluate(({taskId,startsAt,dueAt})=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);
+  const req=indexedDB.open("devriye-field-demo");req.onerror=()=>reject(req.error);
   req.onsuccess=()=>{const db=req.result,tx=db.transaction("tasks","readwrite"),store=tx.objectStore("tasks"),get=store.get(taskId);get.onsuccess=()=>{store.put({...get.result,startsAt,dueAt});};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)};
  }),{taskId,startsAt,dueAt});
 }
@@ -116,7 +116,7 @@ test("termini geçen devriye görevi Kaçırıldı olarak kaydedilir",async({pag
  await staff(page);
  await expect(page.getByText("Kaçırıldı").first()).toBeVisible();
  const status=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("tasks","readonly"),get=tx.objectStore("tasks").get("task-demo-tour");get.onsuccess=()=>resolve(get.result.status);get.onerror=()=>reject(get.error)};
+  const req=indexedDB.open("devriye-field-demo");req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction("tasks","readonly"),get=tx.objectStore("tasks").get("task-demo-tour");get.onsuccess=()=>resolve(get.result.status);get.onerror=()=>reject(get.error)};
  }));
  expect(status).toBe("missed");
 });
@@ -183,7 +183,7 @@ test("Uçak modunda form ve olay tutanağı kaydı yenilemeden sonra korunur",as
  await page.locator("[data-incident-history]").click();
  await expect(page.getByText("Uçak modu olay tutanağı")).toBeVisible();
  const counts=await page.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open("devriye-field-demo",4);req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+  const req=indexedDB.open("devriye-field-demo");req.onerror=()=>reject(req.error);req.onsuccess=()=>{
    const db=req.result,tx=db.transaction(["records","issues","incidentReports","media"],"readonly");
    Promise.all(["records","issues","incidentReports","media"].map(name=>new Promise((res,rej)=>{const q=tx.objectStore(name).getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})))
     .then(([records,issues,incidents,media])=>resolve({
