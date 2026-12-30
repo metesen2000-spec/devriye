@@ -131,7 +131,7 @@ function installPageSwipe(){
   if(event.pointerType!=="touch"||event.isPrimary===false||event.clientX<=24||event.clientX>=window.innerWidth-24||swipeExcluded(event.target))return;
   swipeGesture={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,dragging:false};
  });
- view.addEventListener("pointermove",event=>{
+ window.addEventListener("pointermove",event=>{
   const gesture=swipeGesture;if(!gesture||event.pointerId!==gesture.pointerId)return;
   const dx=event.clientX-gesture.startX,dy=event.clientY-gesture.startY;
   gesture.lastX=event.clientX;gesture.lastY=event.clientY;
@@ -174,8 +174,8 @@ function installPageSwipe(){
    view.addEventListener("transitionend",()=>{view.style.transition="";view.style.transform=""},{once:true});
   }
  };
- view.addEventListener("pointerup",finish);
- view.addEventListener("pointercancel",event=>{if(swipeGesture?.pointerId===event.pointerId){swipeGesture=null;view.style.transition="transform 160ms ease";view.style.transform="translate3d(0,0,0)"}});
+ window.addEventListener("pointerup",finish);
+ window.addEventListener("pointercancel",event=>{if(swipeGesture?.pointerId===event.pointerId){swipeGesture=null;view.style.transition="transform 160ms ease";view.style.transform="translate3d(0,0,0)"}});
 }
 function renderNav(labels,keys,icons){
   $("bottom-nav").innerHTML=labels.map((label,i)=>'<button class="nav-item '+(state.tab===keys[i]?"active":"")+'" data-tab="'+keys[i]+'" type="button"><span aria-hidden="true">'+icons[i]+'</span>'+label+(keys[i]==="issues"&&state.role==="admin"&&state.issues.filter(x=>x.status!=="Doğrulandı").length?'<b class="nav-badge">'+state.issues.filter(x=>x.status!=="Doğrulandı").length+'</b>':'')+'</button>').join("");
