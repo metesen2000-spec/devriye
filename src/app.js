@@ -804,8 +804,8 @@ function bindAdmin(){
    const py=Math.max(half,Math.min(rect.height-half,event.clientY-rect.top));
    return {x:rect.width?px/rect.width*100:50,y:rect.height?py/rect.height*100:50};
   };
-  document.querySelectorAll("[data-add-building-marker]").forEach(button=>button.addEventListener("click",()=>{
-   const zone=button.dataset.addBuildingMarker,all=readBuildingMarkers();
+  document.querySelectorAll("[data-add-building-marker]").forEach(button=>button.addEventListener("click",async()=>{
+   const zone=button.dataset.addBuildingMarker;
    const item={id:crypto.randomUUID(),barracksId:state.barracksId,zone,x:50,y:50,createdAt:new Date().toISOString()};
    try{await db.put("buildingMarkers",item);state.buildingMarkers=await db.all("buildingMarkers");render();toast((zone==="inner"?"İç":"Dış")+" kuşak işareti eklendi.");}
    catch(error){toast("İşaret kaydedilemedi: "+error.message)}
