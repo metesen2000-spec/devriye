@@ -218,3 +218,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .watch-add-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 
 .map-marker:before{content:none!important;display:none!important}
+
+
+/* Binalar: kuşak işaretleri ve dokunmatik sürükleme */
+.building-map-frame{touch-action:none;user-select:none;-webkit-user-select:none}
+.building-map-frame .building-base-map{display:block;width:100%;height:auto;max-height:42svh;object-fit:contain;pointer-events:none}
+.building-map-frame .building-placement{width:44px;height:44px;min-width:44px;min-height:44px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.building-map-frame .building-placement:before{display:none}
+.building-map-frame .building-placement:active{cursor:grabbing}
+.building-map-frame .building-marker-icon{display:block;width:32px;height:32px;margin:6px;object-fit:contain;pointer-events:none}
+.building-marker-actions{display:flex;justify-content:center;gap:24px;margin:14px auto 0}
+.building-marker-add{width:76px;height:76px;min-width:76px;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);border-radius:50%;background:var(--surface2);color:var(--text);font-size:9px;font-weight:850;touch-action:manipulation}
+.building-marker-add img{display:block;width:32px;height:32px;object-fit:contain}
+.building-marker-add span{line-height:1.1}
