@@ -15,7 +15,7 @@ let toastTimer=null,operationPending=false,swipeGesture=null,swipeEnterDirection
 let navigationStack=[],navigationCurrent=null,navigationBackPending=false,navigationRestoring=false;
 const swipeDrafts=new Map();
 const navigationKeys=["role","tab","barracksId","zone","addPoint","patrolView","selectedFormId","incidentMode","selectedIssueId","selectedRecordId","watchView","watchIssueSiteId","editTaskId","qrPointId","watchBarracksId","watchZone","watchAddPoint","watchAddZone","monthlyMonth"];
-const navigationSubpage=s=>Boolean(s.selectedFormId||s.incidentMode||s.selectedIssueId||s.selectedRecordId||s.watchView||s.watchIssueSiteId||s.editTaskId||s.qrPointId);
+const navigationSubpage=s=>{const adminRootTabs=["home","issues","records","buildings","account"];return Boolean(s.selectedFormId||s.incidentMode||s.selectedIssueId||s.selectedRecordId||s.watchView||s.watchIssueSiteId||s.editTaskId||s.qrPointId||(s.role==="admin"&&!adminRootTabs.includes(s.tab)))};
 function navigationSnapshot(){
  const snapshot={};for(const key of navigationKeys)snapshot[key]=state[key];
  const view=$("view");snapshot.scrollTop=view?.scrollTop||0;snapshot.scrollX=window.scrollX||0;snapshot.scrollY=window.scrollY||0;
