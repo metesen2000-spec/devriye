@@ -479,7 +479,7 @@ function bindStaff(){
  document.querySelectorAll("[data-cancel-watch-issue]").forEach(button=>button.addEventListener("click",()=>{state.watchIssueSiteId=null;render()}));
  document.querySelectorAll("[data-save-watch-issue]").forEach(button=>button.addEventListener("click",saveWatchIssue));
  const watchPhoto=$("watch-issue-photo");if(watchPhoto)watchPhoto.addEventListener("change",()=>{state.watchIssuePhoto=watchPhoto.files?.[0]||null});
- if(state.watchView)startWatchGps();else stopWatchGps();
+ if(state.watchView)startWatchGps();
  document.querySelectorAll("[data-refresh-gps]").forEach(button=>button.addEventListener("click",refreshGps));
  document.querySelectorAll("[data-manual-code]").forEach(button=>button.addEventListener("click",()=>{const code=window.prompt("Kontrol noktası kodunu girin:");if(code!==null)handlePointCode(code,"Elle kod")}));
  document.querySelectorAll("[data-qr-scan]").forEach(button=>button.addEventListener("click",startQrScanner));
@@ -1003,7 +1003,7 @@ function bindWatchAdmin(){
  document.querySelectorAll("[data-edit-monthly-task]").forEach(button=>button.addEventListener("click",()=>{state.editTaskId=button.dataset.editMonthlyTask;render()}));
  document.querySelectorAll("[data-cancel-task-edit]").forEach(button=>button.addEventListener("click",()=>{state.editTaskId=null;render()}));
 }
-$("role-switch").addEventListener("click",()=>{state.role=null;state.tab="today";state.selectedFormId=null;state.staffIdentity=null;render()});
+$("role-switch").addEventListener("click",()=>{stopWatchGps();state.role=null;state.tab="today";state.selectedFormId=null;state.staffIdentity=null;render()});
 async function init(){
  try{
   await db.open();await seedDemo(db);
