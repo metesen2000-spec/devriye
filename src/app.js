@@ -430,7 +430,7 @@ function staffVukuatView(){
  const items=state.issues.filter(i=>i.createdBy===state.staffId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  return pageHeading("SAHA PERSONELİ","Vukuat Bildir",items.length+" kayıt")+
  '<button class="button primary full" data-new-general-incident type="button">＋ Vukuat ekle</button>'+
- (items.length?items.map(i=>'<section class="card"><div class="task-top"><span class="tag amber">'+esc(i.sourceLabel||(i.source==="general"?"Genel":"Kontrol formu"))+'</span><small>'+localDate(i.createdAt)+' · '+localTime(i.createdAt)+'</small></div><h2>'+esc(i.title)+'</h2><p class="subtitle">'+esc(i.description||"")+'</p></section>').join(""):emptyState("Vukuat bulunmuyor","Kontrol formu aksaklıkları ve genel bildirimler burada listelenir."));
+ (items.length?items.map(i=>'<section class="card"><div class="task-top"><span class="tag amber">'+esc(i.sourceLabel||(i.source==="general"?"Genel":"Kontrol formu"))+'</span><small>'+localDate(i.createdAt)+' · '+localTime(i.createdAt)+'</small></div><h2>'+esc(i.title)+'</h2><span class="tag muted">'+esc(i.sourceLabel||(i.source==="general"?"Genel":"Kontrol formu"))+'</span><p class="subtitle">'+esc(i.description||"")+'</p></section>').join(""):emptyState("Vukuat bulunmuyor","Kontrol formu aksaklıkları ve genel bildirimler burada listelenir."));
 }
 function generalIncidentFormView(){
  return pageHeading("SAHA PERSONELİ","Yeni Vukuat","Genel bildirim")+
@@ -443,7 +443,7 @@ async function saveGeneralIncident(){
  const file=$("general-incident-photo")?.files?.[0]||null,evidenceIds=[],createdAt=new Date().toISOString();
  try{
   if(file){const blob=await stampPhoto(file,position),id=crypto.randomUUID();await db.put("media",{id,ownerId:state.staffId,createdAt,blob,type:"image/jpeg",name:file.name,metadata:position});evidenceIds.push(id)}
-  const issue={id:crypto.randomUUID(),title,description,source:"general",sourceLabel:"Genel",status:"Açık",priority:"Orta",assigneeId:"",createdAt,dueAt:new Date(Date.now()+86400000).toISOString(),createdBy:state.staffId,createdByName:state.user?.displayName||"Saha personeli",sourceSiteId:state.watchFormSiteId||null,sourceSiteName:state.watchSites.find(site=>site.id===state.watchFormSiteId)?.name||"",evidenceIds:Object.values(state.pendingPhotos),barracksId:state.watchBarracksId||"k1",latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,evidenceIds};
+  const issue={id:crypto.randomUUID(),title,description,source:"general",sourceLabel:"Genel",status:"Açık",priority:"Orta",assigneeId:"",createdAt,dueAt:new Date(Date.now()+86400000).toISOString(),createdBy:state.staffId,createdByName:state.user?.displayName||"Saha personeli",barracksId:state.watchBarracksId||"k1",latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,evidenceIds};
   await db.put("issues",issue);await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"incident.created",issueId:issue.id,occurredAt:createdAt});
   state.incidentMode=null;await refresh();render();toast("Genel vukuat yönetici listesine aktarıldı.");
  }catch(error){toast("Vukuat kaydedilemedi: "+error.message)}
@@ -485,7 +485,7 @@ function adminHomeView(){
 }
 function adminIssuesView(){
  if(state.selectedIssueId)return adminIssueDetailView(state.selectedIssueId);
- const open=state.issues.filter(x=>x.status!=="Doğrulandı").sort((a,b)=>new Date(a.dueAt||0)-new Date(b.dueAt||0));
+ const open=state.issues.slice().sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
  return pageHeading("YÖNETİCİ","Sorunlar",open.length+" açık kayıt")+
  (open.length?open.map(i=>'<button class="card issue-card" data-open-issue="'+i.id+'" type="button"><div class="task-top"><span class="tag '+(i.dueAt&&new Date(i.dueAt)<new Date()?"red":"amber")+'">'+esc(displayIssueStatus(i))+'</span><span class="tag">'+esc(i.priority||"Orta")+'</span></div><h2>'+esc(i.title)+'</h2><p class="subtitle">'+esc(i.description||"")+'</p><small>'+esc(i.assigneeId?state.users?.find(u=>u.id===i.assigneeId)?.displayName||"Atanan kişi":"Atanmamış")+' · Termin '+(i.dueAt?localDate(i.dueAt):"Tanımsız")+'</small></button>').join(""):emptyState("Açık sorun yok","Form tetikleyicileriyle açılan uygunsuzluklar burada görünür."));
 }
@@ -775,7 +775,7 @@ async function submitFieldForm(){
   description:"Tetikleyen cevap: "+(answers[question.id]==="yes"?"Evet":"Hayır"),
   status:"Açık",priority:"Orta",assigneeId:"",createdAt,dueAt:new Date(Date.now()+24*3600000).toISOString(),
   formId:form.id,formTitle:form.title,formVersion:version.version,
-  source:"control_form",sourceLabel:"Kontrol formu",sourceQuestionId:question.id,sourceQuestionLabel:question.label,triggerAnswer:answers[question.id],createdBy:state.staffId,createdByName:state.user?.displayName||"Saha personeli",
+  source:"control_form",sourceLabel:"Kontrol formu",sourceQuestionId:question.id,sourceQuestionLabel:question.label,triggerAnswer:answers[question.id],createdBy:state.staffId,createdByName:state.user?.displayName||"Saha personeli",sourceSiteId:state.watchFormSiteId||null,sourceSiteName:state.watchSites.find(site=>site.id===state.watchFormSiteId)?.name||"",evidenceIds:Object.values(state.pendingPhotos),
   barracksId:formTask?.barracksId||"",recordId,sourceRecordId:recordId
  }));
  const record={
