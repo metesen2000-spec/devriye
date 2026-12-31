@@ -3,6 +3,10 @@ import {test,expect} from "@playwright/test";
 async function staff(page){
  await page.goto("/");
  await page.locator('#view .role-card[data-role="staff"]').waitFor();
+ await page.waitForFunction(()=>new Promise(resolve=>{
+  const request=indexedDB.open("devriye-field-demo");request.onerror=()=>resolve(false);
+  request.onsuccess=()=>{const db=request.result;if(!db.objectStoreNames.contains("watchSites")){db.close();resolve(false);return}const tx=db.transaction("watchSites","readonly"),get=tx.objectStore("watchSites").get("watch-k1-i1");get.onsuccess=()=>{db.close();resolve(!!get.result)};get.onerror=()=>{db.close();resolve(false)}};
+ }),null,{timeout:10000});
  await setSiteGps(page);
  await page.locator('#view .role-card[data-role="staff"]').click();
  await page.locator('input[name="fullName"]').fill("Test Saha Personeli");
