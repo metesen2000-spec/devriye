@@ -2,6 +2,8 @@ import {test,expect} from "@playwright/test";
 
 async function staff(page){
  await page.goto("/");
+ await page.locator('#view .role-card[data-role="staff"]').waitFor();
+ await setSiteGps(page);
  await page.locator('#view .role-card[data-role="staff"]').click();
  await page.locator('input[name="fullName"]').fill("Test Saha Personeli");
  await page.locator('input[name="registryNumber"]').fill("TEST-VUKUAT");
@@ -50,7 +52,7 @@ test("Tam Saha turu başlar ve iç/dış noktaları birlikte listeler",async({pa
  await expect(page.locator(".watch-site-row")).toHaveCount(2);
 });
 test("Form boşken kontrol onaylanmaz",async({page})=>{
- await staff(page);await setSiteGps(page);await startTour(page,"inner");
+ await staff(page);await startTour(page,"inner");
  await page.locator('[data-open-watch-form="watch-k1-i1"]').click();
  await page.locator("#field-form button[type=submit]").click();
  await expect(page.locator("#toast")).toContainText("Zorunlu sorular eksik");
