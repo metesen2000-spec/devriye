@@ -815,7 +815,15 @@ async function checkWatchSite(siteId,method="GPS doğrulama",position=null){
   const today=new Date().toDateString();
   if(state.watchLogs.some(x=>x.siteId===site.id&&x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today))return toast("Bu nokta bugün zaten kontrol edilmiş.");
   const checkedAt=new Date().toISOString(),log={id:crypto.randomUUID(),siteId:site.id,siteName:site.name,userId:state.staffId,userName:state.user?.displayName||"Demo Personel",barracksId:site.barracksId,zone:site.zone,scheduleId:schedule.id,formRecordId:record.id,checkedAt,method:"GPS doğrulandı",latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,distanceMeters:Math.round(distance)};
-  await db.put("watchLogs",log);await refresh();render();toast("Kontrol edildi · "+Math.round(distance)+" m.");
+  await db.put("watchLogs",log);
+  const patrol=state.patrols.find(item=>item.scheduleId===schedule.id&&item.status==="active");
+  if(patrol){
+   const checks={...(patrol.checks||{}),[site.id]:{checkedAt,method:"GPS doğrulandı",latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,distanceMeters:Math.round(distance)}};
+   const completed=patrol.pointIds.every(id=>checks[id]);
+   await db.put("patrols",{...patrol,checks,status:completed?"completed":"active",...(completed?{completedAt:checkedAt}:{})});
+   if(completed&&patrol.taskId){const task=state.tasks.find(item=>item.id===patrol.taskId);if(task)await db.put("tasks",{...task,status:"completed",completedAt:checkedAt})}
+  }
+  await refresh();render();toast("Kontrol edildi · "+Math.round(distance)+" m.");
  }catch(error){toast(error.message||"Kontrol kaydedilemedi.")}finally{delete state.watchCheckPending[site.id]}
 }
 
