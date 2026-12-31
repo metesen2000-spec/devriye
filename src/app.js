@@ -9,7 +9,7 @@ const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",staffIdentity:null,
   user:null,users:[],media:[],institutionName:"Demo Birlik",theme:"dark",barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
-  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{},buildingMarkers:[]
+  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{},buildingMarkers:[],patrolStartTaskId:null,patrolStartZone:"inner",patrolStartNote:""
 };
 let toastTimer=null,operationPending=false,swipeGesture=null,swipeEnterDirection=0;
 let navigationStack=[],navigationCurrent=null,navigationBackPending=false,navigationRestoring=false;
@@ -297,6 +297,7 @@ function pointList(points,patrol){
  }).join("")+'</div>';
 }
 function staffPatrolView(){
+ if(state.patrolStartTaskId!==null)return patrolStartDialogView();
  if(state.watchView)return staffWatchView();
  if(state.incidentMode==="new")return incidentFormView();
  if(state.incidentMode==="history")return incidentHistoryView();
@@ -306,7 +307,7 @@ function staffPatrolView(){
  const done=patrol?Object.keys(patrol.checks||{}).length:0;
  const readings=state.events.filter(e=>e.type==="patrol.point.checked"&&(!patrol||e.patrolId===patrol.id)).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
  const gps=state.gps?("±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5)):"Henüz konum alınmadı";
- return pageHeading("SAHA PERSONELİ","Devriye","Atanan rota ve geçmiş kayıtları.")+
+ return pageHeading("SAHA PERSONELİ","Devriye","Atanan rota ve geçmiş kayıtları.")+'<button class="button primary full" data-open-patrol-start type="button">▶ Devriyeye başla</button>'+
  '<div class="tabs"><button class="tab '+(state.patrolView==="active"?"active":"")+'" data-patrol-view="active" type="button">Devriye</button><button class="tab '+(state.patrolView==="history"?"active":"")+'" data-patrol-view="history" type="button">Geçmiş</button></div>'+
  (patrol?'<section class="card"><div class="task-top"><span class="tag '+(active?"green":"muted")+'">'+(active?"DEVAM EDİYOR":"GEÇMİŞ KAYIT")+'</span><span class="tag">'+done+"/"+points.length+'</span></div><h2>'+esc(patrol.routeName||"Devriye rotası")+'</h2><p class="subtitle">'+esc(state.barracks.find(b=>b.id===patrol.barracksId)?.name||"")+' · Başlangıç '+localTime(patrol.startedAt)+'</p><div class="progress-track"><div class="progress-fill" style="width:'+(points.length?done/points.length*100:0)+'%"></div></div>'+pointList(points,patrol)+'</section>'+
  '<section class="card scan-card"><div class="eyebrow">KONTROL NOKTASI</div><h2>DEVRİYE NOKTASI OKUTUN</h2><p class="subtitle">Sıradaki nokta: '+esc(points.find(p=>!patrol.checks?.[p.id])?.name||"Rota tamamlandı")+'</p><div class="gps-panel"><strong>GPS: '+(state.gps?"Aktif":"Bekliyor")+'</strong><small>'+esc(gps)+'</small><button class="button secondary full" data-refresh-gps type="button">GPS durumunu yenile</button></div><div class="scan-actions"><button class="button primary" data-qr-scan type="button">QR okut</button><button class="button secondary" data-nfc-scan type="button">NFC kart okut</button><button class="button secondary" data-manual-code type="button">Elle kod gir</button></div><div id="qr-reader" class="qr-reader" hidden><video id="qr-video" autoplay playsinline></video><button class="button secondary full" data-stop-qr type="button">Okuyucuyu kapat</button></div></section>':
@@ -314,7 +315,33 @@ function staffPatrolView(){
  '<div class="nav-grid"><button class="nav-card" data-open-watch-map type="button"><strong>◉ Nöbet Haritası</strong><small>Atanmış nöbet yerlerini kontrol et</small></button><button class="nav-card" data-new-incident type="button"><strong>▣ Olay Tutanağı</strong><small>Yeni olay kaydı oluştur</small></button><button class="nav-card" data-incident-history type="button"><strong>▤ Geçmiş Tutanaklar</strong><small>Kaydedilmiş tutanakları görüntüle</small></button></div>'+
  '<section class="card"><h2>Bugünkü Okumalar</h2>'+(readings.length?readings.map(e=>'<div class="record-row"><strong>'+esc(e.pointName||"Kontrol noktası")+'</strong><small>'+localTime(e.occurredAt)+' · '+esc(e.methodLabel||e.method||"")+' · ±'+Math.round(e.accuracy||0)+' m</small></div>').join(""):emptyState("Bugün henüz okuma yok","Nokta doğrulandığında burada görünecek."))+'</section>'+
  (state.patrolView==="history"&&history.length>1?'<section class="card"><h2>Diğer devriyeler</h2>'+history.slice(1).map(h=>'<div class="record-row"><strong>'+esc(h.routeName)+'</strong><small>'+localDate(h.startedAt)+' · '+localTime(h.startedAt)+'</small></div>').join("")+'</section>':"");
+} 
+function patrolStartDialogView(){
+ const task=state.tasks.find(t=>t.id===state.patrolStartTaskId),barracksId=task?.barracksId||state.watchBarracksId||"k1";
+ const inner=state.watchSites.filter(p=>p.barracksId===barracksId&&p.zone==="inner"&&p.active!==false).length;
+ const outer=state.watchSites.filter(p=>p.barracksId===barracksId&&p.zone==="outer"&&p.active!==false).length;
+ const options=[["inner","İç Kuşak",inner],["outer","Dış Kuşak",outer],["full","Tam Saha",inner+outer]];
+ return pageHeading("SAHA PERSONELİ","Yeni devriye turu","Kuşağı seçin; tur seçilen kuşaktaki noktaları kapsar.")+
+ '<section class="card"><div class="grid-two">'+options.map(o=>'<button class="button '+(state.patrolStartZone===o[0]?"primary":"secondary")+'" data-patrol-start-zone="'+o[0]+'" type="button">'+o[1]+' · '+o[2]+' nokta</button>').join("")+'</div>'+
+ '<div class="gps-panel"><strong>Konum doğrulama · Açık</strong><small>Personel ekranında zorunludur ve kapatılamaz.</small></div>'+
+ '<label class="field"><span>Tur notu (opsiyonel)</span><textarea id="patrol-start-note" rows="3">'+esc(state.patrolStartNote||"")+'</textarea></label>'+
+ '<button class="button primary full" data-confirm-patrol-start type="button">▶ Turu başlat</button><button class="text-button full" data-cancel-patrol-start type="button">Vazgeç</button></section>';
 }
+async function confirmStartPatrol(){
+ const task=state.tasks.find(t=>t.id===state.patrolStartTaskId)||null,barracksId=task?.barracksId||state.watchBarracksId||"k1";
+ const sites=state.watchSites.filter(p=>p.barracksId===barracksId&&p.active!==false&&(state.patrolStartZone==="full"||p.zone===state.patrolStartZone)).sort((a,b)=>(a.order||0)-(b.order||0));
+ if(!sites.length)return toast("Seçilen tur türünde nöbet yeri bulunamadı.");
+ const startedAt=new Date().toISOString(),schedule={id:crypto.randomUUID(),userId:state.staffId,barracksId,siteIds:sites.map(p=>p.id),startsAt:startedAt,endsAt:new Date(Date.now()+8*3600000).toISOString(),month:startedAt.slice(0,7),status:"active",zone:state.patrolStartZone,note:(state.patrolStartNote||"").trim(),createdAt:startedAt};
+ try{
+  await db.put("watchSchedules",schedule);
+  const patrol={id:crypto.randomUUID(),userId:state.staffId,taskId:task?.id||null,routeId:null,routeName:state.patrolStartZone==="full"?"Tam Saha":state.patrolStartZone==="inner"?"İç Kuşak":"Dış Kuşak",barracksId,pointIds:sites.map(p=>p.id),checks:{},status:"active",startedAt,note:schedule.note,scheduleId:schedule.id};
+  await db.put("patrols",patrol);
+  if(task)await db.put("tasks",{...task,status:"in_progress"});
+  await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"patrol.started",occurredAt:startedAt,patrolId:patrol.id});
+  state.patrolStartTaskId=null;state.watchBarracksId=barracksId;state.watchView=true;state.tab="patrol";await refresh();render();toast("Devriye turu başlatıldı.");
+ }catch(error){toast("Devriye başlatılamadı: "+error.message)}
+}
+
 function activeWatchSchedule(userId,barracksId=null){
  const now=Date.now();
  return state.watchSchedules.find(x=>x.userId===userId&&x.status!=="cancelled"&&(!barracksId||x.barracksId===barracksId)&&new Date(x.startsAt).getTime()<=now&&new Date(x.endsAt).getTime()>=now)||null;
@@ -530,6 +557,11 @@ function adminBuildingsView(){
 }
 function bindStaff(){
  document.querySelectorAll("[data-start-task]").forEach(button=>button.addEventListener("click",()=>startPatrol(button.dataset.startTask)));
+ document.querySelectorAll("[data-open-patrol-start]").forEach(button=>button.addEventListener("click",()=>startPatrol("")));
+ document.querySelectorAll("[data-patrol-start-zone]").forEach(button=>button.addEventListener("click",()=>{state.patrolStartZone=button.dataset.patrolStartZone;render()}));
+ document.querySelectorAll("[data-confirm-patrol-start]").forEach(button=>button.addEventListener("click",confirmStartPatrol));
+ document.querySelectorAll("[data-cancel-patrol-start]").forEach(button=>button.addEventListener("click",()=>{state.patrolStartTaskId=null;render()}));
+ const patrolNote=$("patrol-start-note");if(patrolNote)patrolNote.addEventListener("input",()=>{state.patrolStartNote=patrolNote.value});
  document.querySelectorAll("[data-open-patrol]").forEach(button=>button.addEventListener("click",()=>{state.tab="patrol";state.patrolView="active";state.incidentMode=null;render()}));
  document.querySelectorAll("#view [data-open-form]").forEach(button=>button.addEventListener("click",()=>{state.tab="forms";state.selectedFormId=button.dataset.openForm;render()}));
  document.querySelectorAll("[data-back-forms]").forEach(button=>button.addEventListener("click",()=>{state.selectedFormId=null;state.pendingPhotos={};render()}));
@@ -842,27 +874,14 @@ async function saveIncidentReport(){
  }catch(error){toast("Tutanak kaydedilemedi: "+error.message)}
 }
 async function startPatrol(taskId){
- if(operationPending)return;
- const task=state.tasks.find(t=>t.id===taskId&&t.assignedTo===state.staffId);
- if(!task||task.kind!=="patrol")return toast("Başlatılabilecek devriye görevi bulunamadı.");
+ const task=state.tasks.find(t=>t.id===taskId&&t.assignedTo===state.staffId)||null;
+ if(task&&task.kind!=="patrol")return toast("Başlatılabilecek devriye görevi bulunamadı.");
  if(activePatrol(state.staffId))return toast("Zaten aktif bir devriyen bulunuyor.");
- const windowStatus=taskWindowStatus(task);
- if(windowStatus==="upcoming")return toast("Görev başlangıç saati henüz gelmedi.");
- if(windowStatus==="missed"){await db.put("tasks",{...task,status:"missed",missedAt:new Date().toISOString()});await refresh();render();return toast("Görev zaman penceresi sona erdi. Görev kaçırıldı olarak işaretlendi.");}
- const route=state.routes.find(r=>r.id===task.routeId);
- if(!route)return toast("Göreve bağlı rota bulunamadı.");
- const ids=route.pointIds||[];
- if(!ids.length||ids.some(id=>!state.points.some(p=>p.id===id)))return toast("Rota kontrol noktaları eksik.");
- operationPending=true;
- try{
-  const patrol={id:crypto.randomUUID(),userId:state.staffId,taskId:task.id,routeId:route.id,routeName:route.name,barracksId:task.barracksId,pointIds:ids,checks:{},status:"active",startedAt:new Date().toISOString()};
-  await db.put("patrols",patrol);
-  await db.put("tasks",{...task,status:"in_progress"});
-  await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"patrol.started",occurredAt:patrol.startedAt,patrolId:patrol.id});
-  await refresh();state.tab="patrol";state.patrolView="active";render();toast("Devriye kaydı oluşturuldu.");
- }catch(error){toast("Devriye başlatılamadı: "+error.message)}
- finally{operationPending=false}
+ if(task&&taskWindowStatus(task)==="upcoming")return toast("Görev başlangıç saati henüz gelmedi.");
+ if(task&&taskWindowStatus(task)==="missed")return toast("Görev zaman penceresi sona erdi.");
+ state.patrolStartTaskId=task?.id||"";state.patrolStartZone="inner";state.patrolStartNote="";render();
 }
+
 function bindAdmin(){
  document.querySelectorAll("[data-tab-go]").forEach(button=>button.addEventListener("click",()=>{state.tab=button.dataset.tabGo;render()}));
  document.querySelectorAll("[data-admin-sub]").forEach(button=>button.addEventListener("click",()=>{state.tab=button.dataset.adminSub;render()}));
