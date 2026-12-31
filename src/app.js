@@ -346,6 +346,13 @@ function activeWatchSchedule(userId,barracksId=null){
  const now=Date.now();
  return state.watchSchedules.find(x=>x.userId===userId&&x.status!=="cancelled"&&(!barracksId||x.barracksId===barracksId)&&new Date(x.startsAt).getTime()<=now&&new Date(x.endsAt).getTime()>=now)||null;
 }
+function zoneBoundary(sites,zone){
+ const points=sites.filter(p=>p.zone===zone&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y)));
+ if(points.length<2)return "";
+ points.sort((a,b)=>Math.atan2(Number(a.y)-50,Number(a.x)-50)-Math.atan2(Number(b.y)-50,Number(b.x)-50));
+ const coords=points.map(p=>Number(p.x).toFixed(2)+","+Number(p.y).toFixed(2));coords.push(coords[0]);
+ return '<polyline class="watch-zone-line '+zone+'" points="'+coords.join(" ")+'"></polyline>';
+}
 function staffWatchView(){
  const now=new Date(),today=now.toDateString();
  const todaySchedules=state.watchSchedules.filter(item=>item.userId===state.staffId&&new Date(item.startsAt).toDateString()===today&&item.status!=="cancelled");
@@ -359,8 +366,8 @@ function staffWatchView(){
  const innerSites=sites.filter(site=>site.zone==="inner"),outerSites=sites.filter(site=>site.zone==="outer");
  const logs=state.watchLogs.filter(x=>x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today);
  if(state.watchIssueSiteId)return watchIssueFormView();
- const marker=site=>{const log=logs.find(x=>x.siteId===site.id),icon=site.zone==="inner"?"./içkuşak.PNG":"./dışkuşak.PNG";return '<span class="map-marker staff-watch-marker '+(log?"checked":"unchecked")+'" style="--x:'+site.x+'%;--y:'+site.y+'%" title="'+esc(site.name)+'"><img class="watch-marker-icon" src="'+icon+'" alt="'+(site.zone==="inner"?"İç nöbet yeri":"Dış nöbet yeri")+'"></span>'};
- const mapMarkup='<section class="card"><div class="task-top"><h2>'+esc(b.name)+' · Nöbet Yerleri</h2><span class="tag">'+sites.filter(site=>logs.some(log=>log.siteId===site.id)).length+'/'+sites.length+' KONTROL</span></div><div class="map-frame staff-watch-map" id="staff-watch-map-frame"><img id="staff-watch-map-img" class="watch-base-map" src="'+esc(watchMapSource(b.id))+'" alt="'+esc(b.name)+' varsayılan haritası">'+sites.map(marker).join("")+'</div><p class="footer-note">Soluk simge kontrol bekliyor; canlı simge kontrol edildi.</p></section>';
+ const marker=site=>{const log=logs.find(x=>x.siteId===site.id&&x.formRecordId&&state.records.some(r=>r.id===x.formRecordId)),icon=site.zone==="inner"?"./içkuşak.PNG":"./dışkuşak.PNG";return '<span class="map-marker staff-watch-marker '+(log?"checked":"unchecked")+'" style="--x:'+site.x+'%;--y:'+site.y+'%" title="'+esc(site.name)+'"><img class="watch-marker-icon" src="'+icon+'" alt="'+(site.zone==="inner"?"İç nöbet yeri":"Dış nöbet yeri")+'"></span>'};
+ const mapMarkup='<section class="card"><div class="task-top"><h2>'+esc(b.name)+' · Nöbet Yerleri</h2><span class="tag">'+sites.filter(site=>logs.some(log=>log.siteId===site.id)).length+'/'+sites.length+' KONTROL</span></div><div class="map-frame staff-watch-map" id="staff-watch-map-frame"><img id="staff-watch-map-img" class="watch-base-map" src="'+esc(watchMapSource(b.id))+'" alt="'+esc(b.name)+' varsayılan haritası"><svg class="watch-overlay-svg" viewBox="0 0 100 100" preserveAspectRatio="none">'+zoneBoundary(sites,"inner")+zoneBoundary(sites,"outer")+"</svg>"+sites.map(marker).join("")+'</div><p class="footer-note">Soluk simge kontrol bekliyor; canlı simge kontrol edildi.</p></section>';
  return pageHeading("SAHA PERSONELİ","Nöbet Haritası","Kışlanın varsayılan haritasındaki atanmış iç ve dış nöbet yerlerini kontrol edin.")+
  '<button class="text-button" data-close-watch-map type="button">← Devriyeye dön</button><div class="gps-panel"><strong>GPS: '+(state.watchGpsError?"İzin/hata":"İzleniyor")+'</strong><small>'+(state.gps?"±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5):esc(state.watchGpsError||"Nöbet haritası açıkken konum otomatik izlenir."))+'</small></div>'+
  '<label class="field"><span>Kışla</span><select id="staff-watch-barracks">'+allowedBarracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
@@ -572,6 +579,7 @@ function bindStaff(){
  document.querySelectorAll("[data-watch-zone]").forEach(button=>button.addEventListener("click",()=>{state.watchZone=button.dataset.watchZone;render()}));
  const staffWatchBarracks=$("staff-watch-barracks");if(staffWatchBarracks)staffWatchBarracks.addEventListener("change",()=>{if(!staffAllowedBarracks().some(item=>item.id===staffWatchBarracks.value))return toast("Bu kışla için yetkiniz yok.");state.watchBarracksId=staffWatchBarracks.value;render()});
  document.querySelectorAll("[data-watch-check]").forEach(button=>button.addEventListener("click",()=>checkWatchSite(button.dataset.watchCheck,"Elle kontrol")));
+ document.querySelectorAll("[data-open-watch-form]").forEach(button=>button.addEventListener("click",()=>{state.watchFormSiteId=button.dataset.openWatchForm;state.selectedFormId=state.forms[0]?.id||null;if(!state.selectedFormId)return toast("Aktif kontrol formu bulunamadı.");render()}));
  document.querySelectorAll("[data-watch-issue]").forEach(button=>button.addEventListener("click",()=>{state.watchIssueSiteId=button.dataset.watchIssue;render()}));
  document.querySelectorAll("[data-cancel-watch-issue]").forEach(button=>button.addEventListener("click",()=>{state.watchIssueSiteId=null;render()}));
  document.querySelectorAll("[data-save-watch-issue]").forEach(button=>button.addEventListener("click",saveWatchIssue));
@@ -759,7 +767,7 @@ async function submitFieldForm(){
  const record={
   id:recordId,formId:form.id,formTitle:form.title,formVersion:version.version,
   createdBy:state.staffId,createdByName:state.user?.displayName||"Demo Personel",
-  createdAt,answers,questions:version.questions.map(q=>({...q})),
+  createdAt,answers,questions:version.questions.map(q=>({...q})),watchSiteId:state.watchFormSiteId||null,
   score,passed:score===null?null:score>=Number(form.passingScore||0),
   passingScore:version.passingScore??form.passingScore,photoIds:Object.values(state.pendingPhotos),demo:true
  };
@@ -771,42 +779,31 @@ async function submitFieldForm(){
   toast(issues.length?issues.length+" uygunsuzluk kaydı açıldı. Form puanı: "+(score===null?"—":score):"Form kaydedildi. Puan: "+(score===null?"—":score));
  }catch(error){toast("Form kaydedilemedi: "+error.message)}
 }
-async function checkWatchSite(siteId,method="Elle kontrol",position=null){
- const site=state.watchSites.find(x=>x.id===siteId&&x.active!==false);
- if(!site)return toast("Nöbet yeri bulunamadı.");
- if(!site.mgrs)return toast("Bu nöbet yeri için yönetici MGRS hedef karesi tanımlamalı.");
- if(state.watchCheckPending[site.id])return toast("Bu nöbet yeri için kontrol işlemi zaten sürüyor.");
+function distanceMeters(a,b){
+ const rad=n=>n*Math.PI/180,R=6371000,dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude);
+ const h=Math.sin(dLat/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(dLon/2)**2;
+ return 2*R*Math.asin(Math.sqrt(h));
+}
+async function checkWatchSite(siteId,method="GPS doğrulama",position=null){
+ const site=state.watchSites.find(x=>x.id===siteId&&x.active!==false);if(!site)return toast("Nöbet yeri bulunamadı.");
+ if(site.gpsLatitude==null||site.gpsLongitude==null)return toast("Onaylanmadı: konum tanımsız.");
+ if(state.watchCheckPending[site.id])return toast("Kontrol işlemi zaten sürüyor.");
+ const record=state.records.filter(r=>r.watchSiteId===site.id&&r.createdBy===state.staffId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt))[0];
+ if(!record)return toast("Onaylanmadı: önce Kontrol formu doldurulup kaydedilmelidir.");
  state.watchCheckPending[site.id]=true;
  try{
+  try{position=position||await getCurrentPosition()}catch(error){return toast("Onaylanmadı: "+error.message)}
+  const distance=distanceMeters({latitude:Number(site.gpsLatitude),longitude:Number(site.gpsLongitude)},position);
+  if(!Number.isFinite(distance)||distance>25)return toast("Onaylanmadı: noktaya uzaklık "+Math.round(distance)+" m; sınır 25 m.");
   const schedule=activeWatchSchedule(state.staffId,site.barracksId);
-  if(!schedule||!schedule.siteIds?.includes(site.id))return toast("Bu nöbet yeri için etkin görevlendirmeniz bulunmuyor.");
+  if(!schedule||!schedule.siteIds?.includes(site.id))return toast("Bu nokta için etkin devriye göreviniz bulunmuyor.");
   const today=new Date().toDateString();
-  if(state.watchLogs.some(x=>x.siteId===site.id&&x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today))return toast("Bu nöbet yeri bugün zaten kontrol edilmiş.");
-  let checkedBy=method;
-  if(method!=="Elle onay"&&method!=="GPS otomatik"){
-   try{position=position||await getCurrentPosition()}catch(error){state.watchGpsError=error.message;render();return toast(error.message)}
-   const assessment=assessGpsForGrid(site.mgrs,position,10);
-   if(!assessment.accepted){
-    if(!assessment.requiresManual)return toast(assessment.reason);
-    if(!window.confirm(assessment.reason+"\n\nBu noktada bulunduğunuzu elle teyit ediyor musunuz?"))return;
-    checkedBy="Elle onay";
-   }else checkedBy="GPS doğrulandı";
-  }else if(method==="GPS otomatik"){
-   const assessment=assessGpsForGrid(site.mgrs,position,10);
-   if(!assessment.accepted){
-    if(!assessment.requiresManual)return;
-    if(state.watchManualPromptedSite===site.id)return;
-    state.watchManualPromptedSite=site.id;
-    if(!window.confirm(assessment.reason+"\n\nBu noktada bulunduğunuzu elle teyit ediyor musunuz?"))return;
-    checkedBy="Elle onay";
-   }
-  }
-  const checkedAt=new Date().toISOString();
-  const log={id:crypto.randomUUID(),siteId:site.id,siteName:site.name,userId:state.staffId,userName:state.user?.displayName||"Demo Personel",barracksId:site.barracksId,zone:site.zone,scheduleId:schedule.id,checkedAt,method:checkedBy,latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,mgrs:position?positionToMgrs10m(position.longitude,position.latitude):null};
-  try{await db.put("watchLogs",log);await refresh();render();toast("Nöbet yeri kontrolü kaydedildi · "+checkedBy)}
-  catch(error){toast("Kontrol kaydedilemedi: "+error.message)}
- }finally{delete state.watchCheckPending[site.id]}
+  if(state.watchLogs.some(x=>x.siteId===site.id&&x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today))return toast("Bu nokta bugün zaten kontrol edilmiş.");
+  const checkedAt=new Date().toISOString(),log={id:crypto.randomUUID(),siteId:site.id,siteName:site.name,userId:state.staffId,userName:state.user?.displayName||"Demo Personel",barracksId:site.barracksId,zone:site.zone,scheduleId:schedule.id,formRecordId:record.id,checkedAt,method:"GPS doğrulandı",latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,distanceMeters:Math.round(distance)};
+  await db.put("watchLogs",log);await refresh();render();toast("Kontrol edildi · "+Math.round(distance)+" m.");
+ }catch(error){toast(error.message||"Kontrol kaydedilemedi.")}finally{delete state.watchCheckPending[site.id]}
 }
+
 function stopWatchGps(){
  if(state.watchGpsId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(state.watchGpsId);
  state.watchGpsId=null;
