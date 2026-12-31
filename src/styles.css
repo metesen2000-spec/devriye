@@ -231,3 +231,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .building-marker-add{width:76px;height:76px;min-width:76px;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);border-radius:50%;background:var(--surface2);color:var(--text);font-size:9px;font-weight:850;touch-action:manipulation}
 .building-marker-add img{display:block;width:32px;height:32px;object-fit:contain}
 .building-marker-add span{line-height:1.1}
+
+/* Dynamic inner/outer patrol boundaries and live GPS route */
+.watch-overlay-svg{position:absolute;inset:0;z-index:1;width:100%;height:100%;overflow:visible;pointer-events:none}
+.watch-zone-line{fill:none;stroke-width:.75;stroke-dasharray:2.1 1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.watch-zone-line.inner{stroke:#3f9cff}
+.watch-zone-line.outer{stroke:#ef6464}
+.staff-route-line{stroke:#efb447;stroke-width:1.15;stroke-dasharray:2.2 1.8;vector-effect:non-scaling-stroke;animation:patrol-route-flow 1.1s linear infinite}
+.staff-location-dot{fill:#efb447;stroke:#fff;stroke-width:.55;vector-effect:non-scaling-stroke;animation:location-pulse 1.2s ease-in-out infinite}
+@keyframes patrol-route-flow{to{stroke-dashoffset:-8}}
+@keyframes location-pulse{50%{opacity:.35;r:2.5}}
+.watch-site-actions{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:112px}
+.watch-site-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.watch-site-row>div:first-child{min-width:0;flex:1}
+.watch-site-row strong,.watch-site-row small{display:block}
+.watch-site-row strong{font-size:12px}
+.watch-site-row small{margin-top:4px;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.staff-route-line,.staff-location-dot{animation:none}}
