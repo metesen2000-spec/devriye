@@ -452,7 +452,7 @@ async function saveGeneralIncident(){
 function staffIssuesView(){
  const issues=state.issues.filter(i=>i.assigneeId===state.staffId);
  return pageHeading("SAHA PERSONELİ","Sorunlar","Sorumluluğuna atanmış uygunsuzluklar.")+
- (issues.length?issues.map(i=>'<section class="card"><span class="tag red">'+esc(i.status)+'</span><h2>'+esc(i.title)+'</h2><p class="subtitle">'+esc(i.description||"")+'</p></section>').join(""):emptyState("Açık sorun bulunmuyor","Sana atanmış uygunsuzluklar burada listelenir."));
+ (issues.length?issues.map(i=>'<section class="card"><span class="tag red">'+esc(i.status)+'</span><h2>'+esc(i.title)+'</h2><span class="tag muted">'+esc(i.sourceLabel||(i.source==="general"?"Genel":"Kontrol formu"))+'</span><p class="subtitle">'+esc(i.description||"")+'</p></section>').join(""):emptyState("Açık sorun bulunmuyor","Sana atanmış uygunsuzluklar burada listelenir."));
 }
 function accountView(role){
  const user=state.user||{displayName:role==="admin"?"Demo Yönetici":"Demo Saha Personeli",phone:""};
@@ -585,8 +585,8 @@ function bindStaff(){
  document.querySelectorAll("[data-cancel-patrol-start]").forEach(button=>button.addEventListener("click",()=>{state.patrolStartTaskId=null;render()}));
  const patrolNote=$("patrol-start-note");if(patrolNote)patrolNote.addEventListener("input",()=>{state.patrolStartNote=patrolNote.value});
  document.querySelectorAll("[data-open-patrol]").forEach(button=>button.addEventListener("click",()=>{state.tab="patrol";state.patrolView="active";state.incidentMode=null;render()}));
- document.querySelectorAll("#view [data-open-form]").forEach(button=>button.addEventListener("click",()=>{state.tab="forms";state.selectedFormId=button.dataset.openForm;render()}));
- document.querySelectorAll("[data-back-forms]").forEach(button=>button.addEventListener("click",()=>{state.selectedFormId=null;state.pendingPhotos={};render()}));
+ document.querySelectorAll("#view [data-open-form]").forEach(button=>button.addEventListener("click",()=>{state.tab="patrol";state.watchFormSiteId=null;state.selectedFormId=button.dataset.openForm;render()}));
+ document.querySelectorAll("[data-back-forms]").forEach(button=>button.addEventListener("click",()=>{state.selectedFormId=null;state.watchFormSiteId=null;state.pendingPhotos={};render()}));
   document.querySelectorAll("[data-theme-toggle]").forEach(button=>button.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";render()}));
  document.querySelectorAll("[data-patrol-view]").forEach(button=>button.addEventListener("click",()=>{state.patrolView=button.dataset.patrolView;state.incidentMode=null;render()}));
  document.querySelectorAll("[data-open-watch-map]").forEach(button=>button.addEventListener("click",()=>{state.watchView=true;state.incidentMode=null;state.watchBarracksId=state.watchSchedules.find(x=>x.userId===state.staffId)?.barracksId||"k1";render()}));
