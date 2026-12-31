@@ -246,7 +246,7 @@ function bindStaffIdentity(){
 }
 function bindWelcome(){
  document.querySelectorAll("#view .role-card[data-role]").forEach(button=>button.addEventListener("click",async()=>{
-  state.role=button.dataset.role;state.tab=state.role==="admin"?"home":"today";
+  state.role=button.dataset.role;state.tab=state.role==="admin"?"home":"patrol";
   try{await refresh();render()}catch(error){state.role=null;toast("Veriler açılamadı: "+error.message);render()}
  }));
 }
@@ -298,6 +298,7 @@ function pointList(points,patrol){
 }
 function staffPatrolView(){
  if(state.patrolStartTaskId!==null)return patrolStartDialogView();
+ if(state.selectedFormId)return staffFormsView();
  if(state.watchView)return staffWatchView();
  if(state.incidentMode==="new")return incidentFormView();
  if(state.incidentMode==="history")return incidentHistoryView();
@@ -487,7 +488,7 @@ function adminIssuesView(){
  if(state.selectedIssueId)return adminIssueDetailView(state.selectedIssueId);
  const open=state.issues.slice().sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
  return pageHeading("YÖNETİCİ","Sorunlar",open.length+" açık kayıt")+
- (open.length?open.map(i=>'<button class="card issue-card" data-open-issue="'+i.id+'" type="button"><div class="task-top"><span class="tag '+(i.dueAt&&new Date(i.dueAt)<new Date()?"red":"amber")+'">'+esc(displayIssueStatus(i))+'</span><span class="tag">'+esc(i.priority||"Orta")+'</span></div><h2>'+esc(i.title)+'</h2><p class="subtitle">'+esc(i.description||"")+'</p><small>'+esc(i.assigneeId?state.users?.find(u=>u.id===i.assigneeId)?.displayName||"Atanan kişi":"Atanmamış")+' · Termin '+(i.dueAt?localDate(i.dueAt):"Tanımsız")+'</small></button>').join(""):emptyState("Açık sorun yok","Form tetikleyicileriyle açılan uygunsuzluklar burada görünür."));
+ (open.length?open.map(i=>'<button class="card issue-card" data-open-issue="'+i.id+'" type="button"><div class="task-top"><span class="tag '+(i.dueAt&&new Date(i.dueAt)<new Date()?"red":"amber")+'">'+esc(displayIssueStatus(i))+'</span><span class="tag">'+esc(i.priority||"Orta")+'</span></div><h2>'+esc(i.title)+'</h2><span class="tag muted">'+esc(i.sourceLabel||(i.source==="general"?"Genel":"Kontrol formu"))+'</span><p class="subtitle">'+esc(i.description||"")+'</p><small>'+esc(i.assigneeId?state.users?.find(u=>u.id===i.assigneeId)?.displayName||"Atanan kişi":"Atanmamış")+' · Termin '+(i.dueAt?localDate(i.dueAt):"Tanımsız")+'</small></button>').join(""):emptyState("Açık sorun yok","Form tetikleyicileriyle açılan uygunsuzluklar burada görünür."));
 }
 function adminIssueDetailView(id){
  const issue=state.issues.find(x=>x.id===id);if(!issue){state.selectedIssueId=null;return emptyState("Sorun bulunamadı","Kayıt artık mevcut değil.");}
