@@ -353,6 +353,19 @@ function zoneBoundary(sites,zone){
  const coords=points.map(p=>Number(p.x).toFixed(2)+","+Number(p.y).toFixed(2));coords.push(coords[0]);
  return '<polyline class="watch-zone-line '+zone+'" points="'+coords.join(" ")+'"></polyline>';
 }
+function staffGpsRouteOverlay(sites){
+ const located=sites.filter(p=>Number.isFinite(Number(p.gpsLatitude))&&Number.isFinite(Number(p.gpsLongitude)));
+ if(!state.gps||!located.length)return "";
+ const latitudes=located.map(p=>Number(p.gpsLatitude)).concat(state.gps.latitude),longitudes=located.map(p=>Number(p.gpsLongitude)).concat(state.gps.longitude);
+ let minLat=Math.min(...latitudes),maxLat=Math.max(...latitudes),minLon=Math.min(...longitudes),maxLon=Math.max(...longitudes);
+ if(maxLat-minLat<0.00001){minLat-=0.0001;maxLat+=0.0001}if(maxLon-minLon<0.00001){minLon-=0.0001;maxLon+=0.0001}
+ const project=(lat,lon)=>({x:(lon-minLon)/(maxLon-minLon)*100,y:100-(lat-minLat)/(maxLat-minLat)*100});
+ const here=project(state.gps.latitude,state.gps.longitude);
+ const pending=located.filter(p=>!state.watchLogs.some(log=>log.siteId===p.id&&log.userId===state.staffId&&log.formRecordId&&new Date(log.checkedAt).toDateString()===new Date().toDateString())).sort((x,y)=>distanceMeters(state.gps,{latitude:Number(x.gpsLatitude),longitude:Number(x.gpsLongitude)})-distanceMeters(state.gps,{latitude:Number(y.gpsLatitude),longitude:Number(y.gpsLongitude)}))[0];
+ if(!pending)return '<circle class="staff-location-dot" cx="'+here.x+'" cy="'+here.y+'" r="1.7"></circle>';
+ const target=project(Number(pending.gpsLatitude),Number(pending.gpsLongitude));
+ return '<line class="staff-route-line" x1="'+here.x+'" y1="'+here.y+'" x2="'+target.x+'" y2="'+target.y+'"></line><circle class="staff-location-dot" cx="'+here.x+'" cy="'+here.y+'" r="1.7"></circle>';
+}
 function staffWatchView(){
  const now=new Date(),today=now.toDateString();
  const todaySchedules=state.watchSchedules.filter(item=>item.userId===state.staffId&&new Date(item.startsAt).toDateString()===today&&item.status!=="cancelled");
@@ -360,21 +373,22 @@ function staffWatchView(){
  if(!allowedBarracks.length)return pageHeading("SAHA PERSONELİ","Nöbet Haritası","Yetkili olduğunuz kışla bulunmuyor.")+emptyState("Kışla yetkisi tanımlı değil","Yönetici tarafından kışla görevlendirmesi yapılmalıdır.");
  const selectedId=allowedBarracks.some(item=>item.id===state.watchBarracksId)?state.watchBarracksId:(todaySchedules[0]?.barracksId||allowedBarracks[0].id);
  const b=allowedBarracks.find(item=>item.id===selectedId)||allowedBarracks[0];state.watchBarracksId=b.id;
- const activeSchedule=todaySchedules.find(item=>item.barracksId===b.id&&new Date(item.startsAt)<=now&&new Date(item.endsAt)>=now)||null,isAssigned=!!activeSchedule;
+ const activeSchedule=todaySchedules.find(item=>item.barracksId===b.id&&new Date(item.startsAt)<=now&&new Date(item.endsAt)>=now)||null;
  const assignedSiteIds=new Set(todaySchedules.filter(item=>item.barracksId===b.id).flatMap(item=>item.siteIds||[]));
- const sites=state.watchSites.filter(x=>x.barracksId===b.id&&x.active!==false&&assignedSiteIds.has(x.id)).sort((a,b)=>a.order-b.order);
- const innerSites=sites.filter(site=>site.zone==="inner"),outerSites=sites.filter(site=>site.zone==="outer");
+ const sites=state.watchSites.filter(x=>x.barracksId===b.id&&x.active!==false&&assignedSiteIds.has(x.id)).sort((x,y)=>(x.order||0)-(y.order||0));
  const logs=state.watchLogs.filter(x=>x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today);
  if(state.watchIssueSiteId)return watchIssueFormView();
- const marker=site=>{const log=logs.find(x=>x.siteId===site.id&&x.formRecordId&&state.records.some(r=>r.id===x.formRecordId)),icon=site.zone==="inner"?"./içkuşak.PNG":"./dışkuşak.PNG";return '<span class="map-marker staff-watch-marker '+(log?"checked":"unchecked")+'" style="--x:'+site.x+'%;--y:'+site.y+'%" title="'+esc(site.name)+'"><img class="watch-marker-icon" src="'+icon+'" alt="'+(site.zone==="inner"?"İç nöbet yeri":"Dış nöbet yeri")+'"></span>'};
- const mapMarkup='<section class="card"><div class="task-top"><h2>'+esc(b.name)+' · Nöbet Yerleri</h2><span class="tag">'+sites.filter(site=>logs.some(log=>log.siteId===site.id)).length+'/'+sites.length+' KONTROL</span></div><div class="map-frame staff-watch-map" id="staff-watch-map-frame"><img id="staff-watch-map-img" class="watch-base-map" src="'+esc(watchMapSource(b.id))+'" alt="'+esc(b.name)+' varsayılan haritası"><svg class="watch-overlay-svg" viewBox="0 0 100 100" preserveAspectRatio="none">'+zoneBoundary(sites,"inner")+zoneBoundary(sites,"outer")+"</svg>"+sites.map(marker).join("")+'</div><p class="footer-note">Soluk simge kontrol bekliyor; canlı simge kontrol edildi.</p></section>';
- return pageHeading("SAHA PERSONELİ","Nöbet Haritası","Kışlanın varsayılan haritasındaki atanmış iç ve dış nöbet yerlerini kontrol edin.")+
- '<button class="text-button" data-close-watch-map type="button">← Devriyeye dön</button><div class="gps-panel"><strong>GPS: '+(state.watchGpsError?"İzin/hata":"İzleniyor")+'</strong><small>'+(state.gps?"±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5):esc(state.watchGpsError||"Nöbet haritası açıkken konum otomatik izlenir."))+'</small></div>'+
- '<label class="field"><span>Kışla</span><select id="staff-watch-barracks">'+allowedBarracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
- mapMarkup+
- '<section class="card"><div class="task-top"><h2>Nöbet yerleri</h2><span class="tag">'+sites.length+' NOKTA</span></div>'+(sites.length?sites.map(site=>{const log=logs.find(x=>x.siteId===site.id),assigned=activeSchedule?.siteIds?.includes(site.id);return '<div class="watch-site-row"><div><strong>'+esc(site.name)+'</strong><small>'+esc(site.code)+' · '+(site.zone==="inner"?"İç nöbet yeri":"Dış nöbet yeri")+' · '+esc(site.mgrs||"MGRS tanımsız")+'</small>'+(site.gpsLatitude!=null&&site.gpsLongitude!=null?'<small>GPS: '+Number(site.gpsLatitude).toFixed(6)+', '+Number(site.gpsLongitude).toFixed(6)+'</small>':"")+(log?'<small class="success-text">'+localTime(log.checkedAt)+' · '+esc(log.method)+' · '+esc(log.userName||state.user?.displayName||"")+'</small>':"")+'</div><div class="watch-site-actions">'+(log?'<span class="tag green">Kontrol edildi</span>':(assigned&&site.mgrs?'<button class="button primary" data-watch-check="'+site.id+'" type="button">Kontrol et</button>':assigned?'<span class="tag muted">MGRS tanımlanmalı</span>':'<span class="tag muted">Görev atanmadı</span>'))+'<button class="text-button" data-watch-issue="'+site.id+'" type="button">Eksiklik bildir</button></div></div>'}).join(""):emptyState("Nöbet yeri tanımlı değil","Yönetici haritaya nöbet yeri eklediğinde burada görünür."))+'</section>'+
- (isAssigned?'<section class="card"><h2>Görev saatleri</h2><p class="subtitle">'+localDate(activeSchedule.startsAt)+' · '+localTime(activeSchedule.startsAt)+' – '+localTime(activeSchedule.endsAt)+'</p></section>':emptyState("Bugün için nöbet görevi bulunmuyor","Haritayı görüntüleyebilirsiniz; kontrol kaydı için yönetici görevlendirmesi gerekir."));
+ const verifiedLog=site=>logs.find(log=>log.siteId===site.id&&log.formRecordId&&state.records.some(record=>record.id===log.formRecordId));
+ const marker=site=>'<span class="map-marker staff-watch-marker '+(verifiedLog(site)?"checked":"unchecked")+'" style="--x:'+site.x+'%;--y:'+site.y+'%" title="'+esc(site.name)+'"><img class="watch-marker-icon" src="'+(site.zone==="inner"?"./içkuşak.PNG":"./dışkuşak.PNG")+'" alt="'+(site.zone==="inner"?"İç nöbet yeri":"Dış nöbet yeri")+'"></span>';
+ const overlay='<svg class="watch-overlay-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+zoneBoundary(sites,"inner")+zoneBoundary(sites,"outer")+staffGpsRouteOverlay(sites)+'</svg>';
+ const mapMarkup='<section class="card"><div class="task-top"><h2>'+esc(b.name)+' · Nöbet Yerleri</h2><span class="tag">'+sites.filter(site=>verifiedLog(site)).length+'/'+sites.length+' KONTROL</span></div><div class="map-frame staff-watch-map" id="staff-watch-map-frame"><img id="staff-watch-map-img" class="watch-base-map" src="'+esc(watchMapSource(b.id))+'" alt="'+esc(b.name)+' varsayılan haritası">'+overlay+sites.map(marker).join("")+'</div><p class="footer-note">Mavi: iç kuşak · Kırmızı: dış kuşak · Yeşil: form ve GPS teyidi tamamlandı.</p></section>';
+ return pageHeading("SAHA PERSONELİ","Devriye Haritası","Kuşak sınırları ve atanmış nöbet yerleri.")+
+ '<button class="text-button" data-close-watch-map type="button">← Devriyeye dön</button><div class="gps-panel"><strong>GPS: '+(state.watchGpsError?"İzin/hata":"İzleniyor")+'</strong><small>'+(state.gps?"±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5):esc(state.watchGpsError||"Konum doğrulama zorunludur."))+'</small></div>'+
+ '<label class="field"><span>Kışla</span><select id="staff-watch-barracks">'+allowedBarracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+mapMarkup+
+ '<section class="card"><div class="task-top"><h2>Kontrol noktaları</h2><span class="tag">'+sites.length+' NOKTA</span></div>'+(sites.length?sites.map(site=>{const log=verifiedLog(site),record=state.records.some(r=>r.watchSiteId===site.id&&r.createdBy===state.staffId);return '<div class="watch-site-row"><div><strong>'+esc(site.name)+'</strong><small>'+esc(site.code)+' · '+(site.zone==="inner"?"İç Kuşak":"Dış Kuşak")+'</small><small>'+(site.gpsLatitude!=null&&site.gpsLongitude!=null?Number(site.gpsLatitude).toFixed(6)+", "+Number(site.gpsLongitude).toFixed(6):"Konum tanımsız")+'</small></div><div class="watch-site-actions">'+(log?'<span class="tag green">Kontrol edildi</span>':'<button class="button primary" data-watch-check="'+site.id+'" type="button">Kontrol et</button>')+'<button class="button secondary" data-open-watch-form="'+site.id+'" type="button">Kontrol formu</button></div></div>'}).join(""):emptyState("Nöbet yeri tanımlı değil","Yönetici tarafından devriye turuna nokta atanmalıdır."))+'</section>'+
+ (activeSchedule?'<section class="card"><h2>Görev saatleri</h2><p class="subtitle">'+localDate(activeSchedule.startsAt)+' · '+localTime(activeSchedule.startsAt)+' – '+localTime(activeSchedule.endsAt)+'</p></section>':emptyState("Aktif tur yok","Devriyeye başla ile yeni tur oluşturun."));
 }
+
 function watchIssueFormView(){
  const site=state.watchSites.find(x=>x.id===state.watchIssueSiteId);
  return pageHeading("SAHA PERSONELİ","Nöbet Eksikliği","Tespit edilen uygunsuzluğu kaydedin.")+
