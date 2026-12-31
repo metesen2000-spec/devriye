@@ -132,7 +132,7 @@ function render(){
     bindAdmin();
   }else{
     view.innerHTML=staffView();
-    renderNav(["Bugün","Form Doldur","Devriye","Sorunlar","Hesabım"],["today","forms","patrol","issues","account"],["⌂","▤","◎","!","○"]);
+    renderNav(["Devriye","Vukuat Bildir"],["patrol","vukuat"],["◎","!"]);
     bindStaff();
   }
   restoreSwipeDraft(view);
@@ -274,7 +274,7 @@ function staffView(){
  if(state.tab==="account")return accountView("staff");
  if(state.tab==="forms")return staffFormsView();
  if(state.tab==="patrol")return staffPatrolView();
- if(state.tab==="issues")return staffIssuesView();
+ if(state.tab==="vukuat")return staffVukuatView();
  return staffTodayView();
 }
 function staffTodayView(){
@@ -376,6 +376,29 @@ function formPreviewView(formId){
   return "";
  }).join("")+
  '<div class="form-score-note">Uygunsuz cevaplar otomatik sorun kaydı oluşturur. Puan soru ağırlıklarına göre hesaplanır.</div><button class="button primary full" type="submit">Formu kaydet ve gönder</button></form>';
+}
+function staffVukuatView(){
+ if(state.incidentMode==="general-new")return generalIncidentFormView();
+ const items=state.issues.filter(i=>i.createdBy===state.staffId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ return pageHeading("SAHA PERSONELİ","Vukuat Bildir",items.length+" kayıt")+
+ '<button class="button primary full" data-new-general-incident type="button">＋ Vukuat ekle</button>'+
+ (items.length?items.map(i=>'<section class="card"><div class="task-top"><span class="tag amber">'+esc(i.sourceLabel||(i.source==="general"?"Genel":"Kontrol formu"))+'</span><small>'+localDate(i.createdAt)+' · '+localTime(i.createdAt)+'</small></div><h2>'+esc(i.title)+'</h2><p class="subtitle">'+esc(i.description||"")+'</p></section>').join(""):emptyState("Vukuat bulunmuyor","Kontrol formu aksaklıkları ve genel bildirimler burada listelenir."));
+}
+function generalIncidentFormView(){
+ return pageHeading("SAHA PERSONELİ","Yeni Vukuat","Genel bildirim")+
+ '<button class="text-button" data-cancel-general-incident type="button">← Vukuat listesine dön</button><section class="card"><label class="field"><span>Başlık</span><input id="general-incident-title" maxlength="140"></label><label class="field"><span>Açıklama</span><textarea id="general-incident-description" rows="4"></textarea></label><label class="field"><span>Fotoğraf</span><input id="general-incident-photo" type="file" accept="image/*" capture="environment"></label><button class="button primary full" data-save-general-incident type="button">Vukuatı kaydet</button></section>';
+}
+async function saveGeneralIncident(){
+ const title=$("general-incident-title")?.value.trim()||"",description=$("general-incident-description")?.value.trim()||"";
+ if(!title||!description)return toast("Başlık ve açıklama zorunludur.");
+ let position=null;try{position=await getCurrentPosition()}catch{}
+ const file=$("general-incident-photo")?.files?.[0]||null,evidenceIds=[],createdAt=new Date().toISOString();
+ try{
+  if(file){const blob=await stampPhoto(file,position),id=crypto.randomUUID();await db.put("media",{id,ownerId:state.staffId,createdAt,blob,type:"image/jpeg",name:file.name,metadata:position});evidenceIds.push(id)}
+  const issue={id:crypto.randomUUID(),title,description,source:"general",sourceLabel:"Genel",status:"Açık",priority:"Orta",assigneeId:"",createdAt,dueAt:new Date(Date.now()+86400000).toISOString(),createdBy:state.staffId,createdByName:state.user?.displayName||"Saha personeli",barracksId:state.watchBarracksId||"k1",latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,evidenceIds};
+  await db.put("issues",issue);await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"incident.created",issueId:issue.id,occurredAt:createdAt});
+  state.incidentMode=null;await refresh();render();toast("Genel vukuat yönetici listesine aktarıldı.");
+ }catch(error){toast("Vukuat kaydedilemedi: "+error.message)}
 }
 function staffIssuesView(){
  const issues=state.issues.filter(i=>i.assigneeId===state.staffId);
@@ -520,6 +543,9 @@ function bindStaff(){
  document.querySelectorAll("[data-watch-issue]").forEach(button=>button.addEventListener("click",()=>{state.watchIssueSiteId=button.dataset.watchIssue;render()}));
  document.querySelectorAll("[data-cancel-watch-issue]").forEach(button=>button.addEventListener("click",()=>{state.watchIssueSiteId=null;render()}));
  document.querySelectorAll("[data-save-watch-issue]").forEach(button=>button.addEventListener("click",saveWatchIssue));
+ document.querySelectorAll("[data-new-general-incident]").forEach(button=>button.addEventListener("click",()=>{state.incidentMode="general-new";render()}));
+ document.querySelectorAll("[data-cancel-general-incident]").forEach(button=>button.addEventListener("click",()=>{state.incidentMode=null;render()}));
+ document.querySelectorAll("[data-save-general-incident]").forEach(button=>button.addEventListener("click",saveGeneralIncident));
  const watchPhoto=$("watch-issue-photo");if(watchPhoto)watchPhoto.addEventListener("change",()=>{state.watchIssuePhoto=watchPhoto.files?.[0]||null});
  if(state.watchView)startWatchGps();
  document.querySelectorAll("[data-refresh-gps]").forEach(button=>button.addEventListener("click",refreshGps));
@@ -689,12 +715,13 @@ async function submitFieldForm(){
    return toast("Form görevinin zaman penceresi sona erdi; görev kaçırıldı.");
   }
  }
- const issues=triggered.map(question=>({
+ const uniqueTriggered=[...new Map(triggered.map(question=>[question.id,question])).values()];
+ const issues=uniqueTriggered.map(question=>({
   id:crypto.randomUUID(),title:question.label,
   description:"Tetikleyen cevap: "+(answers[question.id]==="yes"?"Evet":"Hayır"),
   status:"Açık",priority:"Orta",assigneeId:"",createdAt,dueAt:new Date(Date.now()+24*3600000).toISOString(),
   formId:form.id,formTitle:form.title,formVersion:version.version,
-  sourceQuestionId:question.id,sourceQuestionLabel:question.label,triggerAnswer:answers[question.id],
+  source:"control_form",sourceLabel:"Kontrol formu",sourceQuestionId:question.id,sourceQuestionLabel:question.label,triggerAnswer:answers[question.id],createdBy:state.staffId,createdByName:state.user?.displayName||"Saha personeli",
   barracksId:formTask?.barracksId||"",recordId,sourceRecordId:recordId
  }));
  const record={
