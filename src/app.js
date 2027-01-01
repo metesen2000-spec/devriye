@@ -9,7 +9,7 @@ const db=new DevriyeDB();
 const state={
   role:null,tab:"today",staffId:"demo-staff",adminId:"demo-admin",staffIdentity:null,
   user:null,users:[],media:[],institutionName:"Demo Birlik",theme:"dark",barracks:[],buildings:[],points:[],routes:[],tasks:[],forms:[],records:[],issues:[],patrols:[],events:[],incidentReports:[],maps:[],watchSites:[],watchSchedules:[],watchLogs:[],
-  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{},buildingMarkers:[],patrolStartTaskId:null,patrolStartZone:"inner",patrolStartNote:""
+  barracksId:"k1",zone:"inner",addPoint:false,patrolView:"active",selectedFormId:null,incidentMode:null,pendingPhotos:{},gps:null,qrFrame:0,qrStream:null,nfcReader:null,qrPointId:null,selectedIssueId:null,selectedRecordId:null,watchZone:"inner",watchBarracksId:"k1",watchAddPoint:false,watchAddZone:"inner",watchView:false,watchFormSiteId:null,watchIssueSiteId:null,editTaskId:null,monthlyMonth:new Date().toISOString().slice(0,7),watchGpsId:null,watchAutoCheckBusy:false,watchCheckPending:{},watchCheckFeedback:{},watchManualPromptedSite:null,watchGpsError:null,watchScheduleId:null,watchIssuePhoto:null,watchMapUrls:{},buildingMarkers:[],patrolStartTaskId:null,patrolStartZone:"inner",patrolStartNote:"",generalIncidentGps:null,generalIncidentPhotoPreview:null
 };
 let toastTimer=null,operationPending=false,swipeGesture=null,swipeEnterDirection=0;
 let navigationStack=[],navigationCurrent=null,navigationBackPending=false,navigationRestoring=false;
@@ -77,13 +77,33 @@ window.addEventListener("popstate",()=>{
 });
 document.addEventListener("click",event=>{
  const back=event.target instanceof Element&&event.target.closest("[data-back-forms],[data-incident-back],[data-issues-back],[data-records-back],[data-close-watch-map],[data-cancel-watch-issue],[data-close-qr],[data-cancel-task-edit],[data-watch-back]");
- if(!back)return;
+ if(!back||!navigationStack.length)return;
  event.preventDefault();event.stopImmediatePropagation();if(back.matches("[data-close-watch-map]"))stopWatchGps();requestAppBack();
 },true);
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const localDate=value=>new Date(value).toLocaleDateString("tr-TR",{day:"2-digit",month:"long",year:"numeric"});
 const localTime=value=>new Date(value).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
-function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2800)}
+function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3400)}
+function currentStaffName(){return state.staffIdentity?.fullName?.trim()||state.user?.displayName||"Saha personeli"}
+function zoneLabel(zone){return zone==="inner"?"İç Kuşak":zone==="outer"?"Dış Kuşak":"Tam Saha"}
+function hasValidGps(site){
+ if(!site)return false;
+ const lat=site.gpsLatitude,lon=site.gpsLongitude;
+ if(lat===null||lat===undefined||String(lat).trim()===""||lon===null||lon===undefined||String(lon).trim()==="")return false;
+ const nLat=Number(lat),nLon=Number(lon);
+ return Number.isFinite(nLat)&&Number.isFinite(nLon)&&nLat>=-90&&nLat<=90&&nLon>=-180&&nLon<=180;
+}
+function isWatchLogVerified(log){
+ if(!log||!log.formRecordId)return false;
+ if(!state.records.some(record=>record.id===log.formRecordId))return false;
+ if(log.method&&/konum yok/i.test(String(log.method)))return false;
+ if(log.gpsVerified===false)return false;
+ const lat=log.latitude,lon=log.longitude;
+ if(lat===null||lat===undefined||String(lat).trim()===""||lon===null||lon===undefined||String(lon).trim()==="")return false;
+ if(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon)))return false;
+ if(log.distanceMeters!=null&&(!Number.isFinite(Number(log.distanceMeters))||Number(log.distanceMeters)>25))return false;
+ return true;
+}
 function activeBarracks(){return state.barracks.find(item=>item.id===state.barracksId)||state.barracks[0]||null}
 function staffAllowedBarracks(){
  const ids=new Set(state.user?.barracksIds||[]);
@@ -304,90 +324,255 @@ function staffPatrolView(){
  if(state.incidentMode==="history")return incidentHistoryView();
  const active=activePatrol(state.staffId),history=state.patrols.filter(p=>p.userId===state.staffId&&p.status!=="active");
  const patrol=state.patrolView==="active"?active:history[0]||null;
- const points=patrol?patrol.pointIds.map(id=>state.points.find(p=>p.id===id)).filter(Boolean):[];
+ const points=patrol?patrol.pointIds.map(id=>state.points.find(p=>p.id===id)||state.watchSites.find(p=>p.id===id)).filter(Boolean):[];
  const done=patrol?Object.keys(patrol.checks||{}).length:0;
  const readings=state.events.filter(e=>e.type==="patrol.point.checked"&&(!patrol||e.patrolId===patrol.id)).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
  const gps=state.gps?("±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5)):"Henüz konum alınmadı";
- return pageHeading("SAHA PERSONELİ","Devriye","Atanan rota ve geçmiş kayıtları.")+'<button class="button primary full" data-open-patrol-start type="button">▶ Devriyeye başla</button>'+(state.forms[0]?'<button class="button secondary full" data-open-form="'+state.forms[0].id+'" type="button">Kontrol formunu aç</button>':"")+
+ const activeCount=active?1:0;
+ return pageHeading("SAHA PERSONELİ","Devriye turum",activeCount+" anlık tur · "+history.length+" geçmiş tur")+
+ '<button class="button primary full" data-open-patrol-start type="button">▶ Devriyeye başla</button>'+
+ (active?'<div class="grid-two" style="margin-top:10px"><button class="button secondary full" data-resume-watch-map type="button">◎ Haritayı aç</button><button class="button secondary full" data-finish-patrol="'+active.id+'" type="button">Turu bitir</button></div>':"")+
+ (state.forms[0]?'<button class="button secondary full" style="margin-top:10px" data-open-form="'+state.forms[0].id+'" type="button">Kontrol formunu aç</button>':"")+
  '<div class="tabs"><button class="tab '+(state.patrolView==="active"?"active":"")+'" data-patrol-view="active" type="button">Devriye</button><button class="tab '+(state.patrolView==="history"?"active":"")+'" data-patrol-view="history" type="button">Geçmiş</button></div>'+
- (patrol?'<section class="card"><div class="task-top"><span class="tag '+(active?"green":"muted")+'">'+(active?"DEVAM EDİYOR":"GEÇMİŞ KAYIT")+'</span><span class="tag">'+done+"/"+points.length+'</span></div><h2>'+esc(patrol.routeName||"Devriye rotası")+'</h2><p class="subtitle">'+esc(state.barracks.find(b=>b.id===patrol.barracksId)?.name||"")+' · Başlangıç '+localTime(patrol.startedAt)+'</p><div class="progress-track"><div class="progress-fill" style="width:'+(points.length?done/points.length*100:0)+'%"></div></div>'+pointList(points,patrol)+'</section>'+
+ (patrol?'<section class="card"><div class="task-top"><span class="tag '+(active?"green":"muted")+'">'+(active?"DEVAM EDİYOR":"GEÇMİŞ KAYIT")+'</span><span class="tag">'+done+"/"+points.length+'</span></div><h2>'+esc(patrol.routeName||"Devriye rotası")+'</h2><p class="subtitle">'+esc(state.barracks.find(b=>b.id===patrol.barracksId)?.name||"")+' · Başlangıç '+localTime(patrol.startedAt)+(patrol.note?' · '+esc(patrol.note):"")+'</p><div class="progress-track"><div class="progress-fill" style="width:'+(points.length?done/points.length*100:0)+'%"></div></div>'+pointList(points,patrol)+'</section>'+
  '<section class="card scan-card"><div class="eyebrow">KONTROL NOKTASI</div><h2>DEVRİYE NOKTASI OKUTUN</h2><p class="subtitle">Sıradaki nokta: '+esc(points.find(p=>!patrol.checks?.[p.id])?.name||"Rota tamamlandı")+'</p><div class="gps-panel"><strong>GPS: '+(state.gps?"Aktif":"Bekliyor")+'</strong><small>'+esc(gps)+'</small><button class="button secondary full" data-refresh-gps type="button">GPS durumunu yenile</button></div><div class="scan-actions"><button class="button primary" data-qr-scan type="button">QR okut</button><button class="button secondary" data-nfc-scan type="button">NFC kart okut</button><button class="button secondary" data-manual-code type="button">Elle kod gir</button></div><div id="qr-reader" class="qr-reader" hidden><video id="qr-video" autoplay playsinline></video><button class="button secondary full" data-stop-qr type="button">Okuyucuyu kapat</button></div></section>':
- state.patrolView==="history"?emptyState("Geçmiş devriye yok","Tamamlanan devriyeler burada listelenir."):emptyState("Aktif devriye bulunmuyor","Bugün ekranından atanmış bir çevre turu başlatabilirsiniz."))+
+ state.patrolView==="history"?emptyState("Geçmiş devriye yok","Tamamlanan devriyeler burada listelenir."):emptyState("Henüz aktif tur yok","Kuşağı seçip “Devriyeye başla” ile turu başlatın."))+
  '<div class="nav-grid"><button class="nav-card" data-open-watch-map type="button"><strong>◉ Nöbet Haritası</strong><small>Atanmış nöbet yerlerini kontrol et</small></button><button class="nav-card" data-new-incident type="button"><strong>▣ Olay Tutanağı</strong><small>Yeni olay kaydı oluştur</small></button><button class="nav-card" data-incident-history type="button"><strong>▤ Geçmiş Tutanaklar</strong><small>Kaydedilmiş tutanakları görüntüle</small></button></div>'+
  '<section class="card"><h2>Bugünkü Okumalar</h2>'+(readings.length?readings.map(e=>'<div class="record-row"><strong>'+esc(e.pointName||"Kontrol noktası")+'</strong><small>'+localTime(e.occurredAt)+' · '+esc(e.methodLabel||e.method||"")+' · ±'+Math.round(e.accuracy||0)+' m</small></div>').join(""):emptyState("Bugün henüz okuma yok","Nokta doğrulandığında burada görünecek."))+'</section>'+
  (state.patrolView==="history"&&history.length>1?'<section class="card"><h2>Diğer devriyeler</h2>'+history.slice(1).map(h=>'<div class="record-row"><strong>'+esc(h.routeName)+'</strong><small>'+localDate(h.startedAt)+' · '+localTime(h.startedAt)+'</small></div>').join("")+'</section>':"");
-} 
+}
+function resolveStaffBarracksId(task=null){
+ const allowed=staffAllowedBarracks();
+ if(task?.barracksId)return task.barracksId;
+ if(allowed.some(item=>item.id===state.watchBarracksId))return state.watchBarracksId;
+ return allowed[0]?.id||"k1";
+}
 function patrolStartDialogView(){
- const task=state.tasks.find(t=>t.id===state.patrolStartTaskId),barracksId=task?.barracksId||state.watchBarracksId||"k1";
+ const task=state.tasks.find(t=>t.id===state.patrolStartTaskId),barracksId=resolveStaffBarracksId(task);
  const inner=state.watchSites.filter(p=>p.barracksId===barracksId&&p.zone==="inner"&&p.active!==false).length;
  const outer=state.watchSites.filter(p=>p.barracksId===barracksId&&p.zone==="outer"&&p.active!==false).length;
- const options=[["inner","İç Kuşak",inner],["outer","Dış Kuşak",outer],["full","Tam Saha",inner+outer]];
- return pageHeading("SAHA PERSONELİ","Yeni devriye turu","Kuşağı seçin; tur seçilen kuşaktaki noktaları kapsar.")+
- '<section class="card"><div class="grid-two">'+options.map(o=>'<button class="button '+(state.patrolStartZone===o[0]?"primary":"secondary")+'" data-patrol-start-zone="'+o[0]+'" type="button">'+o[1]+' · '+o[2]+' nokta</button>').join("")+'</div>'+
- '<div class="gps-panel"><strong>Konum doğrulama · Açık</strong><small>Personel ekranında zorunludur ve kapatılamaz.</small></div>'+
- '<label class="field"><span>Tur notu (opsiyonel)</span><textarea id="patrol-start-note" rows="3">'+esc(state.patrolStartNote||"")+'</textarea></label>'+
- '<button class="button primary full" data-confirm-patrol-start type="button">▶ Turu başlat</button><button class="text-button full" data-cancel-patrol-start type="button">Vazgeç</button></section>';
+ const options=[["inner","İç Kuşak",inner,"inner"],["outer","Dış Kuşak",outer,"outer"],["full","Tam Saha",inner+outer,"full"]];
+ return '<div class="patrol-modal-backdrop" role="presentation"><section class="card patrol-modal" role="dialog" aria-modal="true" aria-labelledby="patrol-modal-title">'+
+ '<div class="patrol-modal-head"><h2 id="patrol-modal-title">Yeni devriye turu</h2><button class="icon-button small" data-cancel-patrol-start type="button" aria-label="Pencereyi kapat">×</button></div>'+
+ '<p class="subtitle">Kuşağı seçin; tur, o kuşaktaki aktif noktaları sırasıyla kapsar.</p>'+
+ '<div class="patrol-zone-grid">'+options.map(o=>'<button class="patrol-zone-card '+o[3]+' '+(state.patrolStartZone===o[0]?"active":"")+'" data-patrol-start-zone="'+o[0]+'" type="button" aria-pressed="'+(state.patrolStartZone===o[0]?"true":"false")+'"><span class="patrol-zone-bar '+o[3]+'" aria-hidden="true"></span><strong>'+o[1]+'</strong><small>'+o[2]+' nokta</small></button>').join("")+'</div>'+
+ '<div class="gps-lock-card"><div class="gps-lock-copy"><strong>Konum doğrulama</strong><small>Her noktada GPS konumu alınır, noktaya uzaklık 25 m içinde olmalıdır. Personel ekranında kapatılamaz.</small></div><label class="locked-toggle" title="Konum doğrulama zorunludur ve kapatılamaz"><input type="checkbox" checked disabled aria-label="Konum doğrulama açık ve kilitli"><span class="locked-toggle-track" aria-hidden="true"><span class="locked-toggle-thumb"></span></span></label></div>'+
+ '<label class="field"><span>Tur notu (opsiyonel)</span><textarea id="patrol-start-note" rows="3" placeholder="Örn. gece vardiyası devir teslim turu">'+esc(state.patrolStartNote||"")+'</textarea></label>'+
+ '<button class="button primary full" data-confirm-patrol-start type="button">▶ Turu başlat</button>'+
+ '<button class="text-button full" data-cancel-patrol-start type="button">Vazgeç</button>'+
+ '</section></div>';
 }
 async function confirmStartPatrol(){
- const task=state.tasks.find(t=>t.id===state.patrolStartTaskId)||null,barracksId=task?.barracksId||state.watchBarracksId||"k1";
+ if(operationPending)return;
+ const task=state.tasks.find(t=>t.id===state.patrolStartTaskId)||null,barracksId=resolveStaffBarracksId(task);
  const sites=state.watchSites.filter(p=>p.barracksId===barracksId&&p.active!==false&&(state.patrolStartZone==="full"||p.zone===state.patrolStartZone)).sort((a,b)=>(a.order||0)-(b.order||0));
  if(!sites.length)return toast("Seçilen tur türünde nöbet yeri bulunamadı.");
- const startedAt=new Date().toISOString(),schedule={id:crypto.randomUUID(),userId:state.staffId,barracksId,siteIds:sites.map(p=>p.id),startsAt:startedAt,endsAt:new Date(Date.now()+8*3600000).toISOString(),month:startedAt.slice(0,7),status:"active",zone:state.patrolStartZone,note:(state.patrolStartNote||"").trim(),createdAt:startedAt};
+ operationPending=true;
+ const startedAt=new Date().toISOString(),label=zoneLabel(state.patrolStartZone);
+ const schedule={id:crypto.randomUUID(),userId:state.staffId,barracksId,siteIds:sites.map(p=>p.id),startsAt:startedAt,endsAt:new Date(Date.now()+8*3600000).toISOString(),month:startedAt.slice(0,7),status:"active",zone:state.patrolStartZone,note:(state.patrolStartNote||"").trim(),createdAt:startedAt};
  try{
   await db.put("watchSchedules",schedule);
-  const patrol={id:crypto.randomUUID(),userId:state.staffId,taskId:task?.id||null,routeId:null,routeName:state.patrolStartZone==="full"?"Tam Saha":state.patrolStartZone==="inner"?"İç Kuşak":"Dış Kuşak",barracksId,pointIds:sites.map(p=>p.id),checks:{},status:"active",startedAt,note:schedule.note,scheduleId:schedule.id};
+  const patrol={id:crypto.randomUUID(),userId:state.staffId,taskId:task?.id||null,routeId:null,routeName:label,zone:state.patrolStartZone,barracksId,pointIds:sites.map(p=>p.id),checks:{},status:"active",startedAt,note:schedule.note,scheduleId:schedule.id};
   await db.put("patrols",patrol);
   if(task)await db.put("tasks",{...task,status:"in_progress"});
-  await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"patrol.started",occurredAt:startedAt,patrolId:patrol.id});
-  state.patrolStartTaskId=null;state.watchBarracksId=barracksId;state.watchView=true;state.tab="patrol";await refresh();render();toast("Devriye turu başlatıldı.");
+  await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"patrol.started",occurredAt:startedAt,patrolId:patrol.id,zone:state.patrolStartZone});
+  state.patrolStartTaskId=null;state.watchBarracksId=barracksId;state.watchCheckFeedback={};state.watchView=true;state.tab="patrol";await refresh();render();toast(label+" turu başlatıldı.");
  }catch(error){toast("Devriye başlatılamadı: "+error.message)}
+ finally{operationPending=false}
 }
-
+async function finishActivePatrol(patrolId){
+ const patrol=state.patrols.find(p=>p.id===patrolId&&p.status==="active");
+ if(!patrol)return;
+ if(!window.confirm("Aktif devriye turu sonlandırılsın mı?"))return;
+ const completedAt=new Date().toISOString();
+ try{
+  await db.put("patrols",{...patrol,status:"completed",completedAt});
+  if(patrol.scheduleId){
+   const schedule=state.watchSchedules.find(s=>s.id===patrol.scheduleId);
+   if(schedule)await db.put("watchSchedules",{...schedule,status:"completed",completedAt});
+  }
+  state.watchView=false;stopWatchGps();await refresh();render();toast("Devriye turu sonlandırıldı.");
+ }catch(error){toast("Tur sonlandırılamadı: "+error.message)}
+}
 function activeWatchSchedule(userId,barracksId=null){
  const now=Date.now();
- return state.watchSchedules.filter(x=>x.userId===userId&&x.status!=="cancelled"&&(!barracksId||x.barracksId===barracksId)&&new Date(x.startsAt).getTime()<=now&&new Date(x.endsAt).getTime()>=now).sort((a,b)=>new Date(b.startsAt)-new Date(a.startsAt))[0]||null;
+ const matches=state.watchSchedules.filter(x=>x.userId===userId&&x.status!=="cancelled"&&x.status!=="completed"&&(!barracksId||x.barracksId===barracksId)&&new Date(x.startsAt).getTime()<=now&&new Date(x.endsAt).getTime()>=now);
+ const activeTours=matches.filter(x=>x.status==="active"&&x.zone).sort((a,b)=>new Date(b.startsAt)-new Date(a.startsAt));
+ if(activeTours.length)return activeTours[0];
+ return matches.sort((a,b)=>new Date(b.startsAt)-new Date(a.startsAt))[0]||null;
 }
-function zoneBoundary(sites,zone){
- const points=sites.filter(p=>p.zone===zone&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y)));
- if(points.length<2)return "";
- points.sort((a,b)=>Math.atan2(Number(a.y)-50,Number(a.x)-50)-Math.atan2(Number(b.y)-50,Number(b.x)-50));
- const coords=points.map(p=>Number(p.x).toFixed(2)+","+Number(p.y).toFixed(2));coords.push(coords[0]);
- return '<polyline class="watch-zone-line '+zone+'" points="'+coords.join(" ")+'"></polyline>';
+function zoneBoundary(sites,zone,coordFn=null){
+ const pts=sites.filter(p=>p.zone===zone).map(p=>coordFn?coordFn(p):{x:Number(p.x),y:Number(p.y)}).filter(pt=>pt&&Number.isFinite(pt.x)&&Number.isFinite(pt.y));
+ if(pts.length<2)return "";
+ if(pts.length===2){
+  return '<line class="watch-zone-line '+zone+'" x1="'+pts[0].x.toFixed(2)+'" y1="'+pts[0].y.toFixed(2)+'" x2="'+pts[1].x.toFixed(2)+'" y2="'+pts[1].y.toFixed(2)+'"></line>';
+ }
+ const cx=50,cy=50;
+ pts.sort((a,b)=>Math.atan2(a.y-cy,a.x-cx)-Math.atan2(b.y-cy,b.x-cx));
+ const coords=pts.map(pt=>pt.x.toFixed(2)+","+pt.y.toFixed(2));
+ return '<polygon class="watch-zone-line '+zone+'" points="'+coords.join(" ")+'"></polygon>';
 }
-function staffGpsRouteOverlay(sites){
- const located=sites.filter(p=>Number.isFinite(Number(p.gpsLatitude))&&Number.isFinite(Number(p.gpsLongitude)));
- if(!state.gps||!located.length)return "";
- const latitudes=located.map(p=>Number(p.gpsLatitude)).concat(state.gps.latitude),longitudes=located.map(p=>Number(p.gpsLongitude)).concat(state.gps.longitude);
- let minLat=Math.min(...latitudes),maxLat=Math.max(...latitudes),minLon=Math.min(...longitudes),maxLon=Math.max(...longitudes);
- if(maxLat-minLat<0.00001){minLat-=0.0001;maxLat+=0.0001}if(maxLon-minLon<0.00001){minLon-=0.0001;maxLon+=0.0001}
- const project=(lat,lon)=>({x:(lon-minLon)/(maxLon-minLon)*100,y:100-(lat-minLat)/(maxLat-minLat)*100});
- const here=project(state.gps.latitude,state.gps.longitude);
- const pending=located.filter(p=>!state.watchLogs.some(log=>log.siteId===p.id&&log.userId===state.staffId&&log.formRecordId&&new Date(log.checkedAt).toDateString()===new Date().toDateString())).sort((x,y)=>distanceMeters(state.gps,{latitude:Number(x.gpsLatitude),longitude:Number(x.gpsLongitude)})-distanceMeters(state.gps,{latitude:Number(y.gpsLatitude),longitude:Number(y.gpsLongitude)}))[0];
- if(!pending)return '<circle class="staff-location-dot" cx="'+here.x+'" cy="'+here.y+'" r="1.7"></circle>';
- const target=project(Number(pending.gpsLatitude),Number(pending.gpsLongitude));
- return '<line class="staff-route-line" x1="'+here.x+'" y1="'+here.y+'" x2="'+target.x+'" y2="'+target.y+'"></line><circle class="staff-location-dot" cx="'+here.x+'" cy="'+here.y+'" r="1.7"></circle>';
+function buildStaffMapLayout(sites,staffGps,isVerified){
+ const located=sites.filter(hasValidGps);
+ const positions=new Map();
+ const fallback=p=>({x:Number.isFinite(Number(p.x))?Math.max(4,Math.min(96,Number(p.x))):50,y:Number.isFinite(Number(p.y))?Math.max(4,Math.min(96,Number(p.y))):50});
+ let staffPoint=null;
+ let nearestSite=null;
+ if(staffGps&&located.length){
+  nearestSite=located.filter(p=>!isVerified(p)).sort((a,b)=>distanceMeters(staffGps,{latitude:Number(a.gpsLatitude),longitude:Number(a.gpsLongitude)})-distanceMeters(staffGps,{latitude:Number(b.gpsLatitude),longitude:Number(b.gpsLongitude)}))[0]||null;
+ }
+ if(located.length>=2){
+  const refLat=located.reduce((sum,p)=>sum+Number(p.gpsLatitude),0)/located.length;
+  const refLon=located.reduce((sum,p)=>sum+Number(p.gpsLongitude),0)/located.length;
+  const mLat=111320,mLon=111320*Math.max(0.1,Math.cos(refLat*Math.PI/180));
+  const toMeters=(lat,lon)=>({e:(lon-refLon)*mLon,n:(lat-refLat)*mLat});
+  const siteMeters=located.map(p=>({site:p,...toMeters(Number(p.gpsLatitude),Number(p.gpsLongitude))}));
+  const siteEs=siteMeters.map(m=>m.e),siteNs=siteMeters.map(m=>m.n);
+  const siteSpan=Math.max(Math.max(...siteEs)-Math.min(...siteEs),Math.max(...siteNs)-Math.min(...siteNs));
+  if(siteSpan>=1){
+   const includeStaff=Boolean(staffGps&&Number.isFinite(staffGps.latitude)&&Number.isFinite(staffGps.longitude)&&distanceMeters(staffGps,{latitude:refLat,longitude:refLon})<=Math.max(5000,siteSpan*8));
+   const sm=staffGps?toMeters(staffGps.latitude,staffGps.longitude):null;
+   const allE=includeStaff?siteEs.concat(sm.e):siteEs;
+   const allN=includeStaff?siteNs.concat(sm.n):siteNs;
+   const minE=Math.min(...allE),maxE=Math.max(...allE),minN=Math.min(...allN),maxN=Math.max(...allN);
+   const spanE=maxE-minE,spanN=maxN-minN,scaleSpan=Math.max(spanE,spanN,1);
+   const pad=16,usable=100-pad*2;
+   const midE=(minE+maxE)/2,midN=(minN+maxN)/2;
+   const projectM=(e,n)=>({
+    x:Math.max(5,Math.min(95,50+((e-midE)/scaleSpan)*usable)),
+    y:Math.max(5,Math.min(95,50-((n-midN)/scaleSpan)*usable))
+   });
+   for(const m of siteMeters)positions.set(m.site.id,projectM(m.e,m.n));
+   if(sm)staffPoint=projectM(sm.e,sm.n);
+  }
+ }
+ if(!positions.size){
+  for(const site of sites)positions.set(site.id,fallback(site));
+  if(staffGps&&located.length){
+   const anchor=located[0],anchorPos=positions.get(anchor.id);
+   const dist=distanceMeters(staffGps,{latitude:Number(anchor.gpsLatitude),longitude:Number(anchor.gpsLongitude)});
+   if(dist<1){
+    staffPoint={...anchorPos};
+   }else{
+    const mLat=111320,mLon=111320*Math.max(0.1,Math.cos(Number(anchor.gpsLatitude)*Math.PI/180));
+    const de=(staffGps.longitude-Number(anchor.gpsLongitude))*mLon;
+    const dn=(staffGps.latitude-Number(anchor.gpsLatitude))*mLat;
+    const len=Math.hypot(de,dn)||1;
+    const radius=Math.max(12,Math.min(34,dist/10+10));
+    staffPoint={
+     x:Math.max(8,Math.min(92,anchorPos.x+(de/len)*radius)),
+     y:Math.max(8,Math.min(92,anchorPos.y-(dn/len)*radius))
+    };
+   }
+  }
+ }else{
+  for(const site of sites)if(!positions.has(site.id))positions.set(site.id,fallback(site));
+ }
+ return {positions,staffPoint,nearestSite,nearestTarget:nearestSite?positions.get(nearestSite.id):null};
+}
+function staffGpsRouteOverlay(layout){
+ if(!layout?.staffPoint||!layout?.nearestTarget)return "";
+ const here=layout.staffPoint,target=layout.nearestTarget;
+ return '<line class="staff-route-line" x1="'+here.x.toFixed(2)+'" y1="'+here.y.toFixed(2)+'" x2="'+target.x.toFixed(2)+'" y2="'+target.y.toFixed(2)+'"></line>';
+}
+function staffLocationMarkerHtml(layout){
+ if(!layout?.staffPoint)return "";
+ return '<span class="staff-location-marker" style="--x:'+layout.staffPoint.x.toFixed(2)+'%;--y:'+layout.staffPoint.y.toFixed(2)+'%" title="Konumunuz" aria-label="Personelin mevcut konumu"></span>';
+}
+function resolveViewTour(barracksId,now=new Date()){
+ if(state.watchScheduleId){
+  const pinned=state.watchSchedules.find(item=>item.id===state.watchScheduleId&&item.userId===state.staffId&&item.barracksId===barracksId&&item.status!=="cancelled");
+  if(pinned)return pinned;
+ }
+ return state.watchSchedules.filter(item=>item.userId===state.staffId&&item.barracksId===barracksId&&item.status==="active"&&item.zone&&new Date(item.startsAt)<=now&&new Date(item.endsAt)>=now).sort((a,b)=>new Date(b.startsAt)-new Date(a.startsAt))[0]||null;
+}
+function updateStaffMapOverlay(){
+ const frame=$("staff-watch-map-frame");if(!frame)return;
+ const now=new Date(),today=now.toDateString();
+ const bId=state.watchBarracksId;
+ const activeTour=resolveViewTour(bId,now);
+ const todaySchedules=state.watchSchedules.filter(item=>item.userId===state.staffId&&item.barracksId===bId&&new Date(item.startsAt).toDateString()===today&&item.status!=="cancelled");
+ const assignedSiteIds=activeTour?new Set(activeTour.siteIds||[]):new Set(todaySchedules.flatMap(item=>item.siteIds||[]));
+ const sites=state.watchSites.filter(x=>x.barracksId===bId&&x.active!==false&&assignedSiteIds.has(x.id)).sort((x,y)=>(x.order||0)-(y.order||0));
+ const logs=state.watchLogs.filter(x=>x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today);
+ const isVerified=site=>logs.some(log=>log.siteId===site.id&&isWatchLogVerified(log));
+ const layout=buildStaffMapLayout(sites,state.gps,isVerified);
+ const coordFn=p=>layout.positions.get(p.id);
+ const svg=frame.querySelector(".watch-overlay-svg");
+ if(svg)svg.innerHTML=zoneBoundary(sites,"inner",coordFn)+zoneBoundary(sites,"outer",coordFn)+staffGpsRouteOverlay(layout);
+ frame.querySelectorAll("[data-staff-site-marker]").forEach(el=>{
+  const id=el.dataset.staffSiteMarker,pos=layout.positions.get(id);
+  if(pos){el.style.setProperty("--x",pos.x.toFixed(2)+"%");el.style.setProperty("--y",pos.y.toFixed(2)+"%")}
+  el.classList.toggle("next-target",Boolean(layout.nearestSite&&layout.nearestSite.id===id));
+ });
+ let dot=frame.querySelector(".staff-location-marker");
+ if(layout.staffPoint){
+  if(!dot){dot=document.createElement("span");dot.className="staff-location-marker";dot.title="Konumunuz";dot.setAttribute("aria-label","Personelin mevcut konumu");frame.appendChild(dot)}
+  dot.style.setProperty("--x",layout.staffPoint.x.toFixed(2)+"%");
+  dot.style.setProperty("--y",layout.staffPoint.y.toFixed(2)+"%");
+ }else if(dot)dot.remove();
 }
 function staffWatchView(){
  const now=new Date(),today=now.toDateString();
  const todaySchedules=state.watchSchedules.filter(item=>item.userId===state.staffId&&new Date(item.startsAt).toDateString()===today&&item.status!=="cancelled");
  const allowedBarracks=staffAllowedBarracks();
- if(!allowedBarracks.length)return pageHeading("SAHA PERSONELİ","Nöbet Haritası","Yetkili olduğunuz kışla bulunmuyor.")+emptyState("Kışla yetkisi tanımlı değil","Yönetici tarafından kışla görevlendirmesi yapılmalıdır.");
+ if(!allowedBarracks.length)return pageHeading("SAHA PERSONELİ","Devriye Haritası","Yetkili olduğunuz kışla bulunmuyor.")+emptyState("Kışla yetkisi tanımlı değil","Yönetici tarafından kışla görevlendirmesi yapılmalıdır.");
  const selectedId=allowedBarracks.some(item=>item.id===state.watchBarracksId)?state.watchBarracksId:(todaySchedules[0]?.barracksId||allowedBarracks[0].id);
  const b=allowedBarracks.find(item=>item.id===selectedId)||allowedBarracks[0];state.watchBarracksId=b.id;
- const activeSchedule=todaySchedules.find(item=>item.barracksId===b.id&&new Date(item.startsAt)<=now&&new Date(item.endsAt)>=now)||null;
- const assignedSiteIds=new Set(todaySchedules.filter(item=>item.barracksId===b.id).flatMap(item=>item.siteIds||[]));
+ const activeTour=resolveViewTour(b.id,now);
+ const activeSchedule=activeTour||todaySchedules.filter(item=>item.barracksId===b.id&&new Date(item.startsAt)<=now&&new Date(item.endsAt)>=now).sort((a,b)=>new Date(b.startsAt)-new Date(a.startsAt))[0]||null;
+ const assignedSiteIds=activeTour?new Set(activeTour.siteIds||[]):new Set(todaySchedules.filter(item=>item.barracksId===b.id).flatMap(item=>item.siteIds||[]));
  const sites=state.watchSites.filter(x=>x.barracksId===b.id&&x.active!==false&&assignedSiteIds.has(x.id)).sort((x,y)=>(x.order||0)-(y.order||0));
  const logs=state.watchLogs.filter(x=>x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today);
  if(state.watchIssueSiteId)return watchIssueFormView();
- const verifiedLog=site=>logs.find(log=>log.siteId===site.id&&log.formRecordId&&state.records.some(record=>record.id===log.formRecordId));
- const marker=site=>'<span class="map-marker staff-watch-marker '+(verifiedLog(site)?"checked":"unchecked")+'" style="--x:'+site.x+'%;--y:'+site.y+'%" title="'+esc(site.name)+'"><img class="watch-marker-icon" src="'+(site.zone==="inner"?"./içkuşak.PNG":"./dışkuşak.PNG")+'" alt="'+(site.zone==="inner"?"İç nöbet yeri":"Dış nöbet yeri")+'"></span>';
- const overlay='<svg class="watch-overlay-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+zoneBoundary(sites,"inner")+zoneBoundary(sites,"outer")+staffGpsRouteOverlay(sites)+'</svg>';
- const mapMarkup='<section class="card"><div class="task-top"><h2>'+esc(b.name)+' · Nöbet Yerleri</h2><span class="tag">'+sites.filter(site=>verifiedLog(site)).length+'/'+sites.length+' KONTROL</span></div><div class="map-frame staff-watch-map" id="staff-watch-map-frame"><img id="staff-watch-map-img" class="watch-base-map" src="'+esc(watchMapSource(b.id))+'" alt="'+esc(b.name)+' varsayılan haritası">'+overlay+sites.map(marker).join("")+'</div><p class="footer-note">Mavi: iç kuşak · Kırmızı: dış kuşak · Yeşil: form ve GPS teyidi tamamlandı.</p></section>';
- return pageHeading("SAHA PERSONELİ","Devriye Haritası","Kuşak sınırları ve atanmış nöbet yerleri.")+
- '<button class="text-button" data-close-watch-map type="button">← Devriyeye dön</button><div class="gps-panel"><strong>GPS: '+(state.watchGpsError?"İzin/hata":"İzleniyor")+'</strong><small>'+(state.gps?"±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5):esc(state.watchGpsError||"Konum doğrulama zorunludur."))+'</small></div>'+
- '<label class="field"><span>Kışla</span><select id="staff-watch-barracks">'+allowedBarracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+mapMarkup+
- '<section class="card"><div class="task-top"><h2>Kontrol noktaları</h2><span class="tag">'+sites.length+' NOKTA</span></div>'+(sites.length?sites.map(site=>{const log=verifiedLog(site),record=state.records.some(r=>r.watchSiteId===site.id&&r.createdBy===state.staffId);return '<div class="watch-site-row"><div><strong>'+esc(site.name)+'</strong><small>'+esc(site.code)+' · '+(site.zone==="inner"?"İç Kuşak":"Dış Kuşak")+'</small><small>'+(site.gpsLatitude!=null&&site.gpsLongitude!=null?Number(site.gpsLatitude).toFixed(6)+", "+Number(site.gpsLongitude).toFixed(6):"Konum tanımsız")+'</small></div><div class="watch-site-actions">'+(log?'<span class="tag green">Kontrol edildi</span>':'<button class="button primary" data-watch-check="'+site.id+'" type="button">Kontrol et</button>')+'<button class="button secondary" data-open-watch-form="'+site.id+'" type="button">Kontrol formu</button></div></div>'}).join(""):emptyState("Nöbet yeri tanımlı değil","Yönetici tarafından devriye turuna nokta atanmalıdır."))+'</section>'+
- (activeSchedule?'<section class="card"><h2>Görev saatleri</h2><p class="subtitle">'+localDate(activeSchedule.startsAt)+' · '+localTime(activeSchedule.startsAt)+' – '+localTime(activeSchedule.endsAt)+'</p></section>':emptyState("Aktif tur yok","Devriyeye başla ile yeni tur oluşturun."));
+ const verifiedLog=site=>logs.find(log=>log.siteId===site.id&&isWatchLogVerified(log));
+ const unverifiedLog=site=>logs.find(log=>log.siteId===site.id&&!isWatchLogVerified(log));
+ const isVerified=site=>Boolean(verifiedLog(site));
+ const layout=buildStaffMapLayout(sites,state.gps,isVerified);
+ const coordFn=p=>layout.positions.get(p.id);
+ const tourTitle=activeTour?zoneLabel(activeTour.zone)+" turu · ":"";
+ const activePatrolObj=activeTour?state.patrols.find(p=>p.scheduleId===activeTour.id&&p.status==="active"):activePatrol(state.staffId);
+ const marker=site=>{
+  const pos=coordFn(site)||{x:50,y:50};
+  const checked=isVerified(site);
+  const next=layout.nearestSite&&layout.nearestSite.id===site.id;
+  const unlocated=!hasValidGps(site);
+  return '<span class="map-marker staff-watch-marker '+(checked?"checked":"unchecked")+(next?" next-target":"")+(unlocated?" unlocated":"")+'" data-staff-site-marker="'+site.id+'" style="--x:'+pos.x.toFixed(2)+'%;--y:'+pos.y.toFixed(2)+'%" title="'+esc(site.name)+(unlocated?" · Konum tanımsız":"")+'"><img class="watch-marker-icon" src="'+(site.zone==="inner"?"./içkuşak.PNG":"./dışkuşak.PNG")+'" alt="'+(site.zone==="inner"?"İç nöbet yeri":"Dış nöbet yeri")+'"></span>';
+ };
+ const overlay='<svg class="watch-overlay-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+zoneBoundary(sites,"inner",coordFn)+zoneBoundary(sites,"outer",coordFn)+staffGpsRouteOverlay(layout)+'</svg>';
+ const mapMarkup='<section class="card watch-map-card"><div class="task-top"><h2>'+esc(b.name)+' · '+esc(tourTitle)+'Nöbet Yerleri</h2><span class="tag '+(sites.length&&sites.filter(isVerified).length===sites.length?"green":"amber")+'">'+sites.filter(isVerified).length+'/'+sites.length+' KONTROL</span></div><div class="map-frame staff-watch-map" id="staff-watch-map-frame"><img id="staff-watch-map-img" class="watch-base-map" src="'+esc(watchMapSource(b.id))+'" alt="'+esc(b.name)+' varsayılan haritası">'+overlay+sites.map(marker).join("")+staffLocationMarkerHtml(layout)+'</div><p class="footer-note">Mavi kesikli: İç Kuşak · Kırmızı kesikli: Dış Kuşak · Sarı akan çizgi: en yakın noktaya rota · Yeşil çerçeve: form ve GPS teyitli.</p></section>';
+ return pageHeading("SAHA PERSONELİ","Devriye Haritası",tourTitle+"Kuşak sınırları ve atanmış nöbet yerleri.")+
+ '<div class="row-between"><button class="text-button" data-close-watch-map type="button">← Devriyeye dön</button>'+(activePatrolObj?'<button class="text-button" data-finish-patrol="'+activePatrolObj.id+'" type="button">Turu bitir</button>':"")+'</div>'+
+ '<div class="gps-panel"><strong>GPS Doğrulama: Açık · '+(state.watchGpsError?"Konum hatası":state.gps?"Aktif":"Konum bekleniyor")+'</strong><small>'+(state.gps?"±"+Math.round(state.gps.accuracy)+" m · "+state.gps.latitude.toFixed(5)+", "+state.gps.longitude.toFixed(5):esc(state.watchGpsError||"Konum doğrulama personel ekranında zorunludur ve kapatılamaz."))+'</small></div>'+
+ (allowedBarracks.length>1?'<label class="field"><span>Kışla</span><select id="staff-watch-barracks">'+allowedBarracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>':"")+
+ mapMarkup+
+ '<section class="card"><div class="task-top"><h2>Kontrol noktaları</h2><span class="tag">'+sites.length+' NOKTA</span></div>'+
+ (sites.length?sites.map(site=>{
+  const log=verifiedLog(site);
+  const badLog=!log?unverifiedLog(site):null;
+  const hasForm=activeSchedule?state.records.some(r=>r.watchSiteId===site.id&&r.watchScheduleId===activeSchedule.id&&r.createdBy===state.staffId):state.records.some(r=>r.watchSiteId===site.id&&r.createdBy===state.staffId);
+  const isNext=!log&&layout.nearestSite&&layout.nearestSite.id===site.id;
+  const unlocated=!hasValidGps(site);
+  const feedback=state.watchCheckFeedback[site.id]||"";
+  const dist=state.gps&&!unlocated?Math.round(distanceMeters(state.gps,{latitude:Number(site.gpsLatitude),longitude:Number(site.gpsLongitude)})):null;
+  const statusLine=log
+   ?("Form dolu · konum teyitli"+(log.distanceMeters!=null?" · "+Math.round(log.distanceMeters)+" m":""))
+   :(isNext?"Sıradaki · en yakın"+(dist!=null?" · "+dist+" m":""):(hasForm?"Form dolu · konum teyidi bekleniyor":"Form bekleniyor"))+(badLog?" · Konum yok (onaylanmadı)":"");
+  return '<article class="watch-site-row'+(log?" verified":isNext?" next-target":"")+'">'+
+   '<div class="watch-site-head">'+
+    '<div class="watch-site-info">'+
+     '<strong>'+esc(site.name)+'</strong>'+
+     '<small>'+esc(site.code)+' · '+(site.zone==="inner"?"İç Kuşak":"Dış Kuşak")+' · '+esc(statusLine)+'</small>'+
+     '<small class="'+(unlocated?"warn-text":"")+'">'+(unlocated?"Konum tanımsız":Number(site.gpsLatitude).toFixed(6)+", "+Number(site.gpsLongitude).toFixed(6))+'</small>'+
+    '</div>'+
+    '<div class="watch-site-right">'+(log?'<span class="tag green">Kontrol edildi</span>':'<button class="button primary" data-watch-check="'+site.id+'" type="button">Kontrol et</button>')+'</div>'+
+   '</div>'+
+   (feedback&&!log?'<p class="watch-check-error">'+esc(feedback)+'</p>':"")+
+   '<button class="button secondary full watch-form-btn" data-open-watch-form="'+site.id+'" type="button">Kontrol formu</button>'+
+  '</article>';
+ }).join(""):emptyState("Nöbet yeri tanımlı değil","Yönetici tarafından devriye turuna nokta atanmalıdır."))+
+ '<p class="footer-note accent-note">Formda bildirilen her aksaklık otomatik olarak “Vukuat Bildir” listesine ve yöneticiye düşer.</p></section>'+
+ (activeSchedule?'<section class="card"><h2>Görev saatleri</h2><p class="subtitle">'+localDate(activeSchedule.startsAt)+' · '+localTime(activeSchedule.startsAt)+' – '+localTime(activeSchedule.endsAt)+(activeSchedule.note?' · '+esc(activeSchedule.note):"")+'</p></section>':emptyState("Aktif tur yok","Devriyeye başla ile yeni tur oluşturun."));
 }
 
 function watchIssueFormView(){
@@ -417,7 +602,7 @@ function formPreviewView(formId){
  if(!form)return emptyState("Form bulunamadı","Form görevi artık mevcut değil.");
  const questions=state.formVersions.filter(x=>x.formId===formId).sort((a,b)=>b.version-a.version)[0]?.questions||[];
  return '<div class="row-between"><button class="text-button" data-back-forms type="button">← Form listesi</button><button class="text-button" data-theme-toggle type="button">'+(state.theme==="dark"?"☀ Açık temaya geç":"◐ Koyu temaya geç")+'</button></div>'+pageHeading("SAHA PERSONELİ · FORM",esc(form.title),"Sürüm "+form.currentVersion+" · Zorunlu soruları yanıtlayın")+
- '<form id="field-form" class="card">'+questions.map(q=>{
+ '<form id="field-form" class="card" novalidate>'+questions.map(q=>{
   const required=q.required?' <span class="required">*</span>':"";
   if(q.type==="yesno")return '<fieldset class="question-field"><legend>'+q.number+'. '+esc(q.label)+required+'</legend><div class="answer-actions"><label><input type="radio" name="answer-'+q.id+'" value="yes" '+(q.required?"required":"")+'> Evet</label><label><input type="radio" name="answer-'+q.id+'" value="no"> Hayır</label></div></fieldset>';
   if(q.type==="text")return '<label class="field question-field"><span>'+q.number+'. '+esc(q.label)+required+'</span><textarea name="answer-'+q.id+'" rows="3" '+(q.required?"required":"")+'></textarea></label>';
@@ -426,28 +611,58 @@ function formPreviewView(formId){
  }).join("")+
  '<div class="form-score-note">Uygunsuz cevaplar otomatik sorun kaydı oluşturur. Puan soru ağırlıklarına göre hesaplanır.</div><button class="button primary full" type="submit">Formu kaydet ve gönder</button></form>';
 }
+function issueSourceInfo(issue){
+ const isGeneral=issue.source==="general";
+ return {isGeneral,label:issue.sourceLabel||(isGeneral?"Genel":"Kontrol formu"),css:isGeneral?"general":"control-form"};
+}
 function staffVukuatView(){
  if(state.incidentMode==="general-new")return generalIncidentFormView();
  const items=state.issues.filter(i=>i.createdBy===state.staffId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  return pageHeading("SAHA PERSONELİ","Vukuat Bildir",items.length+" kayıt")+
  '<button class="button primary full" data-new-general-incident type="button">＋ Vukuat ekle</button>'+
- (items.length?items.map(i=>'<section class="card"><div class="task-top"><span class="tag amber">'+esc(i.sourceLabel||(i.source==="general"?"Genel":"Kontrol formu"))+'</span><small>'+localDate(i.createdAt)+' · '+localTime(i.createdAt)+'</small></div><h2>'+esc(i.title)+'</h2><span class="tag muted">'+esc(i.sourceLabel||(i.source==="general"?"Genel":"Kontrol formu"))+'</span><p class="subtitle">'+esc(i.description||"")+'</p></section>').join(""):emptyState("Vukuat bulunmuyor","Kontrol formu aksaklıkları ve genel bildirimler burada listelenir."));
+ (items.length?items.map(i=>{
+  const src=issueSourceInfo(i);
+  const media=(i.evidenceIds||[]).map(id=>state.media?.find(m=>m.id===id)).filter(Boolean);
+  const photos=media.map(m=>'<img class="vukuat-thumb" src="'+URL.createObjectURL(m.blob)+'" alt="Vukuat fotoğrafı">').join("");
+  const loc=i.latitude!=null&&i.longitude!=null?(Number(i.latitude).toFixed(5)+", "+Number(i.longitude).toFixed(5)):"";
+  const meta=[i.sourceSiteName?("Nöbet yeri: "+i.sourceSiteName):"",i.createdByName?("Personel: "+i.createdByName):"",loc?("Konum: "+loc):""].filter(Boolean).join(" · ");
+  return '<section class="card vukuat-card '+src.css+'">'+
+   '<div class="task-top"><span class="tag vukuat-source '+src.css+'">'+esc(src.label)+'</span><small class="muted">'+localDate(i.createdAt)+' · '+localTime(i.createdAt)+'</small></div>'+
+   '<h2>'+esc(i.title)+'</h2>'+
+   (meta?'<p class="vukuat-meta">'+esc(meta)+'</p>':"")+
+   '<p class="subtitle">'+esc(i.description||"")+'</p>'+
+   (photos?'<div class="vukuat-photos">'+photos+'</div>':"")+
+  '</section>';
+ }).join(""):emptyState("Vukuat bulunmuyor","Kontrol formu aksaklıkları ve genel bildirimler burada listelenir."));
 }
 function generalIncidentFormView(){
+ const pos=state.generalIncidentGps||state.gps;
+ const locText=pos?("Konum: "+pos.latitude.toFixed(6)+", "+pos.longitude.toFixed(6)+" (±"+Math.round(pos.accuracy||0)+" m)"):"Konum henüz alınmadı; kaydederken GPS denenecek.";
  return pageHeading("SAHA PERSONELİ","Yeni Vukuat","Genel bildirim")+
- '<button class="text-button" data-cancel-general-incident type="button">← Vukuat listesine dön</button><section class="card"><label class="field"><span>Başlık</span><input id="general-incident-title" maxlength="140"></label><label class="field"><span>Açıklama</span><textarea id="general-incident-description" rows="4"></textarea></label><label class="field"><span>Fotoğraf</span><input id="general-incident-photo" type="file" accept="image/*" capture="environment"></label><button class="button primary full" data-save-general-incident type="button">Vukuatı kaydet</button></section>';
+ '<button class="text-button" data-cancel-general-incident type="button">← Vukuat listesine dön</button>'+
+ '<section class="card">'+
+  '<label class="field"><span>Başlık</span><input id="general-incident-title" maxlength="140" placeholder="Örn. Aydınlatma arızası"></label>'+
+  '<label class="field"><span>Açıklama</span><textarea id="general-incident-description" rows="4" placeholder="Olayı veya aksaklığı açıklayın."></textarea></label>'+
+  '<label class="field"><span>Fotoğraf</span><input id="general-incident-photo" type="file" accept="image/*" capture="environment"><div class="photo-preview" id="general-incident-photo-preview">'+(state.generalIncidentPhotoPreview?'<img alt="Vukuat fotoğraf önizlemesi" src="'+state.generalIncidentPhotoPreview+'">':"")+'</div></label>'+
+  '<div class="gps-panel"><strong>Konum bilgisi</strong><small id="general-incident-gps-text">'+esc(locText)+'</small><button class="button secondary full" data-refresh-incident-gps type="button">Konumu güncelle</button></div>'+
+  '<button class="button primary full" data-save-general-incident type="button">Vukuatı kaydet</button>'+
+ '</section>';
 }
 async function saveGeneralIncident(){
+ if(operationPending)return;
  const title=$("general-incident-title")?.value.trim()||"",description=$("general-incident-description")?.value.trim()||"";
  if(!title||!description)return toast("Başlık ve açıklama zorunludur.");
- let position=null;try{position=await getCurrentPosition()}catch{}
+ operationPending=true;
+ let position=state.generalIncidentGps||state.gps||null;
+ if(!position){try{position=await getCurrentPosition()}catch{}}
  const file=$("general-incident-photo")?.files?.[0]||null,evidenceIds=[],createdAt=new Date().toISOString();
  try{
   if(file){const blob=await stampPhoto(file,position),id=crypto.randomUUID();await db.put("media",{id,ownerId:state.staffId,createdAt,blob,type:"image/jpeg",name:file.name,metadata:position});evidenceIds.push(id)}
-  const issue={id:crypto.randomUUID(),title,description,source:"general",sourceLabel:"Genel",status:"Açık",priority:"Orta",assigneeId:"",createdAt,dueAt:new Date(Date.now()+86400000).toISOString(),createdBy:state.staffId,createdByName:state.user?.displayName||"Saha personeli",barracksId:state.watchBarracksId||"k1",latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,evidenceIds};
+  const issue={id:crypto.randomUUID(),title,description,source:"general",sourceLabel:"Genel",status:"Açık",priority:"Orta",assigneeId:"",createdAt,dueAt:new Date(Date.now()+86400000).toISOString(),createdBy:state.staffId,createdByName:currentStaffName(),barracksId:state.watchBarracksId||"k1",latitude:position?.latitude??null,longitude:position?.longitude??null,accuracy:position?.accuracy??null,evidenceIds};
   await db.put("issues",issue);await db.put("events",{id:crypto.randomUUID(),actorId:state.staffId,type:"incident.created",issueId:issue.id,occurredAt:createdAt});
-  state.incidentMode=null;await refresh();render();toast("Genel vukuat yönetici listesine aktarıldı.");
+  state.incidentMode=null;state.generalIncidentGps=null;state.generalIncidentPhotoPreview=null;await refresh();render();toast("Genel vukuat yönetici listesine aktarıldı.");
  }catch(error){toast("Vukuat kaydedilemedi: "+error.message)}
+ finally{operationPending=false}
 }
 function staffIssuesView(){
  const issues=state.issues.filter(i=>i.assigneeId===state.staffId);
@@ -487,8 +702,12 @@ function adminHomeView(){
 function adminIssuesView(){
  if(state.selectedIssueId)return adminIssueDetailView(state.selectedIssueId);
  const open=state.issues.slice().sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
- return pageHeading("YÖNETİCİ","Sorunlar",open.length+" açık kayıt")+
- (open.length?open.map(i=>'<button class="card issue-card" data-open-issue="'+i.id+'" type="button"><div class="task-top"><span class="tag '+(i.dueAt&&new Date(i.dueAt)<new Date()?"red":"amber")+'">'+esc(displayIssueStatus(i))+'</span><span class="tag">'+esc(i.priority||"Orta")+'</span></div><h2>'+esc(i.title)+'</h2><span class="tag muted">'+esc(i.sourceLabel||(i.source==="general"?"Genel":"Kontrol formu"))+'</span><p class="subtitle">'+esc(i.description||"")+'</p><small>'+esc(i.assigneeId?state.users?.find(u=>u.id===i.assigneeId)?.displayName||"Atanan kişi":"Atanmamış")+' · Termin '+(i.dueAt?localDate(i.dueAt):"Tanımsız")+'</small></button>').join(""):emptyState("Açık sorun yok","Form tetikleyicileriyle açılan uygunsuzluklar burada görünür."));
+ return pageHeading("YÖNETİCİ","Sorunlar",open.length+" kayıt")+
+ (open.length?open.map(i=>{
+  const src=issueSourceInfo(i);
+  const meta=[i.sourceSiteName,i.createdByName,i.createdAt?localDate(i.createdAt)+" · "+localTime(i.createdAt):""].filter(Boolean).join(" · ");
+  return '<button class="card issue-card vukuat-card '+src.css+'" data-open-issue="'+i.id+'" type="button"><div class="task-top"><span class="tag '+(i.status==="Doğrulandı"?"green":i.dueAt&&new Date(i.dueAt)<new Date()?"red":"amber")+'">'+esc(displayIssueStatus(i))+'</span><span class="tag vukuat-source '+src.css+'">'+esc(src.label)+'</span><span class="tag">'+esc(i.priority||"Orta")+'</span></div><h2>'+esc(i.title)+'</h2>'+(meta?'<p class="vukuat-meta">'+esc(meta)+'</p>':"")+'<p class="subtitle">'+esc(i.description||"")+'</p><small>'+esc(i.assigneeId?state.users?.find(u=>u.id===i.assigneeId)?.displayName||"Atanan kişi":"Atanmamış")+' · Termin '+(i.dueAt?localDate(i.dueAt):"Tanımsız")+'</small></button>';
+ }).join(""):emptyState("Açık sorun yok","Form tetikleyicileriyle açılan uygunsuzluklar ve genel vukuatlar burada görünür."));
 }
 function adminIssueDetailView(id){
  const issue=state.issues.find(x=>x.id===id);if(!issue){state.selectedIssueId=null;return emptyState("Sorun bulunamadı","Kayıt artık mevcut değil.");}
@@ -562,7 +781,7 @@ function adminWatchView(){
  return pageHeading("YÖNETİCİ","Nöbet Sistemi","Üç kışlanın varsayılan haritasında iç ve dış nöbet yerlerini tanımlayın.")+'<button class="text-button" data-watch-back type="button">← Ana Sayfa</button>'+
  '<label class="field"><span>Kışla seç</span><select id="watch-barracks-select">'+state.barracks.map(x=>'<option value="'+x.id+'" '+(x.id===b.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
  mapMarkup+
- '<section class="card"><h2>Nöbet yerleri</h2>'+(sites.length?'<div class="point-list">'+sites.map(p=>'<div class="point-item"><span class="point-bullet">'+(p.zone==="inner"?"İ":"D")+'</span><div class="point-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · '+(p.zone==="inner"?"İç nöbet yeri":"Dış nöbet yeri")+' · '+esc(p.mgrs||"MGRS tanımsız")+'</small>'+(p.gpsLatitude!=null&&p.gpsLongitude!=null?'<small>GPS: '+Number(p.gpsLatitude).toFixed(6)+', '+Number(p.gpsLongitude).toFixed(6)+'</small>':'<small>GPS koordinatı girilmedi</small>')+'<div class="point-actions"><button class="text-button" data-edit-watch-name="'+p.id+'" type="button">Adı düzenle</button><button class="text-button" data-assign-watch-gps="'+p.id+'" type="button">Bulunduğum konumu ata</button><button class="text-button" data-edit-watch-mgrs="'+p.id+'" type="button">MGRS düzenle</button><button class="text-button" data-edit-watch-gps="'+p.id+'" type="button">GPS düzenle</button><button class="text-button" data-delete-watch-site="'+p.id+'" type="button">Sil</button></div></div></div>').join("")+'</div>':emptyState("Nöbet yeri tanımlı değil","İç veya dış nöbet yeri ekleyerek haritada konum seçin."))+'</section>'+
+ '<section class="card"><h2>Nöbet yerleri</h2>'+(sites.length?'<div class="point-list">'+sites.map(p=>'<div class="point-item"><span class="point-bullet">'+(p.zone==="inner"?"İ":"D")+'</span><div class="point-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · '+(p.zone==="inner"?"İç Kuşak":"Dış Kuşak")+' · '+esc(p.mgrs||"MGRS tanımsız")+'</small>'+(hasValidGps(p)?'<small>GPS: '+Number(p.gpsLatitude).toFixed(6)+', '+Number(p.gpsLongitude).toFixed(6)+'</small>':'<small class="warn-text">Konum tanımsız</small>')+'<div class="point-actions"><button class="text-button" data-edit-watch-name="'+p.id+'" type="button">Adı düzenle</button><button class="text-button" data-assign-watch-gps="'+p.id+'" type="button">Bulunduğum konumu ata</button><button class="text-button" data-edit-watch-mgrs="'+p.id+'" type="button">MGRS düzenle</button><button class="text-button" data-edit-watch-gps="'+p.id+'" type="button">GPS düzenle</button><button class="text-button" data-delete-watch-site="'+p.id+'" type="button">Sil</button></div></div></div>').join("")+'</div>':emptyState("Nöbet yeri tanımlı değil","İç veya dış nöbet yeri ekleyerek haritada konum seçin."))+'</section>'+
  '<section class="card"><div class="task-top"><h2>Aylık devriye planı</h2><span class="tag">'+monthlyTasks.length+' GÖREV</span></div><label class="field"><span>Ay</span><input id="monthly-month" type="month" value="'+esc(month)+'"></label><form id="monthly-patrol-form"><input type="hidden" name="taskId" value="'+esc(editing?.id||"")+'"><label class="field"><span>Personel</span><select name="assignedTo" required>'+staff.map(u=>'<option value="'+u.id+'" '+(u.id===(editing?.assignedTo||staff[0]?.id)?"selected":"")+'>'+esc(u.displayName)+'</option>').join("")+'</select></label><input type="hidden" name="barracksId" value="'+b.id+'"><label class="field"><span>Devriye rotası</span><select name="routeId" required>'+routes.map(r=>'<option value="'+r.id+'" '+(r.id===(editing?.routeId||routes[0]?.id)?"selected":"")+'>'+esc(r.name)+'</option>').join("")+'</select></label><div class="grid-two"><label class="field"><span>Tarih</span><input name="date" type="date" required value="'+esc(editing?.startsAt?.slice(0,10)||new Date().toISOString().slice(0,10))+'"></label><label class="field"><span>Başlangıç saati</span><input name="startTime" type="time" required value="'+esc(editing?new Date(editing.startsAt).toTimeString().slice(0,5):"08:00")+'"></label></div><label class="field"><span>Bitiş saati</span><input name="endTime" type="time" required value="'+esc(editing?new Date(editing.dueAt).toTimeString().slice(0,5):"09:00")+'"></label><label class="field"><span>Görev notu</span><textarea name="note" rows="2">'+esc(editing?.note||"Aylık devriye görevi.")+'</textarea></label><button class="button primary full" type="submit">'+(editing?"Görevi güncelle":"Aylık devriye görevi oluştur")+'</button>'+(editing?'<button class="text-button full" data-cancel-task-edit type="button">Düzenlemeyi iptal et</button>':"")+'</form></section>'+
  '<section class="card"><h2>'+esc(month)+' · Planlanan devriyeler</h2>'+(monthlyTasks.length?monthlyTasks.map(t=>'<div class="record-row"><strong>'+esc(t.title)+'</strong><small>'+esc(state.users.find(u=>u.id===t.assignedTo)?.displayName||"Personel")+' · '+localDate(t.startsAt)+' · '+localTime(t.startsAt)+'–'+localTime(t.dueAt)+'</small><button class="text-button" data-edit-monthly-task="'+t.id+'" type="button">Düzenle</button></div>').join(""):emptyState("Bu ay için devriye planı yok","Yukarıdaki formdan görev oluşturun."))+'</section>';
 }
@@ -583,13 +802,15 @@ function bindStaff(){
  document.querySelectorAll("[data-patrol-start-zone]").forEach(button=>button.addEventListener("click",()=>{state.patrolStartZone=button.dataset.patrolStartZone;render()}));
  document.querySelectorAll("[data-confirm-patrol-start]").forEach(button=>button.addEventListener("click",confirmStartPatrol));
  document.querySelectorAll("[data-cancel-patrol-start]").forEach(button=>button.addEventListener("click",()=>{state.patrolStartTaskId=null;render()}));
+ document.querySelectorAll("[data-resume-watch-map]").forEach(button=>button.addEventListener("click",()=>{const active=activePatrol(state.staffId);if(active?.barracksId)state.watchBarracksId=active.barracksId;state.watchView=true;state.incidentMode=null;render()}));
+ document.querySelectorAll("[data-finish-patrol]").forEach(button=>button.addEventListener("click",()=>finishActivePatrol(button.dataset.finishPatrol)));
  const patrolNote=$("patrol-start-note");if(patrolNote)patrolNote.addEventListener("input",()=>{state.patrolStartNote=patrolNote.value});
  document.querySelectorAll("[data-open-patrol]").forEach(button=>button.addEventListener("click",()=>{state.tab="patrol";state.patrolView="active";state.incidentMode=null;render()}));
  document.querySelectorAll("#view [data-open-form]").forEach(button=>button.addEventListener("click",()=>{state.tab="patrol";state.watchFormSiteId=null;state.selectedFormId=button.dataset.openForm;render()}));
  document.querySelectorAll("[data-back-forms]").forEach(button=>button.addEventListener("click",()=>{state.selectedFormId=null;state.watchFormSiteId=null;state.pendingPhotos={};render()}));
   document.querySelectorAll("[data-theme-toggle]").forEach(button=>button.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";render()}));
  document.querySelectorAll("[data-patrol-view]").forEach(button=>button.addEventListener("click",()=>{state.patrolView=button.dataset.patrolView;state.incidentMode=null;render()}));
- document.querySelectorAll("[data-open-watch-map]").forEach(button=>button.addEventListener("click",()=>{state.watchView=true;state.incidentMode=null;state.watchBarracksId=state.watchSchedules.find(x=>x.userId===state.staffId)?.barracksId||"k1";render()}));
+ document.querySelectorAll("[data-open-watch-map]").forEach(button=>button.addEventListener("click",()=>{state.watchView=true;state.incidentMode=null;state.watchBarracksId=activeWatchSchedule(state.staffId)?.barracksId||state.watchSchedules.find(x=>x.userId===state.staffId)?.barracksId||"k1";render()}));
  document.querySelectorAll("[data-close-watch-map]").forEach(button=>button.addEventListener("click",()=>{state.watchView=false;state.watchIssueSiteId=null;stopWatchGps();render()}));
  document.querySelectorAll("[data-watch-zone]").forEach(button=>button.addEventListener("click",()=>{state.watchZone=button.dataset.watchZone;render()}));
  const staffWatchBarracks=$("staff-watch-barracks");if(staffWatchBarracks)staffWatchBarracks.addEventListener("change",()=>{if(!staffAllowedBarracks().some(item=>item.id===staffWatchBarracks.value))return toast("Bu kışla için yetkiniz yok.");state.watchBarracksId=staffWatchBarracks.value;render()});
@@ -598,8 +819,18 @@ function bindStaff(){
  document.querySelectorAll("[data-watch-issue]").forEach(button=>button.addEventListener("click",()=>{state.watchIssueSiteId=button.dataset.watchIssue;render()}));
  document.querySelectorAll("[data-cancel-watch-issue]").forEach(button=>button.addEventListener("click",()=>{state.watchIssueSiteId=null;render()}));
  document.querySelectorAll("[data-save-watch-issue]").forEach(button=>button.addEventListener("click",saveWatchIssue));
- document.querySelectorAll("[data-new-general-incident]").forEach(button=>button.addEventListener("click",()=>{state.incidentMode="general-new";render()}));
- document.querySelectorAll("[data-cancel-general-incident]").forEach(button=>button.addEventListener("click",()=>{state.incidentMode=null;render()}));
+ document.querySelectorAll("[data-new-general-incident]").forEach(button=>button.addEventListener("click",()=>{state.incidentMode="general-new";state.generalIncidentGps=state.gps||null;state.generalIncidentPhotoPreview=null;render()}));
+ document.querySelectorAll("[data-cancel-general-incident]").forEach(button=>button.addEventListener("click",()=>{state.incidentMode=null;state.generalIncidentGps=null;state.generalIncidentPhotoPreview=null;render()}));
+ document.querySelectorAll("[data-refresh-incident-gps]").forEach(button=>button.addEventListener("click",async()=>{
+  const el=$("general-incident-gps-text");
+  try{const pos=await getCurrentPosition();state.gps=pos;state.generalIncidentGps=pos;if(el)el.textContent="Konum: "+pos.latitude.toFixed(6)+", "+pos.longitude.toFixed(6)+" (±"+Math.round(pos.accuracy||0)+" m)";toast("Konum güncellendi.")}
+  catch(error){if(el)el.textContent="Konum alınamadı: "+error.message;toast(error.message)}
+ }));
+ const generalPhoto=$("general-incident-photo");if(generalPhoto)generalPhoto.addEventListener("change",()=>{
+  const file=generalPhoto.files?.[0];const preview=$("general-incident-photo-preview");
+  if(file){const url=URL.createObjectURL(file);state.generalIncidentPhotoPreview=url;if(preview)preview.innerHTML='<img alt="Vukuat fotoğraf önizlemesi" src="'+url+'">'}
+  else{state.generalIncidentPhotoPreview=null;if(preview)preview.innerHTML=""}
+ });
  document.querySelectorAll("[data-save-general-incident]").forEach(button=>button.addEventListener("click",saveGeneralIncident));
  const watchPhoto=$("watch-issue-photo");if(watchPhoto)watchPhoto.addEventListener("change",()=>{state.watchIssuePhoto=watchPhoto.files?.[0]||null});
  if(state.watchView)startWatchGps();
@@ -633,15 +864,23 @@ async function writeNfcTag(pointId){
   point.nfcTagId=normalizeVerificationToken(point.qrToken||point.code);await db.put("points",point);await refresh();render();toast("NFC karta kontrol noktası kodu yazıldı ve kaydedildi.");
  }catch(error){toast("NFC karta yazılamadı: "+error.message)}
 }
-function getCurrentPosition(){
+function getCurrentPosition(timeoutMs=15000){
  return new Promise((resolve,reject)=>{
-  if(!navigator.geolocation)return reject(new Error("Bu cihaz konum hizmeti sunmuyor."));
+  if(!navigator.geolocation)return reject(Object.assign(new Error("Bu cihaz konum hizmeti sunmuyor."),{code:2}));
   navigator.geolocation.getCurrentPosition(
-   position=>resolve({latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy,timestamp:position.timestamp}),
-   error=>reject(new Error(error.code===1?"Konum izni reddedildi. Tarayıcı ayarlarından konum izni verin.":error.code===2?"Konum alınamadı. GPS sinyalini kontrol edin.":"Konum isteği zaman aşımına uğradı.")),
-   {enableHighAccuracy:true,timeout:15000,maximumAge:0}
+   position=>{const now=Date.now();resolve({latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy,timestamp:position.timestamp||now,receivedAt:now})},
+   error=>reject(Object.assign(new Error(error.code===1?"Konum izni reddedildi. Tarayıcı ayarlarından konum izni verin.":error.code===2?"Konum alınamadı. GPS sinyalini kontrol edin.":"Konum isteği zaman aşımına uğradı."),{code:error.code})),
+   {enableHighAccuracy:true,timeout:timeoutMs,maximumAge:0}
   );
  });
+}
+async function acquireCurrentPosition(fallbackMaxAgeMs=60000){
+ const freshWatch=state.gps&&!state.watchGpsError&&Number.isFinite(state.gps.latitude)&&Number.isFinite(state.gps.longitude)&&(Date.now()-(state.gps.receivedAt||state.gps.timestamp||0)<fallbackMaxAgeMs);
+ try{return await getCurrentPosition(freshWatch?2000:15000)}
+ catch(error){
+  if(error?.code===3&&freshWatch)return state.gps;
+  throw error;
+ }
 }
 async function refreshGps(){
  try{state.gps=await getCurrentPosition();render();toast("GPS konumu güncellendi. Hata payı ±"+Math.round(state.gps.accuracy)+" m.")}
@@ -733,7 +972,7 @@ async function stampPhoto(file,position){
 async function captureFormPhoto(questionId,file){
  if(!file)return;
  try{
-  let position=null;try{position=await getCurrentPosition()}catch(error){toast("Fotoğraf konumu eklenemedi: "+error.message)}
+  let position=null;try{position=await acquireCurrentPosition()}catch(error){toast("Fotoğraf konumu eklenemedi: "+error.message)}
   const blob=await stampPhoto(file,position),id=crypto.randomUUID(),createdAt=new Date().toISOString();
   await db.put("media",{id,ownerId:state.staffId,createdAt,blob,type:"image/jpeg",name:file.name,metadata:position||null});
   state.pendingPhotos[questionId]=id;
@@ -743,6 +982,7 @@ async function captureFormPhoto(questionId,file){
  }catch(error){toast("Fotoğraf işlenemedi: "+error.message)}
 }
 async function submitFieldForm(){
+ if(operationPending)return;
  const formElement=$("field-form"),form=state.forms.find(x=>x.id===state.selectedFormId);
  if(!formElement||!form)return;
  const version=state.formVersions.filter(x=>x.formId===form.id).sort((a,b)=>b.version-a.version)[0];
@@ -770,29 +1010,42 @@ async function submitFieldForm(){
    return toast("Form görevinin zaman penceresi sona erdi; görev kaçırıldı.");
   }
  }
- const uniqueTriggered=[...new Map(triggered.map(question=>[question.id,question])).values()].filter(question=>!state.issues.some(issue=>issue.formId===form.id&&issue.sourceQuestionId===question.id&&issue.createdBy===state.staffId&&issue.status!=="Doğrulandı"));
+ operationPending=true;
+ const currentSiteId=state.watchFormSiteId||null;
+ const watchSite=currentSiteId?state.watchSites.find(site=>site.id===currentSiteId):null;
+ const watchSchedule=watchSite?activeWatchSchedule(state.staffId,watchSite.barracksId):activeWatchSchedule(state.staffId,state.watchBarracksId);
+ const extraNote=String(answers.q11||"").trim();
+ const photoEvidenceIds=Object.values(state.pendingPhotos);
+ const pos=state.gps||null;
+ const uniqueTriggered=[...new Map(triggered.map(question=>[question.id,question])).values()].filter(question=>!state.issues.some(issue=>issue.formId===form.id&&issue.sourceQuestionId===question.id&&(issue.sourceSiteId||null)===currentSiteId&&issue.createdBy===state.staffId&&issue.status!=="Doğrulandı"));
  const issues=uniqueTriggered.map(question=>({
   id:crypto.randomUUID(),title:question.label,
-  description:"Tetikleyen cevap: "+(answers[question.id]==="yes"?"Evet":"Hayır"),
+  description:"Tetikleyen cevap: "+(answers[question.id]==="yes"?"Evet":"Hayır")+(extraNote?" · Açıklama: "+extraNote:""),
   status:"Açık",priority:"Orta",assigneeId:"",createdAt,dueAt:new Date(Date.now()+24*3600000).toISOString(),
   formId:form.id,formTitle:form.title,formVersion:version.version,
-  source:"control_form",sourceLabel:"Kontrol formu",sourceQuestionId:question.id,sourceQuestionLabel:question.label,triggerAnswer:answers[question.id],createdBy:state.staffId,createdByName:state.user?.displayName||"Saha personeli",sourceSiteId:state.watchFormSiteId||null,sourceSiteName:state.watchSites.find(site=>site.id===state.watchFormSiteId)?.name||"",evidenceIds:Object.values(state.pendingPhotos),
-  barracksId:formTask?.barracksId||"",recordId,sourceRecordId:recordId
+  source:"control_form",sourceLabel:"Kontrol formu",sourceQuestionId:question.id,sourceQuestionLabel:question.label,triggerAnswer:answers[question.id],
+  createdBy:state.staffId,createdByName:currentStaffName(),
+  sourceSiteId:currentSiteId,sourceSiteName:watchSite?.name||"",
+  latitude:pos?.latitude??null,longitude:pos?.longitude??null,accuracy:pos?.accuracy??null,
+  evidenceIds:photoEvidenceIds,
+  barracksId:watchSite?.barracksId||state.watchBarracksId||formTask?.barracksId||"",recordId,sourceRecordId:recordId
  }));
  const record={
   id:recordId,formId:form.id,formTitle:form.title,formVersion:version.version,
-  createdBy:state.staffId,createdByName:state.user?.displayName||"Demo Personel",
-  createdAt,answers,questions:version.questions.map(q=>({...q})),watchSiteId:state.watchFormSiteId||null,watchScheduleId:activeWatchSchedule(state.staffId,state.watchBarracksId)?.id||null,
+  createdBy:state.staffId,createdByName:currentStaffName(),
+  createdAt,answers,questions:version.questions.map(q=>({...q})),watchSiteId:currentSiteId,watchScheduleId:watchSchedule?.id||null,
   score,passed:score===null?null:score>=Number(form.passingScore||0),
-  passingScore:version.passingScore??form.passingScore,photoIds:Object.values(state.pendingPhotos),demo:true
+  passingScore:version.passingScore??form.passingScore,photoIds:photoEvidenceIds,demo:true
  };
  try{
   const event={id:crypto.randomUUID(),actorId:state.staffId,type:"form.record.created",recordId,occurredAt:createdAt,issueCount:issues.length};
   const completedTask=formTask?{...formTask,status:"completed",completedAt:createdAt}:null;
   await db.saveFormSubmission(record,issues,event,completedTask);
-  state.pendingPhotos={};state.selectedFormId=null;await refresh();render();
+  if(currentSiteId)delete state.watchCheckFeedback[currentSiteId];
+  state.pendingPhotos={};state.selectedFormId=null;state.watchFormSiteId=null;await refresh();render();
   toast(issues.length?issues.length+" uygunsuzluk kaydı açıldı. Form puanı: "+(score===null?"—":score):"Form kaydedildi. Puan: "+(score===null?"—":score));
  }catch(error){toast("Form kaydedilemedi: "+error.message)}
+ finally{operationPending=false}
 }
 function distanceMeters(a,b){
  const rad=n=>n*Math.PI/180,R=6371000,dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude);
@@ -801,30 +1054,40 @@ function distanceMeters(a,b){
 }
 async function checkWatchSite(siteId,method="GPS doğrulama",position=null){
  const site=state.watchSites.find(x=>x.id===siteId&&x.active!==false);if(!site)return toast("Nöbet yeri bulunamadı.");
- if(site.gpsLatitude==null||site.gpsLongitude==null)return toast("Onaylanmadı: konum tanımsız.");
+ const fail=msg=>{state.watchCheckFeedback[site.id]=msg;render();return toast(msg)};
+ if(!hasValidGps(site))return fail("Onaylanmadı: konum tanımsız.");
  if(state.watchCheckPending[site.id])return toast("Kontrol işlemi zaten sürüyor.");
  const schedule=activeWatchSchedule(state.staffId,site.barracksId);
- if(!schedule||!schedule.siteIds?.includes(site.id))return toast("Bu nokta için etkin devriye göreviniz bulunmuyor.");
+ if(!schedule||!schedule.siteIds?.includes(site.id))return fail("Bu nokta için etkin devriye göreviniz bulunmuyor.");
  const record=state.records.filter(r=>r.watchSiteId===site.id&&r.watchScheduleId===schedule.id&&r.createdBy===state.staffId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt))[0];
- if(!record)return toast("Onaylanmadı: bu devriye için kontrol formu doldurulup kaydedilmelidir.");
+ if(!record)return fail("Onaylanmadı: bu devriye için kontrol formu doldurulup kaydedilmelidir.");
  state.watchCheckPending[site.id]=true;
  try{
-  try{position=position||await getCurrentPosition()}catch(error){return toast("Onaylanmadı: "+error.message)}
+  if(!position){
+   try{position=await acquireCurrentPosition()}
+   catch(error){return fail("Onaylanmadı: "+error.message)}
+  }
+  state.gps=position;
+  if(!position||!Number.isFinite(position.latitude)||!Number.isFinite(position.longitude))return fail("Onaylanmadı: geçerli GPS konumu alınamadı.");
   const distance=distanceMeters({latitude:Number(site.gpsLatitude),longitude:Number(site.gpsLongitude)},position);
-  if(!Number.isFinite(distance)||distance>25)return toast("Onaylanmadı: noktaya uzaklık "+Math.round(distance)+" m; sınır 25 m.");
+  if(!Number.isFinite(distance)||distance>25)return fail("Onaylanmadı: noktaya uzaklık "+Math.round(distance)+" m; sınır 25 m.");
   const today=new Date().toDateString();
-  if(state.watchLogs.some(x=>x.siteId===site.id&&x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today))return toast("Bu nokta bugün zaten kontrol edilmiş.");
-  const checkedAt=new Date().toISOString(),log={id:crypto.randomUUID(),siteId:site.id,siteName:site.name,userId:state.staffId,userName:state.user?.displayName||"Demo Personel",barracksId:site.barracksId,zone:site.zone,scheduleId:schedule.id,formRecordId:record.id,checkedAt,method:"GPS doğrulandı",latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,distanceMeters:Math.round(distance)};
+  if(state.watchLogs.some(x=>x.siteId===site.id&&x.userId===state.staffId&&new Date(x.checkedAt).toDateString()===today&&isWatchLogVerified(x)))return toast("Bu nokta bugün zaten kontrol edilmiş.");
+  const checkedAt=new Date().toISOString(),log={id:crypto.randomUUID(),siteId:site.id,siteName:site.name,userId:state.staffId,userName:currentStaffName(),barracksId:site.barracksId,zone:site.zone,scheduleId:schedule.id,formRecordId:record.id,checkedAt,method:"GPS doğrulandı",gpsVerified:true,latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,distanceMeters:Math.round(distance)};
   await db.put("watchLogs",log);
   const patrol=state.patrols.find(item=>item.scheduleId===schedule.id&&item.status==="active");
   if(patrol){
    const checks={...(patrol.checks||{}),[site.id]:{checkedAt,method:"GPS doğrulandı",latitude:position.latitude,longitude:position.longitude,accuracy:position.accuracy,distanceMeters:Math.round(distance)}};
    const completed=patrol.pointIds.every(id=>checks[id]);
    await db.put("patrols",{...patrol,checks,status:completed?"completed":"active",...(completed?{completedAt:checkedAt}:{})});
-   if(completed&&patrol.taskId){const task=state.tasks.find(item=>item.id===patrol.taskId);if(task)await db.put("tasks",{...task,status:"completed",completedAt:checkedAt})}
+   if(completed){
+    await db.put("watchSchedules",{...schedule,status:"completed",completedAt:checkedAt});
+    if(patrol.taskId){const task=state.tasks.find(item=>item.id===patrol.taskId);if(task)await db.put("tasks",{...task,status:"completed",completedAt:checkedAt})}
+   }
   }
+  delete state.watchCheckFeedback[site.id];
   await refresh();render();toast("Kontrol edildi · "+Math.round(distance)+" m.");
- }catch(error){toast(error.message||"Kontrol kaydedilemedi.")}finally{delete state.watchCheckPending[site.id]}
+ }catch(error){fail(error.message||"Kontrol kaydedilemedi.")}finally{delete state.watchCheckPending[site.id]}
 }
 
 function stopWatchGps(){
@@ -836,13 +1099,15 @@ function startWatchGps(){
  if(!navigator.geolocation){state.watchGpsError="Bu cihaz konum hizmeti sunmuyor.";return}
  state.watchGpsError=null;
  state.watchGpsId=navigator.geolocation.watchPosition(async position=>{
-  const current={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy,timestamp:position.timestamp};
+  const now=Date.now();
+  const current={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy,timestamp:position.timestamp||now,receivedAt:now};
   state.gps=current;state.watchGpsError=null;
+  updateStaffMapOverlay();
   const schedule=activeWatchSchedule(state.staffId,state.watchBarracksId);
   if(schedule&&!state.watchAutoCheckBusy){
    const sites=state.watchSites.filter(site=>site.barracksId===schedule.barracksId&&schedule.siteIds?.includes(site.id)&&site.active!==false);
    for(const site of sites){
-    if(state.watchLogs.some(log=>log.siteId===site.id&&log.userId===state.staffId&&new Date(log.checkedAt).toDateString()===new Date().toDateString()))continue;
+    if(state.watchLogs.some(log=>log.siteId===site.id&&log.userId===state.staffId&&new Date(log.checkedAt).toDateString()===new Date().toDateString()&&isWatchLogVerified(log)))continue;
     if(!site.mgrs)continue;
     let result;try{result=assessGpsForGrid(site.mgrs,current,10)}catch{continue}
     if(result.accepted||result.requiresManual){
@@ -1119,7 +1384,7 @@ function bindWatchAdmin(){
  document.querySelectorAll("[data-edit-monthly-task]").forEach(button=>button.addEventListener("click",()=>{state.editTaskId=button.dataset.editMonthlyTask;render()}));
  document.querySelectorAll("[data-cancel-task-edit]").forEach(button=>button.addEventListener("click",()=>{state.editTaskId=null;render()}));
 }
-$("role-switch").addEventListener("click",()=>{stopWatchGps();state.role=null;state.tab="today";state.selectedFormId=null;state.staffIdentity=null;render()});
+$("role-switch").addEventListener("click",()=>{stopWatchGps();state.role=null;state.tab="today";state.selectedFormId=null;state.staffIdentity=null;state.watchView=false;state.watchScheduleId=null;state.watchFormSiteId=null;state.watchIssueSiteId=null;state.patrolStartTaskId=null;state.watchCheckFeedback={};state.incidentMode=null;state.generalIncidentGps=null;state.generalIncidentPhotoPreview=null;render()});
 async function init(){
  try{
   await db.open();await seedDemo(db);

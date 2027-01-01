@@ -8,7 +8,7 @@
 *{box-sizing:border-box}
 html{min-height:100%;background:var(--bg)}
 body{margin:0;min-height:100vh;min-height:100svh;background:var(--bg);color:var(--text)}
-#view{touch-action:pan-y;will-change:transform;overscroll-behavior-x:contain}
+#view{touch-action:pan-y;overscroll-behavior-x:contain}
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber2);outline-offset:2px}
@@ -232,19 +232,78 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .building-marker-add img{display:block;width:32px;height:32px;object-fit:contain}
 .building-marker-add span{line-height:1.1}
 
-/* Dynamic inner/outer patrol boundaries and live GPS route */
+/* Dynamic inner/outer patrol boundaries, live GPS route, modal, checkpoints & vukuat */
+.row-between{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.warn-text{color:var(--red)!important}
+.accent-note{color:var(--amber)!important;font-weight:750}
+
+.patrol-modal-backdrop{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(4,8,13,.82);backdrop-filter:blur(6px)}
+.patrol-modal{width:min(100%,440px);margin:0;max-height:calc(100svh - 32px);overflow-y:auto;border:1px solid #354555;background:linear-gradient(160deg,#141d27,#0e151e);box-shadow:0 24px 60px #0009}
+.patrol-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.patrol-modal-head h2{margin:0;font-size:19px}
+.patrol-zone-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.patrol-zone-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:76px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#0d151e;color:var(--text);text-align:left;transition:border-color .15s,background .15s}
+.patrol-zone-card strong{font-size:12px;line-height:1.2}
+.patrol-zone-card small{font-size:10px;color:var(--muted)}
+.patrol-zone-card.active{background:#1b2633;border-color:var(--amber);box-shadow:0 0 0 1px rgba(239,180,71,.35)}
+.patrol-zone-card.inner.active{border-color:#3f9cff;box-shadow:0 0 0 1px rgba(63,156,255,.35)}
+.patrol-zone-card.outer.active{border-color:#ef6464;box-shadow:0 0 0 1px rgba(239,100,100,.35)}
+.patrol-zone-bar{display:block;width:24px;height:4px;border-radius:99px;margin-bottom:2px}
+.patrol-zone-bar.inner{background:#3f9cff}
+.patrol-zone-bar.outer{background:#ef6464}
+.patrol-zone-bar.full{background:var(--amber)}
+
+.gps-lock-card{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:12px;border:1px solid #efb44755;border-radius:12px;background:#efb4470d}
+.gps-lock-copy{min-width:0;display:grid;gap:3px}
+.gps-lock-copy strong{font-size:12px;color:var(--text)}
+.gps-lock-copy small{font-size:10px;color:var(--muted);line-height:1.4}
+.locked-toggle{position:relative;flex:none;display:inline-flex;align-items:center;cursor:not-allowed}
+.locked-toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.locked-toggle-track{width:44px;height:24px;border-radius:99px;background:var(--amber);display:flex;align-items:center;justify-content:flex-end;padding:3px;box-shadow:0 0 0 1px rgba(239,180,71,.4)}
+.locked-toggle-thumb{width:18px;height:18px;border-radius:50%;background:#17130b;box-shadow:0 1px 3px #0006}
+
 .watch-overlay-svg{position:absolute;inset:0;z-index:1;width:100%;height:100%;overflow:visible;pointer-events:none}
-.watch-zone-line{fill:none;stroke-width:.75;stroke-dasharray:2.1 1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.watch-zone-line{fill:none;stroke-width:2.5;stroke-dasharray:7 6;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
 .watch-zone-line.inner{stroke:#3f9cff}
 .watch-zone-line.outer{stroke:#ef6464}
-.staff-route-line{stroke:#efb447;stroke-width:1.15;stroke-dasharray:2.2 1.8;vector-effect:non-scaling-stroke;animation:patrol-route-flow 1.1s linear infinite}
-.staff-location-dot{fill:#efb447;stroke:#fff;stroke-width:.55;vector-effect:non-scaling-stroke;animation:location-pulse 1.2s ease-in-out infinite}
-@keyframes patrol-route-flow{to{stroke-dashoffset:-8}}
-@keyframes location-pulse{50%{opacity:.35;r:2.5}}
-.watch-site-actions{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:112px}
-.watch-site-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-.watch-site-row>div:first-child{min-width:0;flex:1}
-.watch-site-row strong,.watch-site-row small{display:block}
-.watch-site-row strong{font-size:12px}
-.watch-site-row small{margin-top:4px;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
-@media(prefers-reduced-motion:reduce){.staff-route-line,.staff-location-dot{animation:none}}
+.staff-route-line{fill:none;stroke:#efb447;stroke-width:3.5;stroke-dasharray:8 6;stroke-linecap:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 4px rgba(239,180,71,.65));animation:patrol-route-flow .95s linear infinite,patrol-route-blink 1.4s ease-in-out infinite}
+@keyframes patrol-route-flow{to{stroke-dashoffset:-28}}
+@keyframes patrol-route-blink{0%,100%{opacity:1}50%{opacity:.55}}
+
+.staff-location-marker{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);z-index:3;width:16px;height:16px;border-radius:50%;background:#efb447;border:2.5px solid #fff;box-shadow:0 0 0 5px rgba(239,180,71,.32),0 2px 10px #0009;pointer-events:none;animation:location-pulse-ring 1.4s ease-in-out infinite}
+@keyframes location-pulse-ring{0%,100%{box-shadow:0 0 0 4px rgba(239,180,71,.38),0 2px 8px #0008}50%{box-shadow:0 0 0 10px rgba(239,180,71,.08),0 2px 8px #0008}}
+
+.staff-watch-marker.unchecked .watch-marker-icon{opacity:.55}
+.staff-watch-marker.unlocated{border:2px dashed #ef6b6b88;border-radius:50%}
+.staff-watch-marker.next-target{border:2.5px solid var(--amber);border-radius:50%;box-shadow:0 0 0 4px rgba(239,180,71,.28),0 0 12px rgba(239,180,71,.55)}
+.staff-watch-marker.checked{border:3px solid var(--green);border-radius:50%;background:rgba(66,201,138,.18);box-shadow:0 0 0 4px rgba(66,201,138,.28),0 0 14px rgba(66,201,138,.6)}
+.staff-watch-marker.checked .watch-marker-icon{opacity:1}
+
+.watch-site-row{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:13px;margin-top:10px;border:1px solid var(--line);border-radius:14px;background:#0d151e}
+.watch-site-row:last-child{border-bottom:1px solid var(--line)}
+.watch-site-row.verified{border-color:#42c98a66;background:linear-gradient(145deg,#10231c,#0d151e)}
+.watch-site-row.next-target{border-color:#efb44777}
+.watch-site-row>div.watch-site-head{display:flex;flex-direction:row;align-items:flex-start;justify-content:space-between;gap:10px}
+.watch-site-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.watch-site-info strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.watch-site-info small{display:block;font-size:10px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+.watch-site-right{flex:none;display:flex;align-items:center}
+.watch-site-right .button{min-height:44px;min-width:96px;padding:0 12px;font-size:12px}
+.watch-site-right .tag{min-height:30px;padding:0 10px}
+.watch-form-btn{min-height:44px}
+.watch-check-error{margin:0;padding:8px 10px;border:1px solid #ef6b6b55;border-radius:9px;background:#ef6b6b14;color:#ff9e9e;font-size:11px;line-height:1.4}
+
+.vukuat-card{border-left:4px solid #3f9cff}
+.vukuat-card.general{border-left-color:#ef6464}
+.vukuat-source.control-form{background:#122b44;color:#7cbcff;border:1px solid #3f9cff55}
+.vukuat-source.general{background:#3d1d22;color:#ff9292;border:1px solid #ef646455}
+.vukuat-meta{margin:6px 0 4px;font-size:11px;color:#b8c5d1;line-height:1.45;overflow-wrap:anywhere}
+.vukuat-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:10px}
+.vukuat-thumb{display:block;width:100%;max-height:160px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#0a1118}
+
+:root[data-theme="light"] .patrol-modal{background:#fffdf8;border-color:#d8d0c2}
+:root[data-theme="light"] .patrol-zone-card,:root[data-theme="light"] .watch-site-row{background:#f7f4ec;border-color:#d8d0c2}
+:root[data-theme="light"] .vukuat-meta{color:#4b5250}
+@media(max-width:340px){.patrol-zone-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.staff-route-line,.staff-location-marker{animation:none}}
+

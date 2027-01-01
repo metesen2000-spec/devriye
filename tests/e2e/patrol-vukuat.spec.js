@@ -60,6 +60,7 @@ test("Form boşken kontrol onaylanmaz",async({page})=>{
  await page.locator('[data-open-watch-form="watch-k1-i1"]').click();
  await page.locator("#field-form button[type=submit]").click();
  await expect(page.locator("#toast")).toContainText("Zorunlu sorular eksik");
+ await page.locator("[data-back-forms]").click();
  await page.locator('[data-watch-check="watch-k1-i1"]').click();
  await expect(page.locator("#toast")).toContainText("kontrol formu doldurulup kaydedilmelidir");
  await expect(page.locator(".watch-site-row").first()).not.toContainText("Kontrol edildi");
